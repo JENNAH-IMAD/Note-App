@@ -1,0 +1,21 @@
+$ErrorActionPreference = 'Stop'
+Push-Location (Split-Path -Parent $PSScriptRoot)
+try {
+    cargo fmt --check
+    if ($LASTEXITCODE) { throw 'Format Rust invalide' }
+    cargo clippy --locked --all-targets -- -D warnings
+    if ($LASTEXITCODE) { throw 'Clippy a signale une erreur' }
+    cargo test --release --locked
+    if ($LASTEXITCODE) { throw 'Echec des tests' }
+    cargo build --release --locked
+    if ($LASTEXITCODE) { throw 'Echec de compilation' }
+    $preview = Join-Path 'target' ("review-" + [guid]::NewGuid().ToString('N'))
+    $process = Start-Process 'target/release/AppelStudio.exe' -ArgumentList '--preview', $preview -WindowStyle Hidden -Wait -PassThru
+    if ($process.ExitCode) { throw 'Echec du rendu' }
+    foreach ($image in 'Accueil-930','Sombre','Kanban','Fiche-930','Calendrier-930','Priorites-1260','Notes-930','Capture-930','Reunions-1260','Brief-ary','Mini-true','Dialogue-clair','Dialogue-sombre') {
+        if (!(Test-Path -LiteralPath "$preview/$image.png")) { throw "Rendu absent $image" }
+    }
+    Write-Output "Rendus de demonstration dans $preview"
+} finally {
+    Pop-Location
+}

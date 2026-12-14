@@ -1,0 +1,497 @@
+use super::*;
+impl Studio {
+    pub(crate) fn act(&mut self, id: &str) -> Result<()> {
+        let h = self.main;
+        let i = self.index;
+        let mini = self.mini;
+        let (cmd, param) = id.split_once(':').unwrap_or((id, ""));
+        let n = param.parse::<usize>().unwrap_or(0);
+        let dirty = matches!(
+            cmd,
+            "editline"
+                | "cut"
+                | "undo"
+                | "redo"
+                | "transcribe"
+                | "analyze"
+                | "paste"
+                | "manage"
+                | "add-task"
+                | "status"
+                | "rename"
+                | "lang"
+                | "speech"
+                | "mode"
+                | "theme"
+                | "restore"
+                | "mini-auto"
+                | "field"
+        );
+        match cmd {
+            "exit" => {
+                if self.busy {
+                    host::message(
+                        if unsafe { IsWindowVisible(h) } != 0 {
+                            h
+                        } else {
+                            mini
+                        },
+                        "Arrête la capture ou annule le traitement avant de quitter.",
+                    );
+                } else {
+                    unsafe { PostQuitMessage(0) }
+                }
+            }
+            "escape" if self.detail.take().is_some() => {
+                self.scroll = 0;
+            }
+            "escape" => {
+                self.page = Page::Home;
+                self.scroll = 0;
+            }
+            "mini" => unsafe { host::switch_view(self, true) },
+            "more" => unsafe {
+                self.expanded = !self.expanded;
+                host::position(self, false)
+            },
+            "open" | "hide-mini" => unsafe { host::switch_view(self, false) },
+            "record" => self.record()?,
+            "pause" => {
+                if let Some(c) = &self.rec {
+                    c.paused.fetch_xor(true, Relaxed);
+                }
+            }
+            "mic" => {
+                if let Some(c) = &self.rec {
+                    if self.mic {
+                        c.muted.fetch_xor(true, Relaxed);
+                    }
+                } else {
+                    self.mic = !self.mic
+                }
+            }
+            "snap" => {
+                if host::confirm(
+                    if unsafe { IsWindowVisible(h) } != 0 {
+                        h
+                    } else {
+                        mini
+                    },
+                    "Enregistrer une image de tout l’écran principal dans le dossier médias ?",
+                ) {
+                    let path = self.root.join("medias").join(format!("{}.png", stamp()));
+                    capture::screenshot(&path)?;
+                    self.status = format!("Image enregistrée · {}", path.display());
+                }
+            }
+            "cancel" => {
+                self.cancel.store(true, Relaxed);
+                edit::stop();
+                self.status = "Annulation demandée…".into()
+            }
+            "details" => host::message(h, &self.status),
+            "folder" => host::folder(h, &self.root.join("medias")),
+            "page" => {
+                self.detail = None;
+                if matches!(param, "open" | "urgent") {
+                    self.planner = Planner::List;
+                }
+                self.task_filter = match param {
+                    "open" => 1,
+                    "urgent" => 2,
+                    _ => 0,
+                };
+                self.page = match param {
+                    "dashboard" => Page::Dashboard,
+                    "rec" | "capture" | "record" => Page::Record,
+                    "edit" => Page::Edit,
+                    "tasks" | "open" | "urgent" => Page::Tasks,
+                    "memory" => Page::Memory,
+                    "prefs" => Page::Settings,
+                    "export" | "edit-export" => Page::Export,
+                    _ => Page::Home,
+                };
+                self.scroll = 0;
+                self.list_scroll = 0;
+                self.query.clear();
+                self.answer.clear();
+                self.passages.clear();
+                if self.page == Page::Edit {
+                    self.timeline()
+                }
+            }
+            _ if self.busy => {
+                self.status = "Une opération est en cours. Attends ou annule le traitement.".into();
+            }
+            "diagnose" => {
+                let [mic, pc] = capture::diagnose(true, true)?;
+                let storage = capture::check_storage(&self.root.join("medias"))
+                    .err()
+                    .map(|e| format!("{e:#}"));
+                let line = |v: Option<String>| v.unwrap_or_else(|| "OK".into());
+                self.ff = engines::local_ffmpeg();
+                let video = if self.ff.is_some() {
+                    "FFmpeg détecté"
+                } else {
+                    "FFmpeg à installer"
+                };
+                let report = format!(
+                    "Microphone · {}\nSon du PC · {}\nÉcriture WAV · {}\nVidéo · {video}\n\nTest sans enregistrer de son réel.",
+                    line(mic), line(pc), line(storage)
+                );
+                host::message(h, &report);
+            }
+            "pc" => self.pc = !self.pc,
+            "video" => self.video = !self.video,
+            "clean" => self.clean = !self.clean,
+            "select" => {
+                self.select(n);
+                self.page = Page::Home
+            }
+            "tab" => {
+                self.tab = n;
+                self.scroll = 0
+            }
+            "theme" => self.store.prefs.dark = !self.store.prefs.dark,
+            "compact" => {
+                self.compact = !self.compact;
+                self.scroll = 0;
+            }
+            "filter" => {
+                self.task_filter = n;
+                self.scroll = 0;
+            }
+            "planner" | "day" | "month" | "task" | "plan" | "notebook" | "kanban" => {
+                self.planning_command(cmd, param)?
+            }
+            "restore" => {
+                let m = &mut self.store.meetings[i];
+                let choices: Vec<_> = m
+                    .history
+                    .iter()
+                    .map(|b| {
+                        format!(
+                            "{} · {} · {}",
+                            b.saved,
+                            b.brief.language,
+                            b.brief.summary.chars().take(45).collect::<String>()
+                        )
+                    })
+                    .collect();
+                if let Some(idx) = host::choose(h, &choices, None) {
+                    if host::confirm(h,"Restaurer cette version du brief ? La transcription actuelle restera inchangée. Vérifie les citations et les tâches après restauration.") {
+m.restore(idx)?;
+self.tab=0; self.scroll=0;
+}
+                }
+            }
+            "mini-auto" => self.store.prefs.mini = !self.store.prefs.mini,
+            "lang" if matches!(param, "ary" | "fr" | "en" | "mix") => {
+                self.store.prefs.lang = param.into();
+                for m in &mut self.store.meetings {
+                    if m.demo && m.id == "demo-atlas" {
+                        m.brief = Some(data::example(param));
+                        m.title = "Studio Atlas".into();
+                    }
+                }
+                if self.page == Page::Home {
+                    self.scroll = 0;
+                }
+                self.status = if param == "mix" {
+                    "Mixte · le brief suit les langues de la conversation."
+                } else {
+                    "Langue enregistrée · les citations restent dans la langue originale."
+                }
+                .into();
+            }
+            "speech" => self.store.prefs.speech = param.into(),
+            "mode" => self.store.prefs.mode = param.into(),
+            "field" => {
+                let p = &mut self.store.prefs;
+                let (title,value)=match param{"owner"=>("Ton nom et tes alias séparés par des virgules",&mut p.owner),"context"=>("Contexte professionnel de tes réunions",&mut p.context),_=>("Lexique · un terme ou une correction par ligne (forme entendue => correction)",&mut p.glossary)};
+                if let Some(t) = host::input(h, title, value, param != "owner") {
+                    *value = t;
+                }
+            }
+            "questions" => {
+                let labels: Vec<_> = self
+                    .exchanges
+                    .iter()
+                    .map(|e| e.question.chars().take(80).collect::<String>())
+                    .collect();
+                if let Some(k) = host::choose(h, &labels, None) {
+                    self.show_exchange(self.exchanges[k].clone());
+                }
+            }
+            "find" | "ask" => {
+                let memory = self.page == Page::Memory;
+                if let Some(q) = host::input(
+                    h,
+                    if memory {
+                        "Question ou mots-clés"
+                    } else {
+                        "Rechercher dans les titres et transcriptions"
+                    },
+                    &self.query,
+                    false,
+                ) {
+                    self.query = q;
+                    self.list_scroll = 0;
+                    self.scroll = 0;
+                    self.answer.clear();
+                    self.passages.clear();
+                    if cmd == "ask" && !self.query.trim().is_empty() {
+                        let t = self.query.clone();
+                        let sources = data::sources(&self.store, &t);
+                        ensure!(!sources.trim().is_empty(), "Aucun extrait trouvé.");
+                        let lang = self.store.prefs.lang.clone();
+                        self.job(move |tx, c| {
+                            engines::ensure_ollama(&mut |v| note(&tx, v), &c)?;
+                            let answer = ai::ask(&t, &sources, &lang, &c)?;
+                            Ok(Done::Answer(Exchange {
+                                question: t,
+                                answer,
+                                passages: sources,
+                            }))
+                        });
+                    }
+                }
+            }
+            "new" => {
+                if let Some(title) = host::input(h, "Nouvelle réunion · titre", "", false) {
+                    if !title.trim().is_empty() {
+                        self.add(&title, "", None)?;
+                        self.tab = 1;
+                    }
+                }
+            }
+            "rename" => {
+                if let Some(title) = host::input(h, "Titre de la réunion", &self.m().title, false)
+                {
+                    if !title.trim().is_empty() {
+                        self.store.meetings[i].title = title
+                    }
+                }
+            }
+            "import" => {
+                if let Some(path) = host::file(h, "", "") {
+                    let title = path
+                        .file_stem()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned();
+                    let ext = path
+                        .extension()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_lowercase();
+                    if ["txt", "vtt", "srt", "md"].contains(&ext.as_str()) {
+                        ensure!(
+                            path.metadata()?.len() < 10_000_000,
+                            "Fichier texte trop volumineux."
+                        );
+                        let text = fs::read_to_string(&path)?;
+                        self.add(&title, text.trim_start_matches('\u{feff}'), None)?;
+                        self.tab = 1
+                    } else {
+                        ensure!(
+                            [
+                                "mp4", "webm", "mov", "mkv", "avi", "m4a", "wav", "mp3", "flac",
+                                "ogg", "opus", "aac"
+                            ]
+                            .contains(&ext.as_str()),
+                            "Format non pris en charge."
+                        );
+                        let dest = self
+                            .root
+                            .join("medias")
+                            .join(format!("{}.{}", stamp(), ext));
+                        fs::copy(&path, &dest)?;
+                        self.add(&title, "", Some(dest))?;
+                        self.tab = 1;
+                    }
+                }
+            }
+            "paste" => {
+                if let Some(t) = host::input(
+                    h,
+                    "Transcription · enregistrer réinitialise le montage et le brief",
+                    &self.m().transcript,
+                    true,
+                ) {
+                    if t != self.m().transcript && !t.trim().is_empty() {
+                        if self.m().demo {
+                            self.add("Ma réunion", &t, None)?;
+                        } else {
+                            let m = &mut self.store.meetings[i];
+                            m.transcript = t;
+                            m.clips = edit::clips(&m.transcript);
+                            m.replace_brief(None);
+                            self.select(i)
+                        }
+                        self.tab = 1;
+                    }
+                }
+            }
+            "prepare" => self.job(|tx, c| {
+                engines::ensure_audio(&mut |s| note(&tx, s), &c)?;
+                engines::ensure_ollama(&mut |s| note(&tx, s), &c)?;
+                Ok(Done::Ok("Moteurs prêts".into()))
+            }),
+            "ff" => self.job(|tx, c| {
+                engines::ensure_ffmpeg(&mut |s| note(&tx, s), &c)?;
+                Ok(Done::Ok("FFmpeg prêt".into()))
+            }),
+            "transcribe" | "analyze" => {
+                ensure!(!self.m().demo, "Crée ou importe une réunion personnelle.");
+                if cmd == "transcribe" || self.m().transcript.is_empty() {
+                    let path = self
+                        .m()
+                        .media
+                        .clone()
+                        .context("Importe un média ou ajoute du texte.")?;
+                    if self.m().transcript.is_empty()||host::confirm(h,"Remplacer le texte, les coupes et le brief par une nouvelle transcription ?"){self.transcribe(path,cmd=="analyze");}
+                } else {
+                    self.analyze()
+                }
+            }
+            "clip" => self.clip = n,
+            "seek" => {
+                if let Some(hit) = self.hits.iter().find(|it| it.id == "seek") {
+                    let t = self.total * (self.seek_x - hit.r[0]) as f64 / hit.r[2] as f64;
+                    self.clip = self
+                        .m()
+                        .clips
+                        .iter()
+                        .rposition(|x| x.start <= t)
+                        .unwrap_or(0);
+                    self.scroll = (self.clip as i32 * 78).min(self.max_scroll)
+                }
+            }
+            "play" | "listen" | "full" => {
+                let m = self.m();
+                let path = m
+                    .media
+                    .clone()
+                    .context("Aucun média associé à cette réunion.")?;
+                let mut ix = self.clip;
+                if cmd == "listen" {
+                    let a = &m.brief.as_ref().unwrap().actions[n];
+                    ix = m
+                        .clips
+                        .iter()
+                        .position(|c| c.text.contains(&a.evidence))
+                        .context("Aucun repère exact pour cette citation.")?;
+                }
+                let clips = m.clips.clone();
+                let total = self.total;
+                let full = cmd == "full";
+                let ff = self.ff.clone();
+                let start = clips.get(ix).map(|c| c.start).unwrap_or(0.);
+                let end = clips.get(ix + 1).map(|c| c.start).unwrap_or(0.);
+                self.playing = true;
+                self.job(move |_, _| {
+                    if full && !clips.is_empty() {
+                        edit::play_montage(&path, &clips, total, ff.as_deref())?
+                    } else {
+                        edit::play(&path, start.max(0.), end, ff.as_deref())?
+                    }
+                    Ok(Done::Ok("Lecture terminée".into()))
+                });
+                self.status = "Lecture…".into();
+            }
+            "editline" | "cut" | "undo" | "redo" if self.page == Page::Edit => {
+                let m = &mut self.store.meetings[i];
+                ensure!(!m.demo, "Exemple en lecture seule.");
+                if cmd == "undo" || cmd == "redo" {
+                    let (a, b) = if cmd == "undo" {
+                        (&mut self.history, &mut self.redo)
+                    } else {
+                        (&mut self.redo, &mut self.history)
+                    };
+                    if let Some(v) = a.pop() {
+                        b.push(std::mem::replace(&mut m.clips, v));
+                        m.replace_brief(None)
+                    }
+                } else {
+                    let mut lines = m.clips.clone();
+                    let line = lines
+                        .get_mut(self.clip)
+                        .context("Sélectionne un passage.")?;
+                    if cmd == "cut" {
+                        ensure!(line.start >= 0., "Un repère temporel est nécessaire.");
+                        line.drop = !line.drop;
+                        ensure!(
+                            lines.iter().any(|c| !c.drop && !c.text.is_empty()),
+                            "Conserve au moins un passage."
+                        )
+                    } else if let Some(t) = host::input(
+                        h,
+                        "Corriger le passage sans modifier l’audio",
+                        &line.text,
+                        true,
+                    ) {
+                        line.text = t;
+                    } else {
+                        return Ok(());
+                    }
+                    self.history.push(std::mem::replace(&mut m.clips, lines));
+                    if self.history.len() > 30 {
+                        self.history.remove(0);
+                    }
+                    self.redo.clear();
+                    m.replace_brief(None);
+                }
+                self.status = "Montage enregistré · génère à nouveau le brief.".into();
+            }
+            "add-task" | "manage" | "status" => self.task_command(cmd, param)?,
+            "export" => {
+                let ext = match param {
+                    "week" | "agenda" | "direction" => "docx",
+                    "mail" => "txt",
+                    v => v,
+                };
+                if let Some(path) = host::file(h, ext, &format!("Appel-Studio-{param}.{ext}")) {
+                    ensure!(
+                        !path.starts_with(&self.root)
+                            && !self
+                                .store
+                                .meetings
+                                .iter()
+                                .any(|m| m.media.as_ref() == Some(&path)),
+                        "Choisis une copie hors du dossier de travail."
+                    );
+                    if ["wav", "mp4", "mp3", "srt", "txt"].contains(&param) {
+                        let media = self.m().media.clone().unwrap_or_default();
+                        let clips = self.m().clips.clone();
+                        let ff = self.ff.clone();
+                        let clean = self.clean;
+                        self.job(move |_, _| {
+                            edit::export(&media, &path, &clips, ff.as_deref(), clean)?;
+                            Ok(Done::Ok(format!("Exporté · {}", path.display())))
+                        })
+                    } else {
+                        data::export(&self.store, i, &path, param)?;
+                        self.status = format!("Exporté · {}", path.display());
+                    }
+                }
+            }
+            "copy" => {
+                host::copy(
+                    h,
+                    &if self.page == Page::Memory {
+                        self.answer.clone()
+                    } else {
+                        edit::text(&self.m().clips)
+                    },
+                )?;
+                self.status = "Texte copié".into();
+            }
+            _ => (),
+        }
+        if dirty {
+            self.save()?;
+        }
+        Ok(())
+    }
+}

@@ -1,0 +1,491 @@
+#![windows_subsystem = "windows"]
+mod application;
+mod brand;
+mod domain;
+mod media;
+mod platform;
+mod presentation;
+mod services;
+use anyhow::{ensure, Context, Result};
+use chrono::Local;
+use data::*;
+use domain::data;
+use media::{capture, edit};
+use paint::*;
+use platform::host;
+use presentation::paint;
+use services::{ai, engines, speech};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    ptr::null_mut,
+    sync::{
+        atomic::{AtomicBool, Ordering::Relaxed},
+        mpsc::*,
+        Arc,
+    },
+    thread,
+};
+use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
+#[derive(PartialEq, Clone, Copy)]
+enum Page {
+    Dashboard,
+    Home,
+    Record,
+    Edit,
+    Tasks,
+    Memory,
+    Settings,
+    Export,
+}
+enum Event {
+    Note(String),
+    Done(Result<Done>),
+    Live(String, bool),
+    Partial(String),
+}
+enum Done {
+    Text(String),
+    Brief(ai::Brief),
+    Answer(Exchange),
+    Recorded(PathBuf),
+    Ok(String),
+}
+#[derive(Clone)]
+struct Exchange {
+    question: String,
+    answer: String,
+    passages: String,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Planner {
+    List,
+    Board,
+    Calendar,
+    Notes,
+}
+struct Studio {
+    planner: Planner,
+    detail: Option<(usize, usize)>,
+    calendar_day: chrono::NaiveDate,
+    alarm_check: i64,
+    list_bounds: (i32, i32),
+    compact: bool,
+
+    task_filter: usize,
+    main: HWND,
+    mini: HWND,
+    hits: Vec<Hit>,
+    mini_hits: Vec<Hit>,
+    hover: String,
+    key_focus: String,
+    down: String,
+    over: HWND,
+    expanded: bool,
+    seek_x: i32,
+    scroll: i32,
+    list_scroll: i32,
+    max_scroll: i32,
+    list_max: i32,
+    store: Store,
+    root: PathBuf,
+    page: Page,
+    index: usize,
+    tab: usize,
+    clip: usize,
+    query: String,
+    answer: String,
+    exchanges: Vec<Exchange>,
+    passages: String,
+    status: String,
+    live: String,
+    live_summary: bool,
+    tx: Sender<Event>,
+    rx: Receiver<Event>,
+    busy: bool,
+    cancel: Arc<AtomicBool>,
+    rec: Option<Arc<capture::Control>>,
+    mic: bool,
+    pc: bool,
+    video: bool,
+    clean: bool,
+    history: Vec<Vec<edit::Clip>>,
+    redo: Vec<Vec<edit::Clip>>,
+    meter: Vec<i32>,
+    file: PathBuf,
+    job_index: usize,
+    ff: Option<PathBuf>,
+    peaks: Vec<f32>,
+    total: f64,
+    playing: bool,
+    installed: (bool, bool),
+    live_busy: Arc<AtomicBool>,
+    last_live: u64,
+}
+fn stamp() -> String {
+    Local::now().format("%Y%m%d-%H%M%S-%f").to_string()
+}
+fn clock(t: f64) -> String {
+    if t < 0. {
+        return "—".into();
+    }
+    let t = t as usize;
+    format!("{:02}:{:02}", t / 60, t % 60)
+}
+fn main() {
+    if let Err(e) = run() {
+        host::message(null_mut(), &format!("{e:#}"))
+    }
+}
+fn run() -> Result<()> {
+    let preview = std::env::args()
+        .nth(1)
+        .filter(|s| s == "--preview")
+        .and_then(|_| std::env::args().nth(2));
+    let tmp = tempfile::tempdir()?;
+    let root = if cfg!(test) || preview.is_some() {
+        tmp.path().join("test")
+    } else {
+        PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Dossier local absent")?)
+            .join("AppelStudio/Rust")
+    };
+    fs::create_dir_all(root.join("medias"))?;
+    let mut store = Store::load(&root)?;
+    for m in &mut store.meetings {
+        if m.demo && m.id == "demo-atlas" {
+            m.brief = Some(data::example(&store.prefs.lang));
+            m.title = "Studio Atlas".into();
+        }
+    }
+    let (tx, rx) = channel();
+    let mut s = Studio {
+        main: null_mut(),
+        mini: null_mut(),
+        hits: vec![],
+        mini_hits: vec![],
+        hover: String::new(),
+        key_focus: String::new(),
+        down: String::new(),
+        over: null_mut(),
+        expanded: false,
+        seek_x: 0,
+        scroll: 0,
+        list_scroll: 0,
+        max_scroll: 0,
+        list_max: 0,
+        store,
+        root,
+        page: Page::Dashboard,
+        list_bounds: (0, 0),
+        compact: false,
+
+        planner: Planner::List,
+        detail: None,
+        calendar_day: Local::now().date_naive(),
+        alarm_check: 0,
+        task_filter: 0,
+        index: 0,
+        tab: 0,
+        clip: 0,
+        query: String::new(),
+        answer: String::new(),
+        exchanges: vec![],
+        passages: String::new(),
+        status: "Prêt  ·  Données conservées sur cet ordinateur".into(),
+        live: String::new(),
+        live_summary: false,
+        tx,
+        rx,
+        busy: false,
+        cancel: Arc::default(),
+        rec: None,
+        mic: true,
+        pc: true,
+        video: false,
+        clean: false,
+        history: vec![],
+        redo: vec![],
+        meter: vec![0; 37],
+        file: PathBuf::new(),
+        job_index: 0,
+        ff: engines::local_ffmpeg(),
+        peaks: vec![],
+        total: 0.,
+        playing: false,
+        installed: engines::available(),
+        live_busy: Arc::default(),
+        last_live: 0,
+    };
+    if s.store.meetings.is_empty() {
+        s.add("Ma première réunion", "", None)?;
+        s.page = Page::Dashboard;
+    }
+    if let Some(d) = preview {
+        let p = Path::new(&d);
+        fs::create_dir_all(p)?;
+        host::check_window_icons()?;
+        host::previews(p)?;
+        for (id, page) in [
+            ("Accueil", Page::Dashboard),
+            ("Reunions", Page::Home),
+            ("Capture", Page::Record),
+            ("Montage", Page::Edit),
+            ("Taches", Page::Tasks),
+            ("Reglages", Page::Settings),
+            ("Memoire", Page::Memory),
+            ("Exports", Page::Export),
+        ] {
+            s.page = page;
+            for (w, h) in [(1260, 805), (930, 610)] {
+                let mut c = Canvas::new(w, h, 1.);
+                s.draw(&mut c);
+                c.png(&p.join(format!("{id}-{w}.png")))?
+            }
+        }
+        s.planner = Planner::Board;
+        s.page = Page::Tasks;
+        s.compact = true;
+        for (title, owner, state) in [
+            ("Envoyer le devis", "Samira", "À suivre"),
+            ("Vérifier les dates", "Youssef", "En cours"),
+            ("Écrire le brief", "Sara", "Terminé"),
+        ] {
+            s.store.personal.add_task(title, owner, "")?;
+            let k = key(s.store.personal.manual.last().unwrap());
+            s.store.personal.statuses.insert(k, state.into());
+        }
+        s.store.personal.title = "Mes tâches personnelles".into();
+        for (i, a) in s.store.personal.manual.iter().enumerate() {
+            let start = s.calendar_day.and_hms_opt(9 + i as u32 * 3, 0, 0).unwrap();
+            let duration = if i == 1 {
+                chrono::Duration::days(2)
+            } else {
+                chrono::Duration::minutes(45)
+            };
+            let mut plan = Plan {
+                category: "Client".into(),
+                priority: Priority::ALL[i],
+                alarm: (i == 0).then_some(start),
+                ..Default::default()
+            };
+            plan.set_interval(Some(start), Some(start + duration))?;
+            plan.notes.requirements =
+                "Vérifier les quantités et la date de livraison avant l’envoi du devis.".into();
+            plan.notes.log =
+                "Tarifs confirmés. Il reste à relire les conditions de paiement.".into();
+            s.store.personal.plans.insert(key(a), plan);
+        }
+        s.store.notebook = Notes {
+            requirements:
+                "Préparer le bilan de la semaine.\nVérifier les engagements de chaque réunion."
+                    .into(),
+            log: "Les maquettes sont validées.\nProchaine étape : préparer la démonstration."
+                .into(),
+        };
+        let mut board = Canvas::new(930, 610, 1.);
+        s.draw(&mut board);
+        board.png(&p.join("Kanban.png"))?;
+        s.compact = false;
+        for (name, mode, detail) in [
+            ("Calendrier", Planner::Calendar, None),
+            ("Notes", Planner::Notes, None),
+            ("Priorites", Planner::List, None),
+            ("Fiche", Planner::List, Some((s.store.meetings.len(), 0))),
+        ] {
+            s.planner = mode;
+            s.detail = detail;
+            for (w, h) in [(1260, 805), (930, 610)] {
+                let mut c = Canvas::new(w, h, 1.);
+                s.draw(&mut c);
+                c.png(&p.join(format!("{name}-{w}.png")))?;
+            }
+        }
+        s.detail = None;
+        s.store.personal = Default::default();
+        s.store.prefs.dark = true;
+        s.page = Page::Dashboard;
+        let mut c = Canvas::new(930, 610, 1.);
+        s.draw(&mut c);
+        c.png(&p.join("Sombre.png"))?;
+        s.store.prefs.dark = false;
+        s.page = Page::Home;
+        for code in ["mix", "fr", "en", "ary"] {
+            s.act(&format!("lang:{code}"))?;
+            let mut c = Canvas::new(1260, 805, 1.);
+            s.draw(&mut c);
+            c.png(&p.join(format!("Brief-{code}.png")))?;
+        }
+        for exp in [true, false] {
+            s.expanded = exp;
+            let mut c = Canvas::new(780, if exp { 552 } else { 120 }, 2.);
+            s.draw_mini(&mut c);
+            c.png(&p.join(format!("Mini-{exp}.png")))?;
+            if exp {
+                s.store.prefs.dark = true;
+                let mut dark = Canvas::new(780, 552, 2.);
+                s.draw_mini(&mut dark);
+                dark.png(&p.join("Mini-dark.png"))?;
+                s.store.prefs.dark = false;
+            }
+        }
+        let mut bar = Canvas::new(390, 60, 1.);
+        s.draw_mini(&mut bar);
+        bar.png(&p.join("Mini-100.png"))?;
+        s.page = Page::Dashboard;
+        for title in [
+            "Revue du calendrier",
+            "Préparation du devis",
+            "Point hebdomadaire",
+            "Suivi des commandes",
+        ] {
+            s.store.meetings.push(Meeting {
+                title: title.into(),
+                date: Local::now().date_naive().to_string(),
+                ..Default::default()
+            });
+        }
+        let mut desk = Canvas::new(1284, 816, 1.);
+        s.draw(&mut desk);
+        desk.png(&p.join("Studio-100.png"))?;
+        return Ok(());
+    }
+    host::run(s)
+}
+fn note(tx: &Sender<Event>, s: &str) {
+    let _ = tx.send(Event::Note(s.into()));
+}
+impl Studio {
+    fn m(&self) -> &Meeting {
+        &self.store.meetings[self.index]
+    }
+    fn has_list(&self) -> bool {
+        self.page == Page::Home
+    }
+    fn save(&self) -> Result<()> {
+        self.store.save(&self.root)
+    }
+    fn select(&mut self, n: usize) {
+        self.index = n;
+        self.tab = 0;
+        self.clip = 0;
+        self.scroll = 0;
+        self.history.clear();
+        self.redo.clear();
+        self.total = 0.;
+        self.peaks.clear()
+    }
+    fn add(&mut self, title: &str, txt: &str, media: Option<PathBuf>) -> Result<()> {
+        self.store.meetings.insert(
+            0,
+            Meeting {
+                id: stamp(),
+                date: Local::now().format("%Y-%m-%d").to_string(),
+                title: title.to_owned(),
+                transcript: txt.into(),
+                media,
+                clips: edit::clips(txt),
+                ..Default::default()
+            },
+        );
+        self.select(0);
+        self.page = Page::Home;
+        self.list_scroll = 0;
+        self.query.clear();
+        self.save()
+    }
+    fn timeline(&mut self) {
+        self.ff = engines::local_ffmpeg();
+        if let Some(path) = self.m().media.clone() {
+            self.total = edit::duration(&path, self.ff.as_deref()).unwrap_or_default();
+            self.peaks = edit::peaks(&path, self.ff.as_deref()).unwrap_or_default();
+        }
+    }
+}
+
+#[cfg(test)]
+mod integration {
+    use super::*;
+    #[test]
+    fn local_storage_and_office() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path().join("Rust");
+        let mut store = Store::load(&root)?;
+        store.meetings[0].demo = false;
+        store.prefs.owner = "سميرة".into();
+        store
+            .personal
+            .add_task("Validation externe", "Sara", "2030-10-05")?;
+        store.prefs.dark = true;
+        store.save(&root)?;
+        let loaded = Store::load(&root)?;
+        assert_eq!(loaded.prefs.owner, "سميرة");
+        assert!(loaded.prefs.dark);
+        assert_eq!(loaded.personal.manual.len(), 1);
+        let csv = root.join("tasks.csv");
+        data::export(&loaded, 0, &csv, "csv")?;
+        assert!(fs::read_to_string(csv)?.contains("Validation externe"));
+        for (ext, entry) in [
+            ("xlsx", "xl/worksheets/sheet1.xml"),
+            ("docx", "word/document.xml"),
+        ] {
+            let dest = root.join(format!("brief.{ext}"));
+            data::export(&loaded, 0, &dest, ext)?;
+            let mut archive = zip::ZipArchive::new(fs::File::open(dest)?)?;
+            assert!(archive.by_name(entry)?.size() > 100);
+        }
+        Ok(())
+    }
+    #[test]
+    fn previous_data_kept() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let old = dir.path().join("reunions.json");
+        let json = r#"{"meetings":[{"id":"a","title":"Test","date":"2026-12-14","transcript":"غدا مع 10"}]}"#;
+        fs::write(&old, json)?;
+        let loaded = Store::load(&dir.path().join("Rust"))?;
+        assert_eq!(loaded.meetings[0].transcript, "غدا مع 10");
+        assert_eq!(fs::read_to_string(old)?, json);
+        Ok(())
+    }
+    #[test]
+    fn wav_edit_srt_sync() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let original = dir.path().join("original.wav");
+        let out = dir.path().join("cut.wav");
+        let sub = dir.path().join("cut.srt");
+        let mut wav = b"RIFF".to_vec();
+        wav.extend(96036u32.to_le_bytes());
+        wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+        wav.extend(16000u32.to_le_bytes());
+        wav.extend(32000u32.to_le_bytes());
+        wav.extend(b"\x02\0\x10\0data");
+        wav.extend(96000u32.to_le_bytes());
+        wav.resize(96044, 0);
+        fs::write(&original, &wav)?;
+        let clips = ["اليوم", "supprimer", "Tomorrow"]
+            .iter()
+            .enumerate()
+            .map(|(i, t)| edit::Clip {
+                start: i as f64,
+                text: t.to_string(),
+                drop: i == 1,
+            })
+            .collect::<Vec<_>>();
+        for dest in [&out, &sub] {
+            edit::export(&original, dest, &clips, None, false)?;
+        }
+        assert_eq!(fs::read(&original)?, wav);
+        assert!((edit::duration(&out, None)? - 2.).abs() < 0.001);
+        let srt = fs::read_to_string(sub)?;
+        assert!(
+            srt.contains("00:00:01,000 --> 00:00:02,000")
+                && srt.contains("Tomorrow")
+                && !srt.contains("supprimer"),
+            "{srt}"
+        );
+        Ok(())
+    }
+}
+#[test]
+fn hidden_native_windows() {
+    run().unwrap();
+}

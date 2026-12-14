@@ -1,0 +1,311 @@
+use super::*;
+impl Studio {
+    pub(super) fn show_exchange(&mut self, e: Exchange) {
+        self.query = e.question;
+        self.answer = e.answer;
+        self.passages = e.passages;
+        self.page = Page::Memory;
+        self.scroll = 0;
+    }
+    pub(crate) fn job(
+        &mut self,
+        f: impl FnOnce(Sender<Event>, Arc<AtomicBool>) -> Result<Done> + Send + 'static,
+    ) {
+        self.status = "Traitement en cours…".into();
+        self.busy = true;
+        self.job_index = self.index;
+        self.cancel = Arc::default();
+        let flag = self.cancel.clone();
+        let tx = self.tx.clone();
+        thread::spawn(move || {
+            let res =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(tx.clone(), flag)))
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!("Traitement interrompu")));
+            let _ = tx.send(Event::Done(res));
+        });
+    }
+    pub(crate) fn analyze(&mut self) {
+        let m = self.m().clone();
+        let p = self.store.prefs.clone();
+        self.job(move |tx, c| {
+            let t = if m.clips.is_empty() {
+                m.transcript
+            } else {
+                edit::text(&m.clips)
+            };
+            ensure!(!t.trim().is_empty(), "Transcris d’abord le média.");
+            if let Some(b) = ai::isolated_promo(&t, &p.lang) {
+                return Ok(Done::Brief(b));
+            }
+            engines::ensure_ollama(&mut |s| note(&tx, s), &c)?;
+            Ok(Done::Brief(ai::analyze(
+                &t,
+                &m.title,
+                &m.date,
+                &p.lang,
+                &p.owner,
+                &p.context,
+                &mut |s| note(&tx, s),
+                &c,
+            )?))
+        })
+    }
+    pub(crate) fn transcribe(&mut self, path: PathBuf, chain: bool) {
+        let p = self.store.prefs.clone();
+        self.live.clear();
+        self.page = Page::Home;
+        self.tab = 1;
+        self.job(move |tx, c| {
+            let (exe, model, ff) = engines::ensure_audio(&mut |s| note(&tx, s), &c)?;
+            let transcript = speech::transcribe(
+                &path,
+                &exe,
+                &model,
+                &ff,
+                &p.speech,
+                &p.glossary,
+                &mut |i, n, s| {
+                    note(&tx, &format!("Transcription {i} / {n}"));
+                    let _ = tx.send(Event::Partial(s.into()));
+                },
+                &c,
+            )?;
+            ensure!(!transcript.trim().is_empty(), "Aucune parole détectée.");
+            Ok(Done::Text(if chain {
+                format!("\u{1}{transcript}")
+            } else {
+                transcript
+            }))
+        });
+    }
+    pub(crate) fn finish(&mut self, res: Result<Done>) -> Result<()> {
+        self.busy = false;
+        self.rec = None;
+        self.playing = false;
+        self.ff = engines::local_ffmpeg();
+        self.installed = engines::available();
+        let i = self.job_index;
+        match res? {
+            Done::Recorded(path) => {
+                let title = Local::now().format("Réunion du %d/%m à %Hh%M").to_string();
+                self.add(&title, "", Some(path))?;
+                if engines::local_audio().is_some() {
+                    self.transcribe(self.file.clone(), true)
+                } else {
+                    self.tab = 1;
+                    self.status =
+                        "Enregistrement sauvegardé · Prépare les modèles pour transcrire.".into();
+                }
+            }
+            Done::Text(t) => {
+                let m = &mut self.store.meetings[i];
+                m.transcript = t.trim_start_matches('\u{1}').into();
+                m.clips = edit::clips(&m.transcript);
+                m.replace_brief(None);
+                self.select(i);
+                self.page = Page::Home;
+                self.tab = 1;
+                self.live.clear();
+                self.status = "Transcription enregistrée".into();
+                self.save()?;
+                if t.starts_with('\u{1}') {
+                    self.analyze()
+                }
+            }
+            Done::Brief(b) => {
+                self.store.meetings[i].replace_brief(Some(b));
+                self.index = i;
+                self.page = Page::Home;
+                self.tab = 0;
+                self.scroll = 0;
+                self.save()?;
+                self.status = "Compte rendu enregistré".into()
+            }
+            Done::Answer(a) => {
+                self.exchanges.insert(0, a.clone());
+                self.exchanges.truncate(10);
+                self.show_exchange(a);
+                self.page = Page::Memory;
+                self.scroll = 0;
+                self.status = "Réponse prête".into()
+            }
+            Done::Ok(t) => self.status = t,
+        }
+        Ok(())
+    }
+    pub(crate) fn elapsed(&self) -> u64 {
+        fs::metadata(&self.file)
+            .map(|m| m.len().saturating_sub(44) / 32000)
+            .unwrap_or(0)
+    }
+    pub(crate) fn tick(&mut self) {
+        self.alarms();
+        let mut changed = false;
+        while let Ok(event) = self.rx.try_recv() {
+            changed = true;
+            match event {
+                Event::Note(t) => self.status = t,
+                Event::Partial(t) => {
+                    self.live.push_str(&t);
+                    self.live.push('\n')
+                }
+                Event::Live(t, summary) => {
+                    if self.rec.is_some() {
+                        self.live_summary = summary;
+                        self.live = t
+                    }
+                }
+                Event::Done(r) => {
+                    let recording = self.rec.is_some();
+                    if let Err(e) = self.finish(r) {
+                        self.status = format!("{e:#}");
+                        if !self.main.is_null() {
+                            unsafe { host::switch_view(self, false) }
+                            if recording {
+                                host::message(self.main, &self.status);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(ctrl) = &self.rec {
+            changed = true;
+            if ctrl.started.load(Relaxed) && self.status == "Démarrage des sources audio…" {
+                self.status = "Capture en cours".into();
+            }
+            self.meter.rotate_left(1);
+            self.meter[36] = ctrl.level.load(Relaxed) as i32;
+            let t = self.elapsed();
+            let interval = match self.store.prefs.mode.as_str() {
+                "fast" => 30,
+                "balanced" => 40,
+                "quality" => 60,
+                _ => match thread::available_parallelism().map_or(1, usize::from) {
+                    1..=4 => 60,
+                    5..=8 => 45,
+                    _ => 30,
+                },
+            };
+            if t >= self.last_live + interval && !self.live_busy.swap(true, Relaxed) {
+                let start = self.last_live.max(t.saturating_sub(100));
+                self.last_live = t;
+                if let Some((w, m, _)) = engines::local_audio() {
+                    let p = self.store.prefs.clone();
+                    let file = self.file.clone();
+                    let tx = self.tx.clone();
+                    let flag = self.live_busy.clone();
+                    let ctrl = ctrl.clone();
+                    thread::spawn(move || {
+                        if let Ok(s) = speech::transcribe_live(
+                            &file,
+                            start * 1000,
+                            t * 1000,
+                            &w,
+                            &m,
+                            &p.speech,
+                            &p.glossary,
+                            &ctrl.stop,
+                        ) {
+                            if !s.is_empty() {
+                                let _ = tx.send(Event::Live(ai::instant(&s), false));
+                                if p.mode != "fast" && !ctrl.stop.load(Relaxed) {
+                                    if let Ok(b) = ai::analyze(
+                                        &s,
+                                        "Direct",
+                                        &Local::now().format("%Y-%m-%d").to_string(),
+                                        &p.lang,
+                                        &p.owner,
+                                        &p.context,
+                                        &mut |_| {},
+                                        &ctrl.stop,
+                                    ) {
+                                        let _ = tx.send(Event::Live(b.summary, true));
+                                    }
+                                }
+                            }
+                        }
+                        flag.store(false, Relaxed);
+                    });
+                } else {
+                    self.live_busy.store(false, Relaxed);
+                }
+            }
+        }
+        if changed {
+            host::redraw(self.main);
+            host::redraw(self.mini)
+        }
+    }
+    pub(crate) fn record(&mut self) -> Result<()> {
+        if let Some(ctrl) = &self.rec {
+            ctrl.stop.store(true, Relaxed);
+            self.status = "Finalisation du fichier…".into();
+            return Ok(());
+        }
+        ensure!(!self.busy, "Termine l’opération en cours.");
+        ensure!(self.pc || self.mic, "Sélectionne au moins une source.");
+        let owner = if unsafe { IsWindowVisible(self.main) } != 0 {
+            self.main
+        } else {
+            self.mini
+        };
+        fs::create_dir_all(self.root.join("medias")).context("Dossier médias inaccessible")?;
+        let [mic_err, pc_err] = capture::diagnose(self.mic, self.pc)?;
+        let mic = self.mic && mic_err.is_none();
+        let pc = self.pc && pc_err.is_none();
+        let mut warnings = String::new();
+        if let Some(error) = mic_err {
+            warnings.push_str(&format!("Micro indisponible • {error}\nVérifie les autorisations du micro dans Windows.\n\n"));
+        }
+        if let Some(error) = pc_err {
+            warnings.push_str(&format!("Son du PC indisponible • {error}\nVérifie la sortie audio par défaut dans Windows.\n\n"));
+        }
+        ensure!(mic || pc, "{warnings}");
+        let encoder = if self.video {
+            engines::local_ffmpeg()
+        } else {
+            None
+        };
+        if self.video && encoder.is_none() {
+            warnings.push_str("FFmpeg est introuvable. Seul l’audio sera enregistré.\n\n");
+        }
+        let audio = match (mic, pc) {
+            (true, true) => "le microphone et le son du PC",
+            (true, false) => "le microphone uniquement",
+            _ => "le son du PC uniquement",
+        };
+        let screen = if encoder.is_some() {
+            " avec la vidéo de l’écran principal"
+        } else {
+            ""
+        };
+        let prompt = format!("{warnings}Enregistrer {audio}{screen} ?\n\nPréviens les participants avant de démarrer.");
+        if !host::confirm_recording(owner, &prompt) {
+            return Ok(());
+        }
+        self.mic = mic;
+        self.pc = pc;
+        self.video = encoder.is_some();
+        let ctrl = Arc::new(capture::Control::default());
+        self.rec = Some(ctrl.clone());
+        self.last_live = 0;
+        self.live_summary = false;
+        self.live.clear();
+        self.meter.fill(0);
+        self.file = self.root.join("medias").join(format!("{}.wav", stamp()));
+        let path = self.file.clone();
+        self.page = Page::Record;
+        self.job(move |_, _| {
+            if let Some(ffmpeg) = encoder {
+                capture::record_video(&path, mic, pc, &ctrl, &ffmpeg)?;
+                Ok(Done::Recorded(path.with_extension("mp4")))
+            } else {
+                capture::record(&path, mic, pc, &ctrl)?;
+                Ok(Done::Recorded(path))
+            }
+        });
+        self.status = "Démarrage des sources audio…".into();
+        Ok(())
+    }
+}

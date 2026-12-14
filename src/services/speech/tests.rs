@@ -1,0 +1,148 @@
+use super::*;
+
+fn cue(start: u64, end: u64, text: &str) -> Cue {
+    Cue {
+        start,
+        end,
+        text: text.into(),
+    }
+}
+
+#[test]
+fn aliases_lexicon_and_arabic_stay_literal() -> Result<()> {
+    let lex = Lexicon::parse(
+        "Yousseffe => يوسف\nYousseffe Benz ⇒ Youssef B.\nيوسف => Joe\nC++ => Rust\nProjet Atlas",
+        "ary",
+    )?;
+    assert!(lex.prompt.contains("دابا") && lex.prompt.contains("Projet Atlas"));
+    assert_eq!(
+        lex.correct("YOUSSEFFE, khassk tsali C++ قبل غدا. Yousseffes يوسفك"),
+        "يوسف, khassk tsali Rust قبل غدا. Yousseffes يوسفك"
+    );
+    assert_eq!(lex.correct("Yousseffe Benz, يوسف"), "Youssef B., Joe");
+    assert!(Lexicon::parse("vide =>", "ary").is_err());
+    assert_eq!(lang("ary")?, "ar");
+    assert_eq!(lang("auto")?, "auto");
+    assert!(lang("unsupported").is_err());
+    Ok(())
+}
+
+#[test]
+fn subtitle_formats_offsets_and_silent_tags() -> Result<()> {
+    let raw="\u{feff}1\r\n00:00:00,000 --> 00:00:01,000\r\nهذا الجزء قديم\r\n\r\n2\r\n00:00:01.500 --> 00:00:04.500\r\n  غادي نصيفط\r\nle devis demain.\r\n\r\n3\r\n00:00:04,500 --> 00:00:08,000\r\n[BLANK_AUDIO]\r\n\r\n4\r\n00:00:08,100 --> 00:00:09,900\r\nToo late\r\n";
+    let part = Part {
+        from: 58_500,
+        first: 60_000,
+        last: 66_500,
+        to: 68_500,
+    };
+    let lex = Lexicon::parse("", "auto")?;
+    let rows = parse_srt(raw, part, &lex)?;
+    assert_eq!(rows.len(), 1);
+    let mut transcript = Transcript::default();
+    assert_eq!(
+        transcript.add(rows),
+        "[00:01:00] غادي نصيفط le devis demain."
+    );
+    assert!(parse_srt("broken", part, &lex).is_err());
+    assert!(parse_srt("00:60:00,000 --> 00:60:03,000\nok", part, &lex).is_err());
+    Ok(())
+}
+
+#[test]
+fn overlapping_turns_keep_meaning_and_real_repetition() {
+    let mut tr = Transcript::default();
+    tr.add(vec![
+        cue(20_000, 23_700, "ما تصيفطش le devis،"),
+        cue(23_700, 25_000, "دَابا"),
+    ]);
+    tr.add(vec![cue(22_800, 26_900, "le devis دابا. Tsenna Sara.")]);
+    tr.add(vec![cue(30_000, 32_100, "Tsenna Sara.")]);
+    assert_eq!(tr.finish(),"[00:00:20] ما تصيفطش le devis،\n[00:00:23] دَابا\n[00:00:25] Tsenna Sara.\n[00:00:30] Tsenna Sara.");
+}
+
+#[test]
+fn overlap_spanning_whole_duplicate_cues() {
+    let mut tr = Transcript::default();
+    tr.add(vec![cue(
+        3_600_000,
+        3_603_100,
+        "Please check the invoices.",
+    )]);
+    tr.add(vec![
+        cue(3_601_000, 3_602_000, "Check"),
+        cue(3_602_000, 3_603_900, "the invoices."),
+        cue(3_604_000, 3_605_000, "واخا"),
+    ]);
+    assert_eq!(
+        tr.finish(),
+        "[01:00:00] Please check the invoices.\n[01:00:04] واخا"
+    );
+}
+
+#[test]
+fn low_energy_cut_preferred_without_compressing_the_clock() -> Result<()> {
+    let mut raw = vec![0u8; 32_000 * 40];
+    for (i, p) in raw.chunks_exact_mut(2).enumerate() {
+        if !(16000 * 21..16000 * 22).contains(&i) {
+            let sample = ((i as f32 * 0.1).sin() * 600.0) as i16;
+            p.copy_from_slice(&sample.to_le_bytes());
+        }
+    }
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("test.wav");
+    write_clip(&path, &mut raw)?;
+    let mut file = File::open(path)?;
+    assert_eq!(wav_bytes(&mut file, false)?, Some(1_280_000));
+    let cut = boundary(&mut file, 44, 0, 40_000, true)?;
+    assert!((21_000..22_000).contains(&cut));
+    assert_eq!(boundary(&mut file, 44, cut, 40_000, true)?, 40_000);
+    assert!(audible(&read_block(&mut file, 44, 0, 1000)?));
+    assert!(!audible(&read_block(&mut file, 44, 21_000, 22_000)?));
+    Ok(())
+}
+
+#[test]
+fn silence_and_cancel_bypass_external_engines() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("capture.wav");
+    let missing = dir.path().join("absent.exe");
+    let cancel = AtomicBool::new(false);
+    write_clip(&path, &mut [0u8; 32000])?;
+    assert_eq!(
+        transcribe_live(&path, 0, 1000, &missing, &missing, "auto", "", &cancel)?,
+        ""
+    );
+    assert_eq!(
+        transcribe_live(&path, 1100, 1200, &missing, &missing, "auto", "", &cancel)?,
+        ""
+    );
+    let mut calls = Vec::new();
+    let err = transcribe(
+        &path,
+        &missing,
+        &missing,
+        &missing,
+        "auto",
+        "",
+        &mut |i, n, s| calls.push((i, n, s.to_owned())),
+        &cancel,
+    )
+    .unwrap_err();
+    assert!(err.to_string().starts_with("Aucune parole"));
+    assert_eq!(calls, vec![(1, 1, String::new())]);
+    cancel.store(true, Ordering::Relaxed);
+    let err = transcribe(
+        &missing,
+        &missing,
+        &missing,
+        &missing,
+        "auto",
+        "",
+        &mut |_, _, _| panic!("unexpected callback"),
+        &cancel,
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("annulée"));
+    Ok(())
+}

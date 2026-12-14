@@ -1,0 +1,142 @@
+//! Local state, read-only migration, grounded retrieval and user-requested exports.
+//! Neither starting nor saving an edition copies or deletes meeting recordings.
+use crate::{
+    ai::{Action, Brief},
+    edit::Clip,
+};
+use anyhow::{bail, ensure, Context, Result};
+use chrono::{Days, Local, NaiveDate};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::{self, File},
+    io::Write,
+    path::{Path, PathBuf},
+};
+use tempfile::NamedTempFile;
+use zip::{write::SimpleFileOptions, ZipWriter};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Store {
+    #[serde(default)]
+    pub notebook: Notes,
+    #[serde(default)]
+    pub personal: Meeting,
+    pub meetings: Vec<Meeting>,
+    #[serde(default)]
+    pub prefs: Prefs,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Meeting {
+    pub id: String,
+    pub title: String,
+    pub date: String,
+    pub transcript: String,
+    pub media: Option<PathBuf>,
+    pub brief: Option<Brief>,
+    pub history: Vec<Revision>,
+    pub manual: Vec<Action>,
+    pub plans: BTreeMap<String, Plan>,
+    pub statuses: BTreeMap<String, String>,
+    pub clips: Vec<Clip>,
+    pub demo: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    pub lang: String,
+    pub speech: String,
+    pub glossary: String,
+    pub owner: String,
+    pub context: String,
+    pub mini: bool,
+    pub dark: bool,
+    pub mode: String,
+}
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            lang: "ary".into(),
+            speech: "auto".into(),
+            glossary: String::new(),
+            owner: String::new(),
+            context: String::new(),
+            mini: false,
+            dark: false,
+            mode: "auto".into(),
+        }
+    }
+}
+
+mod migration;
+mod storage;
+pub fn example(language: &str) -> Brief {
+    let mut b = demo().brief.unwrap();
+    b.language = language.into();
+    let (summary,point,decision,question,action)=match language{
+ "fr"=>("Samira enverra le devis à Sara mardi. L’équipe attendra son accord avant de commencer.","Sara doit valider le devis.","Attendre la validation de Sara avant de commencer.","Qui préparera les photos ?","Envoyer le devis à Sara"),
+ "en"=>("Samira will send Sara the quote on Tuesday. The team will wait for approval before starting.","Sara needs to approve the quote.","Wait for Sara’s approval before starting.","Who will prepare the photos?","Send the quote to Sara"),
+ "mix"=>("Samira enverra le devis mardi. خاصنا نتسناو الموافقة ديال سارة.","Sara doit valider le devis.","ما نبداوش الخدمة حتى توافق سارة.","Who will prepare the photos?","Envoyer le devis à Sara"),
+ _=>return b};
+    b.summary = summary.into();
+    b.highlights = vec![point.into()];
+    b.decisions = vec![decision.into()];
+    b.questions = vec![question.into()];
+    b.actions[0].title = action.into();
+    b
+}
+fn demo() -> Meeting {
+    let transcript="Samira : غادي نصيفط الدّڤي لسارة نهار التلات.\nYassine : ما تبداش الخدمة دابا، خاصنا نتسناو الموافقة ديالها.\nSamira : شكون غادي يوجّد التصاور؟";
+    Meeting{id:"demo-atlas".into(),title:"Studio Atlas".into(),
+        date:Local::now().date_naive().to_string(),transcript:transcript.into(),clips:crate::edit::clips(transcript),demo:true,
+        brief:Some(Brief{language:"ary".into(),
+            summary:"سميرة غادي تصيفط الدّڤي لسارة نهار التلات. الفريق غادي يتسنى الموافقة ديال سارة قبل ما يبدا الخدمة.".into(),
+            highlights:vec!["سارة هي اللي خاصها توافق على الدّڤي.".into()],
+            decisions:vec!["ما نبداوش الخدمة حتى توافق سارة.".into()],
+            questions:vec!["شكون غادي يوجّد التصاور؟".into()],
+            actions:vec![Action{title:"تصيفط الدّڤي لسارة".into(),owner:"Samira".into(),evidence:"غادي نصيفط الدّڤي لسارة نهار التلات.".into(),due:None,mine:false}],
+        }),..Meeting::default()}
+}
+
+// C# serialized camelCase keys. The original archives remain owned by the legacy library.
+fn canonical(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+pub fn key(a: &Action) -> String {
+    let owner = canonical(&a.owner);
+    format!("{}:{}:{}", owner.len(), owner, canonical(&a.title))
+}
+pub fn status(m: &Meeting, a: &Action) -> String {
+    if let Some(s) = m.statuses.get(&key(a)) {
+        return s.clone();
+    }
+    if crate::ai::waiting(&a.evidence) {
+        return "En attente".into();
+    }
+    let late = a
+        .due
+        .as_deref()
+        .and_then(|s| s.parse::<NaiveDate>().ok())
+        .is_some_and(|d| d < Local::now().date_naive());
+    if late {
+        "En retard".into()
+    } else {
+        "À suivre".into()
+    }
+}
+
+mod history;
+pub use history::Revision;
+mod exports;
+mod planning;
+mod retrieval;
+mod tasks;
+pub(crate) use exports::{export, Lang};
+pub use planning::*;
+pub use retrieval::sources;

@@ -1,0 +1,766 @@
+use crate::{paint::*, Studio};
+use std::{
+    cell::RefCell,
+    collections::VecDeque,
+    mem::{size_of, zeroed},
+    path::PathBuf,
+    ptr::{null, null_mut},
+};
+use windows_sys::Win32::{
+    Foundation::*,
+    Graphics::{Dwm::*, Gdi::*},
+    System::{
+        DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*, Threading::CreateMutexW,
+    },
+    UI::{
+        Controls::Dialogs::*, Controls::EM_SETSEL, HiDpi::*, Input::KeyboardAndMouse::*,
+        Shell::ShellExecuteW, WindowsAndMessaging::*,
+    },
+};
+thread_local! {
+    static MODEL:RefCell<Option<Studio>>=const{RefCell::new(None)};
+    static COMMANDS:RefCell<VecDeque<String>>=const{RefCell::new(VecDeque::new())};
+}
+pub fn free_space(root: &std::path::Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            path: *const u16,
+            available: *mut u64,
+            total: *mut u64,
+            free: *mut u64,
+        ) -> i32;
+    }
+    let path: Vec<_> = root.as_os_str().encode_wide().chain([0]).collect();
+    let mut available = 0;
+    // The OS reads the terminated path and writes one u64 for the current user.
+    let ok = unsafe { GetDiskFreeSpaceExW(path.as_ptr(), &mut available, null_mut(), null_mut()) };
+    (ok != 0).then_some(available / 1_000_000_000)
+}
+pub fn queue(id: String) {
+    COMMANDS.with(|q| q.borrow_mut().push_back(id));
+}
+pub fn redraw(h: HWND) {
+    if !h.is_null() {
+        unsafe {
+            InvalidateRect(h, null(), 0);
+        }
+    }
+}
+mod dialog;
+pub(crate) use dialog::previews;
+pub use dialog::{confirm, input, message};
+pub fn copy(h: HWND, text: &str) -> anyhow::Result<()> {
+    unsafe {
+        let b = wide(text);
+        let mem = GlobalAlloc(GMEM_MOVEABLE, b.len() * 2);
+        anyhow::ensure!(!mem.is_null(), "Presse-papiers indisponible");
+        let ptr = GlobalLock(mem) as *mut u16;
+        if ptr.is_null() {
+            GlobalFree(mem);
+            anyhow::bail!("Mémoire insuffisante")
+        }
+        ptr.copy_from_nonoverlapping(b.as_ptr(), b.len());
+        GlobalUnlock(mem);
+        if OpenClipboard(h) == 0 {
+            GlobalFree(mem);
+            anyhow::bail!("Presse-papiers occupé")
+        }
+        EmptyClipboard();
+        let ok = SetClipboardData(13, mem);
+        CloseClipboard();
+        if ok.is_null() {
+            GlobalFree(mem);
+            anyhow::bail!("Échec de la copie")
+        }
+        Ok(())
+    }
+}
+pub fn folder(h: HWND, p: &std::path::Path) {
+    unsafe {
+        let _ = ShellExecuteW(
+            h,
+            wide("open").as_ptr(),
+            wide(&p.to_string_lossy()).as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        );
+    }
+}
+pub fn file(h: HWND, ext: &str, name: &str) -> Option<PathBuf> {
+    unsafe {
+        let save = !ext.is_empty();
+        let mut dialog: OPENFILENAMEW = zeroed();
+        let mut buffer = vec![0u16; 32768];
+        for (a, b) in buffer.iter_mut().zip(name.encode_utf16()) {
+            *a = b
+        }
+        let filters = wide(&if save {
+            format!("{} (*.{} )\0*.{}\0", ext.to_uppercase(), ext, ext)
+        } else {
+            "Réunions et médias\0*.mp4;*.webm;*.mov;*.mkv;*.avi;*.m4a;*.wav;*.mp3;*.flac;*.ogg;*.opus;*.aac;*.txt;*.vtt;*.srt;*.md\0".into()
+        });
+        let suffix = wide(ext);
+        dialog.lStructSize = size_of::<OPENFILENAMEW>() as u32;
+        dialog.hwndOwner = h;
+        dialog.lpstrFile = buffer.as_mut_ptr();
+        dialog.nMaxFile = buffer.len() as u32;
+        dialog.lpstrFilter = filters.as_ptr();
+        dialog.lpstrDefExt = suffix.as_ptr();
+        dialog.Flags = OFN_NOCHANGEDIR
+            | OFN_PATHMUSTEXIST
+            | OFN_EXPLORER
+            | if save {
+                OFN_OVERWRITEPROMPT
+            } else {
+                OFN_FILEMUSTEXIST
+            };
+        let yes = if save {
+            GetSaveFileNameW(&mut dialog)
+        } else {
+            GetOpenFileNameW(&mut dialog)
+        };
+        (yes != 0).then(|| {
+            PathBuf::from(String::from_utf16_lossy(
+                &buffer[..buffer.iter().position(|&n| n == 0).unwrap_or(buffer.len())],
+            ))
+        })
+    }
+}
+fn name() -> Vec<u16> {
+    wide("AppelStudio.Native.1")
+}
+// tauri-winres embeds Studio.ico as IDI_APPLICATION (32512) in our module.
+// LR_SHARED gives Windows ownership of the cached per-size handles.
+unsafe fn window_icons(h: HWND) {
+    let dpi = GetDpiForWindow(h).max(96);
+    for (kind, metric) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+        let size = GetSystemMetricsForDpi(metric, dpi);
+        let icon = LoadImageW(
+            GetModuleHandleW(null()),
+            IDI_APPLICATION,
+            IMAGE_ICON,
+            size,
+            size,
+            LR_SHARED,
+        );
+        if !icon.is_null() {
+            SendMessageW(h, WM_SETICON, kind as usize, icon as isize);
+        }
+    }
+}
+/// Exercise the actual resource in the packaged executable, without opening the library.
+pub fn check_window_icons() -> anyhow::Result<()> {
+    unsafe {
+        let wnd = CreateWindowExW(
+            0,
+            wide("STATIC").as_ptr(),
+            null(),
+            WS_OVERLAPPEDWINDOW,
+            0,
+            0,
+            320,
+            120,
+            null_mut(),
+            null_mut(),
+            GetModuleHandleW(null()),
+            null(),
+        );
+        anyhow::ensure!(!wnd.is_null(), "Fenêtre de contrôle indisponible");
+        frame(wnd);
+        let ok = [ICON_SMALL, ICON_BIG]
+            .iter()
+            .all(|kind| SendMessageW(wnd, WM_GETICON, *kind as usize, 0) != 0);
+        DestroyWindow(wnd);
+        anyhow::ensure!(ok, "Logo de la fenêtre introuvable");
+    }
+    Ok(())
+}
+unsafe fn frame(h: HWND) {
+    window_icons(h);
+    let dark = dialog::DARK_MODE.get();
+    let color = rgb(theme::surface(WHITE, dark));
+    let border = rgb(if dark { 0x404862 } else { 0xcfd5e2 });
+    let corners = DWMWCP_ROUND;
+    let _ = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR as _, &border as *const _ as _, 4);
+    let _ = DwmSetWindowAttribute(
+        h,
+        DWMWA_WINDOW_CORNER_PREFERENCE as _,
+        &corners as *const _ as _,
+        4,
+    );
+    let immersive = i32::from(dark);
+    let _ = DwmSetWindowAttribute(
+        h,
+        DWMWA_USE_IMMERSIVE_DARK_MODE as _,
+        &immersive as *const _ as _,
+        4,
+    );
+    let text = rgb(theme::text(INK, dark));
+    let _ = DwmSetWindowAttribute(h, DWMWA_TEXT_COLOR as _, &text as *const _ as _, 4);
+    let _ = DwmSetWindowAttribute(h, DWMWA_CAPTION_COLOR as _, &color as *const _ as _, 4);
+}
+pub unsafe fn show(h: HWND, on: bool) {
+    if on {
+        ShowWindow(
+            h,
+            if IsIconic(h) != 0 {
+                SW_RESTORE
+            } else {
+                SW_SHOW
+            },
+        );
+        SetForegroundWindow(h);
+    } else {
+        ShowWindow(h, SW_HIDE);
+    }
+}
+/// Both views share Studio and the main window's timer. Only one is visible.
+pub unsafe fn switch_view(s: &mut Studio, floating: bool) {
+    s.expanded = false;
+    s.hover.clear();
+    s.down.clear();
+    s.key_focus.clear();
+    s.over = null_mut();
+    if floating {
+        position(s, true);
+        show(s.mini, true);
+        show(s.main, false);
+    } else {
+        show(s.main, true);
+        show(s.mini, false);
+    }
+}
+pub unsafe fn position(s: &Studio, center: bool) {
+    let h = s.mini;
+    let anchor = if center && IsWindowVisible(s.main) != 0 {
+        s.main
+    } else {
+        h
+    };
+    let k = GetDpiForWindow(anchor).max(96) as f32 / 96.;
+    let mut monitor: MONITORINFO = zeroed();
+    monitor.cbSize = size_of::<MONITORINFO>() as _;
+    GetMonitorInfoW(
+        MonitorFromWindow(anchor, MONITOR_DEFAULTTONEAREST),
+        &mut monitor,
+    );
+    let area = monitor.rcWork;
+    let w = (390. * k).round() as i32;
+    let ht = (if s.expanded { 276. } else { 60. } * k).round() as i32;
+    let mut r: RECT = zeroed();
+    GetWindowRect(h, &mut r);
+    let (x, y) = if center {
+        (
+            (area.left + area.right - w) / 2,
+            area.top + (10. * k) as i32,
+        )
+    } else {
+        (
+            r.left.min(area.right - w).max(area.left),
+            r.top.min(area.bottom - ht).max(area.top),
+        )
+    };
+    let radius = (28. * k).round() as i32;
+    SetWindowRgn(
+        h,
+        CreateRoundRectRgn(0, 0, w + 1, ht + 1, radius, radius),
+        1,
+    );
+    SetWindowPos(
+        h,
+        HWND_TOPMOST,
+        x,
+        y,
+        w,
+        ht,
+        SWP_NOACTIVATE | SWP_SHOWWINDOW,
+    );
+    redraw(h);
+}
+fn with<F: FnOnce(&mut Studio)>(f: F) {
+    MODEL.with(|x| {
+        if let Ok(mut slot) = x.try_borrow_mut() {
+            if let Some(s) = slot.as_mut() {
+                f(s)
+            }
+        }
+    })
+}
+fn toggle_command(mini: bool) -> &'static str {
+    if mini {
+        "open"
+    } else {
+        "mini"
+    }
+}
+unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let k = GetDpiForWindow(h).max(96) as f32 / 96.;
+    let x = f32::round((l as i16) as f32 / k) as i32;
+    let y = f32::round(((l >> 16) as i16) as f32 / k) as i32;
+    match m {
+        WM_PAINT => {
+            let mut p = zeroed();
+            let dc = BeginPaint(h, &mut p);
+            let mut rect = zeroed();
+            GetClientRect(h, &mut rect);
+            if rect.right > 0 && rect.bottom > 0 {
+                with(|s| {
+                    let mini = h == s.mini;
+                    let mut c = Canvas::new(rect.right, rect.bottom, k);
+                    c.hover = if s.over == h {
+                        s.hover.clone()
+                    } else {
+                        String::new()
+                    };
+                    c.focus = s.key_focus.clone();
+                    if mini {
+                        s.draw_mini(&mut c);
+                        s.mini_hits = std::mem::take(&mut c.hits);
+                    } else {
+                        s.draw(&mut c);
+                        s.hits = std::mem::take(&mut c.hits);
+                    }
+                    BitBlt(dc, 0, 0, rect.right, rect.bottom, c.dc, 0, 0, SRCCOPY);
+                });
+            }
+            EndPaint(h, &p);
+            0
+        }
+        WM_GETMINMAXINFO => {
+            if GetWindowLongW(h, GWL_STYLE) as u32 & WS_POPUP == 0 {
+                let d = &mut *(l as *mut MINMAXINFO);
+                d.ptMinTrackSize.x = (930. * k) as i32;
+                d.ptMinTrackSize.y = (635. * k) as i32;
+            }
+            0
+        }
+        WM_ERASEBKGND => 1,
+        WM_TIMER => {
+            with(|s| s.tick());
+            0
+        }
+        WM_CLOSE => {
+            queue("exit".into());
+            0
+        }
+        WM_MOUSEWHEEL => {
+            let delta = ((w >> 16) as i16) as i32;
+            with(|s| {
+                if s.main == h {
+                    let mut p = POINT {
+                        x: l as i16 as i32,
+                        y: (l >> 16) as i16 as i32,
+                    };
+                    ScreenToClient(h, &mut p);
+                    if s.has_list()
+                        && p.x >= (s.list_bounds.0 as f32 * k) as i32
+                        && p.x < (s.list_bounds.1 as f32 * k) as i32
+                    {
+                        s.list_scroll = (s.list_scroll - delta / 2).clamp(0, s.list_max)
+                    } else {
+                        s.scroll = (s.scroll - delta / 2).clamp(0, s.max_scroll)
+                    }
+                    redraw(h);
+                }
+            });
+            0
+        }
+        WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_MOUSEMOVE | WM_LBUTTONUP => {
+            let mut drag = false;
+            with(|s| {
+                let mini = s.mini == h;
+                let hits = if mini { &s.mini_hits } else { &s.hits };
+                let target = hits
+                    .iter()
+                    .rev()
+                    .find(|it| it.has(x, y))
+                    .map(|it| it.id.clone())
+                    .unwrap_or_default();
+                SetCursor(LoadCursorW(
+                    null_mut(),
+                    if target.is_empty() {
+                        IDC_ARROW
+                    } else {
+                        IDC_HAND
+                    },
+                ));
+                if m == WM_MOUSEMOVE {
+                    if s.hover != target || s.over != h {
+                        let prev = s.over;
+                        s.over = h;
+                        s.hover = target;
+                        redraw(h);
+                        if prev != h {
+                            redraw(prev)
+                        }
+                    }
+                } else if m == WM_LBUTTONDOWN {
+                    s.key_focus.clear();
+                    s.down = target;
+                    drag = mini && s.down.is_empty() && y <= 60;
+                } else if m == WM_LBUTTONDBLCLK && mini && target.is_empty() {
+                    position(s, true)
+                } else if m == WM_LBUTTONUP {
+                    if !target.is_empty() && s.down == target {
+                        if target == "seek" {
+                            s.seek_x = x;
+                        }
+                        queue(target)
+                    }
+                    s.down.clear()
+                }
+            });
+            if drag {
+                ReleaseCapture();
+                SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
+            }
+            0
+        }
+        WM_KEYDOWN => {
+            with(|s| {
+                let mini = s.mini == h;
+                let hits = if mini { &s.mini_hits } else { &s.hits };
+                let key = w as u16;
+                if key == VK_TAB && !hits.is_empty() {
+                    let d = if GetKeyState(VK_SHIFT as i32) < 0 {
+                        hits.len() - 1
+                    } else {
+                        1
+                    };
+                    let n = hits
+                        .iter()
+                        .position(|it| it.id == s.key_focus)
+                        .map(|i| (i + d) % hits.len())
+                        .unwrap_or(0);
+                    s.key_focus = hits[n].id.clone();
+                    redraw(h);
+                } else if key == VK_RETURN || key == VK_SPACE {
+                    if hits.iter().any(|it| it.id == s.key_focus) {
+                        queue(s.key_focus.clone());
+                    } else if !mini && s.page == crate::Page::Edit {
+                        queue("play".into());
+                    }
+                } else if key == VK_ESCAPE {
+                    queue(if mini { "hide-mini" } else { "escape" }.into())
+                } else if key == 77 && GetKeyState(VK_CONTROL as i32) < 0 {
+                    queue(toggle_command(mini).into())
+                } else if !mini && (key == VK_NEXT || key == VK_PRIOR) {
+                    s.scroll =
+                        (s.scroll + if key == VK_NEXT { 310 } else { -310 }).clamp(0, s.max_scroll);
+                    redraw(h)
+                } else if !mini && GetKeyState(VK_CONTROL as i32) < 0 {
+                    match key {
+                        78 => queue(
+                            if s.page == crate::Page::Tasks {
+                                "add-task"
+                            } else {
+                                "new"
+                            }
+                            .into(),
+                        ),
+                        79 => queue("import".into()),
+                        90 => queue("undo".into()),
+                        89 => queue("redo".into()),
+                        70 => queue("find".into()),
+                        _ => (),
+                    }
+                }
+            });
+            0
+        }
+        WM_SIZE => {
+            redraw(h);
+            0
+        }
+        WM_DPICHANGED => {
+            window_icons(h);
+            let r = &*(l as *const RECT);
+            SetWindowPos(
+                h,
+                null_mut(),
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            );
+            with(|s| {
+                if s.mini == h {
+                    position(s, false)
+                }
+            });
+            0
+        }
+        _ => DefWindowProcW(h, m, w, l),
+    }
+}
+pub fn run(mut s: Studio) -> anyhow::Result<()> {
+    unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let inst = GetModuleHandleW(null());
+        let guard = CreateMutexW(
+            null(),
+            0,
+            wide(if cfg!(test) {
+                "AppelStudio.Test"
+            } else {
+                "Local\\AppelStudio.Rust.v1"
+            })
+            .as_ptr(),
+        );
+        if guard.is_null() || GetLastError() == ERROR_ALREADY_EXISTS {
+            message(null_mut(), "Appel Studio est déjà ouvert.");
+            return Ok(());
+        }
+        let icon = LoadIconW(inst, IDI_APPLICATION);
+        for editor in [false, true] {
+            let class = if editor {
+                wide("AppelStudio.Field")
+            } else {
+                name()
+            };
+            let wc = WNDCLASSW {
+                style: CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW,
+                lpfnWndProc: if editor {
+                    Some(dialog::askproc)
+                } else {
+                    Some(proc)
+                },
+                hInstance: inst,
+                lpszClassName: class.as_ptr(),
+                hIcon: if icon.is_null() {
+                    LoadIconW(null_mut(), IDI_APPLICATION)
+                } else {
+                    icon
+                },
+                hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+                hbrBackground: if editor {
+                    (COLOR_WINDOW + 1) as _
+                } else {
+                    null_mut()
+                },
+                ..zeroed()
+            };
+            anyhow::ensure!(RegisterClassW(&wc) != 0, "Fenêtre Windows indisponible.");
+        }
+        let mut area: RECT = zeroed();
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut _ as _, 0);
+        let k = GetDpiForSystem() as f32 / 96.;
+        let w = ((1300. * k) as i32).min(area.right - area.left);
+        let h = ((855. * k) as i32).min(area.bottom - area.top);
+        s.main = CreateWindowExW(
+            0,
+            name().as_ptr(),
+            wide("Appel Studio").as_ptr(),
+            WS_OVERLAPPEDWINDOW,
+            (area.left + area.right - w) / 2,
+            (area.top + area.bottom - h) / 2,
+            w,
+            h,
+            null_mut(),
+            null_mut(),
+            inst,
+            null(),
+        );
+        s.mini = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            name().as_ptr(),
+            wide("Mini Studio").as_ptr(),
+            WS_POPUP,
+            0,
+            0,
+            390,
+            60,
+            null_mut(),
+            null_mut(),
+            inst,
+            null(),
+        );
+        anyhow::ensure!(
+            !s.main.is_null() && !s.mini.is_null(),
+            "Initialisation Windows impossible."
+        );
+        let main = s.main;
+        dialog::DARK_MODE.set(s.store.prefs.dark);
+        frame(main);
+        let mini = s.mini;
+        let compact = s.store.prefs.mini;
+        MODEL.with(|model| model.replace(Some(s)));
+        SetTimer(main, 1, 140, None);
+        #[cfg(test)]
+        {
+            use crate::{Page, Store};
+            for dark in [false, true] {
+                dialog::DARK_MODE.set(dark);
+                for (value, multi) in [("Réunion de Sara", false), ("Bonjour\nمرحبا", true)] {
+                    assert_eq!(input(main, "Titre", value, multi).as_deref(), Some(value));
+                }
+                assert!(!confirm(main, "Annuler ?"));
+                message(main, "Opération terminée");
+            }
+            dialog::DARK_MODE.set(false);
+            for id in [
+                "page:dashboard",
+                "theme",
+                "compact",
+                "kanban",
+                "page:rec",
+                "page:edit",
+                "page:tasks",
+                "page:memory",
+                "page:export",
+                "page:prefs",
+                "lang:fr",
+                "mode:balanced",
+            ] {
+                with(|s| s.act(id).unwrap());
+                SendMessageW(main, WM_PAINT, 0, 0);
+            }
+            SendMessageW(mini, WM_PAINT, 0, 0);
+            with(|s| {
+                assert!(!s.hits.is_empty() && !s.mini_hits.is_empty());
+                assert!(s.page == Page::Settings);
+                for expanded in [false, true] {
+                    s.expanded = expanded;
+                    let mut c = Canvas::new(780, if expanded { 552 } else { 120 }, 2.);
+                    s.draw_mini(&mut c);
+                    for (x, id) in [(295, "open"), (328, "more"), (361, "exit")] {
+                        let hits: Vec<_> = c.hits.iter().filter(|a| a.has(x, 30)).collect();
+                        assert_eq!(hits.len(), 1);
+                        assert_eq!(hits[0].id, id);
+                    }
+                    assert!(c.hits.iter().any(|a| a.id == toggle_command(true)));
+                }
+                for (w, h) in [(914, 596), (930, 610), (1260, 805)] {
+                    s.compact = w == 930;
+                    let mut c = Canvas::new(w, h, 1.);
+                    s.draw(&mut c);
+                    let nav: Vec<_> = c.hits.iter().filter(|hit| hit.r[0] == 13).collect();
+                    assert!(nav.iter().any(|a| a.id == toggle_command(false)));
+                    for a in &nav {
+                        for b in &nav {
+                            if a.id != b.id {
+                                assert!(
+                                    a.r[1] + a.r[3] <= b.r[1] || b.r[1] + b.r[3] <= a.r[1],
+                                    "{} overlaps {}",
+                                    a.id,
+                                    b.id
+                                );
+                            }
+                        }
+                    }
+                }
+                assert_eq!(Store::load(&s.root).unwrap().prefs.lang, "fr");
+                s.store
+                    .personal
+                    .add_task("Rédiger le devis", "", "2027-01-31")
+                    .unwrap();
+                let task_id = format!("task:{}:0", s.store.meetings.len());
+                for (command, expected) in [
+                    ("page:rec", "diagnose"),
+                    ("page:tasks", "planner:calendar"),
+                    ("planner:calendar", "month:next"),
+                    ("day:2027-01-31", task_id.as_str()),
+                    (&task_id, "plan:alarm"),
+                    ("task:back", "day:2027-01-31"),
+                    ("month:next", "day:2027-02-01"),
+                    ("planner:notes", "notebook:requirements"),
+                    ("planner:list", task_id.as_str()),
+                    (&task_id, "plan:log"),
+                    ("escape", "planner:notes"),
+                ] {
+                    s.act(command).unwrap();
+                    for (width, height) in [(930, 610), (1260, 805)] {
+                        let mut c = Canvas::new(width, height, 1.);
+                        s.draw(&mut c);
+                        assert!(
+                            c.hits.iter().any(|hit| hit.id == expected),
+                            "missing {expected} after {command}"
+                        );
+                    }
+                }
+            });
+            PostQuitMessage(0);
+        }
+        if !cfg!(test) && compact {
+            with(|s| switch_view(s, true))
+        } else if !cfg!(test) {
+            show(main, true)
+        }
+        let mut msg = zeroed();
+        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+            while let Some(id) = COMMANDS.with(|q| q.borrow_mut().pop_front()) {
+                with(|s| {
+                    if let Err(e) = s.act(&id) {
+                        s.status = format!("{e:#}");
+                        message(
+                            if IsWindowVisible(main) != 0 {
+                                main
+                            } else {
+                                mini
+                            },
+                            &s.status,
+                        );
+                    }
+                    if dialog::DARK_MODE.replace(s.store.prefs.dark) != s.store.prefs.dark {
+                        frame(main);
+                    }
+                    s.key_focus.clear();
+                    redraw(main);
+                    redraw(mini);
+                });
+            }
+        }
+        KillTimer(main, 1);
+        DestroyWindow(mini);
+        DestroyWindow(main);
+        CloseHandle(guard);
+        Ok(())
+    }
+}
+
+/// Use a native yes/no prompt even from the always-on-top floating window.
+pub fn confirm_recording(owner: HWND, question: &str) -> bool {
+    unsafe {
+        MessageBoxW(
+            owner,
+            wide(question).as_ptr(),
+            wide("Appel Studio · Démarrer la capture").as_ptr(),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST,
+        ) == IDYES
+    }
+}
+pub fn choose(h: HWND, items: &[impl AsRef<str>], current: Option<usize>) -> Option<usize> {
+    unsafe {
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return None;
+        }
+        for (i, label) in items.iter().enumerate() {
+            let name = wide(
+                &label
+                    .as_ref()
+                    .replace('&', "&&")
+                    .replace(['\r', '\n', '\t'], " "),
+            );
+            AppendMenuW(
+                menu,
+                MF_STRING | if current == Some(i) { MF_CHECKED } else { 0 },
+                i + 1,
+                name.as_ptr(),
+            );
+        }
+        let mut p = POINT::default();
+        GetCursorPos(&mut p);
+        let selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, 0, h, null());
+        DestroyMenu(menu);
+        (selected as usize)
+            .checked_sub(1)
+            .filter(|i| *i < items.len())
+    }
+}

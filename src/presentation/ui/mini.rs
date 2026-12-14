@@ -1,0 +1,180 @@
+//! The logo and status remain draggable. The toolbar shares the sidebar stroke set.
+use super::*;
+fn tool(c: &mut Canvas, id: &str, x: i32, symbol: &'static str, muted: bool) {
+    let hot = c.hit(id, [x, 13, 32, 34]);
+    let warn = muted || (hot && id == "exit");
+    if hot || muted {
+        c.round(x, 14, 32, 32, 7, if warn { 0xffe2df } else { SOFT });
+    }
+    c.symbol(
+        symbol,
+        [x + 16, 30],
+        if id == "exit" { 17 } else { 19 },
+        if warn { RED } else { INK },
+    );
+}
+fn footer(c: &mut Canvas, id: &str, x: i32, symbol: &'static str, label: &str) {
+    let hot = c.hit(id, [x, 221, 170, 37]);
+    c.round(x, 221, 170, 37, 8, if hot { SOFT } else { PAPER });
+    c.symbol(symbol, [x + 26, 239], 18, PINE);
+    c.mid([x + 40, 221, 115, 37], label, 14, true, INK);
+}
+impl Studio {
+    pub(crate) fn draw_mini(&mut self, c: &mut Canvas) {
+        let rec = self.rec.is_some();
+        let starting = self.rec.as_ref().is_some_and(|r| !r.started.load(Relaxed));
+        let paused = self.rec.as_ref().is_some_and(|r| r.paused.load(Relaxed));
+        let muted = !self.mic || self.rec.as_ref().is_some_and(|r| r.muted.load(Relaxed));
+        c.dark = self.store.prefs.dark;
+        c.round(0, 0, c.w, c.h, 0, if c.dark { 0x596178 } else { 0xbac2d3 });
+        c.round(1, 1, c.w - 2, c.h - 2, 13, WHITE);
+        c.logo(12, 13);
+        let hint = match if c.hover.is_empty() {
+            c.focus.as_str()
+        } else {
+            c.hover.as_str()
+        } {
+            "open" => Some("Ouvrir Studio"),
+            "more" if self.expanded => Some("Replier"),
+            "more" => Some("Développer"),
+            "exit" => Some("Quitter"),
+            "mic" if muted => Some("Micro coupé"),
+            "mic" => Some("Micro actif"),
+            "pause" if paused => Some("Reprendre"),
+            "pause" => Some("Pause"),
+            _ => None,
+        };
+        let title = if rec {
+            clock(self.elapsed() as f64)
+        } else {
+            "Mini Studio".into()
+        };
+        c.txt(55, 8, 82, &title, 14, true, INK);
+        if let Some(text) = hint {
+            c.txt(55, 29, 84, text, 12, false, PINE);
+        } else if starting {
+            c.txt(55, 29, 84, "Démarrage…", 12, false, PINE);
+        } else if rec && !paused {
+            for (i, level) in self.meter.iter().step_by(2).take(18).enumerate() {
+                let ht = 3 + level / 10;
+                c.round(55 + i as i32 * 4, 40 - ht / 2, 2, ht, 1, RED);
+            }
+        } else {
+            c.round(55, 37, 7, 7, 4, if self.busy { PINE } else { 0x169674 });
+            c.txt(
+                67,
+                29,
+                70,
+                if paused {
+                    "En pause"
+                } else if self.busy {
+                    "Traitement"
+                } else {
+                    "Prêt"
+                },
+                12,
+                false,
+                DIM,
+            );
+        }
+        tool(c, "mic", 137, if muted { "mute" } else { "rec" }, muted);
+        if rec {
+            tool(
+                c,
+                "pause",
+                170,
+                if paused { "play" } else { "pause" },
+                false,
+            );
+        }
+        let x = if rec { 204 } else { 174 };
+        let width = 272 - x;
+        let hot = c.hit("record", [x, 12, width, 36]);
+        c.round(
+            x,
+            12,
+            width,
+            36,
+            9,
+            match (rec, hot) {
+                (true, true) => 0xa22337,
+                (true, false) => 0xc52a40,
+                (false, true) => 0x4036b5,
+                _ => PINE,
+            },
+        );
+        c.round(x + 10, 26, 9, 9, if rec { 2 } else { 5 }, ON_ACCENT);
+        c.mid(
+            [x + 21, 12, width - 25, 36],
+            if rec { "Arrêt" } else { "Démarrer" },
+            13,
+            true,
+            WHITE,
+        );
+        tool(c, "open", 279, "open", false);
+        tool(
+            c,
+            "more",
+            312,
+            if self.expanded { "up" } else { "down" },
+            false,
+        );
+        tool(c, "exit", 345, "exit", false);
+        if !self.expanded {
+            return;
+        }
+        c.round(16, 60, 358, 1, 0, FAINT);
+        c.txt(21, 67, 190, "Langue du brief", 15, true, INK);
+        c.round(19, 96, 352, 39, 12, SOFT);
+        for (i, id) in ["ary", "fr", "en", "mix"].into_iter().enumerate() {
+            let x = 21 + 87 * i as i32;
+            let selected = id == self.store.prefs.lang;
+            let active = c.hit(&format!("lang:{id}"), [x, 98, 87, 35]);
+            if selected || active {
+                c.round(x, 98, 87, 35, 10, if selected { PINE } else { WHITE });
+            }
+            let label = if id == "ary" {
+                "الدارجة"
+            } else {
+                lang(id)
+            };
+            c.mid(
+                [x, 98, 87, 35],
+                label,
+                13,
+                selected,
+                if selected { WHITE } else { INK },
+            );
+        }
+        let heading = if rec {
+            if self.live_summary {
+                "Brief en direct"
+            } else {
+                "Transcription en direct"
+            }
+        } else {
+            "Avant de démarrer"
+        };
+        c.txt(21, 143, 348, heading, 15, true, INK);
+        let text = if rec && self.live.trim().is_empty() {
+            "La transcription apparaîtra ici dès qu’un passage sera disponible."
+        } else if rec {
+            &self.live
+        } else {
+            "Préviens les participants avant de démarrer. Les fichiers restent sur ton ordinateur."
+        };
+        c.clip(169, 214);
+        let mut excerpt = text
+            .chars()
+            .take(86)
+            .collect::<String>()
+            .replace(['\r', '\n'], " ");
+        if excerpt.len() < text.len() {
+            excerpt.push('…');
+        }
+        c.wrap(21, 169, 348, &excerpt, 14, DIM);
+        c.unclip();
+        footer(c, "snap", 19, "camera", "Capture PNG");
+        footer(c, "hide-mini", 201, "open", "Ouvrir Studio");
+    }
+}

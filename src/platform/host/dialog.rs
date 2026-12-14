@@ -1,0 +1,420 @@
+use super::*;
+use std::cell::Cell;
+use windows_sys::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_FOCUS, ODS_SELECTED};
+thread_local! {pub(super) static DARK_MODE:Cell<bool>=const{Cell::new(false)};}
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Single,
+    Multi,
+    Info,
+    Confirm,
+}
+impl Kind {
+    fn action(self) -> &'static str {
+        match self {
+            Self::Confirm => "Confirmer",
+            Self::Info => "Fermer",
+            Self::Multi => "Enregistrer",
+            _ => "Valider",
+        }
+    }
+}
+pub fn input(h: HWND, title: &str, value: &str, multi: bool) -> Option<String> {
+    modal(
+        h,
+        title,
+        value,
+        if multi { Kind::Multi } else { Kind::Single },
+    )
+}
+pub fn confirm(h: HWND, text: &str) -> bool {
+    modal(h, "Confirmer cette action", text, Kind::Confirm).is_some()
+}
+pub fn message(h: HWND, text: &str) {
+    if h.is_null() {
+        unsafe {
+            MessageBoxW(
+                h,
+                wide(text).as_ptr(),
+                wide("Appel Studio").as_ptr(),
+                MB_ICONINFORMATION,
+            );
+        }
+    } else {
+        modal(h, "Informations", text, Kind::Info);
+    }
+}
+fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
+    let (w, h) = (c.w, c.h);
+    c.round(0, 0, w, h, 0, WHITE);
+    let accent = match kind {
+        Kind::Info => 0x00689e,
+        Kind::Confirm => 0xa74609,
+        _ => PINE,
+    };
+    c.round(0, 0, w, 57, 0, if c.dark { 0x292946 } else { 0xeceeff });
+    c.round(0, 0, w, 3, 0, accent);
+    c.round(22, 12, 36, 36, 10, accent);
+    c.icon(
+        [22, 12, 36, 36],
+        match kind {
+            Kind::Info => '\u{e946}',
+            Kind::Confirm => '\u{e7ba}',
+            _ => '\u{e70f}',
+        },
+        19,
+        WHITE,
+    );
+    let size = if title.chars().count() > 43 { 14 } else { 17 };
+    if size == 17 {
+        c.txt(70, 17, w - 90, title, size, true, INK);
+    } else {
+        c.wrap(70, 9, w - 90, title, size, INK);
+    }
+    let fh = if kind == Kind::Single { 47 } else { h - 142 };
+    c.round(
+        22,
+        68,
+        w - 44,
+        fh,
+        10,
+        if focus {
+            theme::text(PINE, c.dark)
+        } else if c.dark {
+            0x65708b
+        } else {
+            0xa1aec4
+        },
+    );
+    c.round(24, 70, w - 48, fh - 4, 8, PAPER);
+    if focus {
+        c.round(28, 68 + fh - 3, w - 56, 3, 1, theme::text(PINE, c.dark));
+    }
+    if kind == Kind::Multi {
+        c.txt(
+            22,
+            h - 48,
+            w - 300,
+            "Ctrl + Entrée pour enregistrer",
+            13,
+            false,
+            DIM,
+        );
+    }
+}
+fn draw_button(c: &mut Canvas, label: &str, primary: bool, pressed: bool, focused: bool) {
+    c.round(0, 0, c.w, c.h, 0, WHITE);
+    if pressed {
+        c.hover = "button".into()
+    }
+    if focused {
+        c.focus = "button".into()
+    }
+    c.button("button", [0, 0, c.w, c.h], label, i32::from(primary));
+}
+pub(crate) fn previews(path: &std::path::Path) -> anyhow::Result<()> {
+    for dark in [false, true] {
+        let mut c = Canvas::new(520, 208, 1.);
+        c.dark = dark;
+        panel(&mut c, "Nouvelle tâche", Kind::Single, true);
+        c.txt(35, 79, 446, "Préparer le devis pour Sara", 15, false, INK);
+        c.button("cancel", [256, 152, 116, 38], "Annuler", 0);
+        c.button("ok", [382, 152, 116, 38], "Valider", 1);
+        c.png(&path.join(if dark {
+            "Dialogue-sombre.png"
+        } else {
+            "Dialogue-clair.png"
+        }))?;
+    }
+    Ok(())
+}
+fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
+    let multi = kind == Kind::Multi;
+    let readonly = matches!(kind, Kind::Info | Kind::Confirm);
+    unsafe {
+        let k = GetDpiForWindow(owner).max(96) as f32 / 96.;
+        let px = |n: i32| (n as f32 * k).round() as i32;
+        let mut rc: RECT = zeroed();
+        GetWindowRect(owner, &mut rc);
+        let w = px(if multi { 680 } else { 536 });
+        let h = px(if multi {
+            492
+        } else if readonly {
+            312
+        } else {
+            246
+        });
+        let mut area: MONITORINFO = zeroed();
+        area.cbSize = std::mem::size_of::<MONITORINFO>() as _;
+        let mut left = (rc.left + rc.right - w) / 2;
+        let mut top = (rc.top + rc.bottom - h) / 2;
+        if GetMonitorInfoW(
+            MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST),
+            &mut area,
+        ) != 0
+        {
+            let work = area.rcWork;
+            left = left.min(work.right - w).max(work.left);
+            top = top.min(work.bottom - h).max(work.top);
+        }
+        let wnd = CreateWindowExW(
+            WS_EX_DLGMODALFRAME,
+            wide("AppelStudio.Field").as_ptr(),
+            wide("Appel Studio").as_ptr(),
+            WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
+            left,
+            top,
+            w,
+            h,
+            owner,
+            null_mut(),
+            GetModuleHandleW(null()),
+            null(),
+        );
+        if wnd.is_null() {
+            return None;
+        }
+        SetWindowLongPtrW(wnd, GWLP_USERDATA, kind as isize);
+
+        frame(wnd);
+        GetClientRect(wnd, &mut rc);
+        let (w, h) = (rc.right, rc.bottom);
+        let child =
+            |class: &str, text: &str, x: i32, y: i32, ww: i32, hh: i32, style: u32, id: usize| {
+                CreateWindowExW(
+                    0,
+                    wide(class).as_ptr(),
+                    wide(text).as_ptr(),
+                    WS_CHILD | WS_VISIBLE | style,
+                    x,
+                    y,
+                    ww,
+                    hh,
+                    wnd,
+                    id as _,
+                    GetModuleHandleW(null()),
+                    null(),
+                )
+            };
+        let heading = child("STATIC", title, 0, 0, 0, 0, 0, 4);
+        ShowWindow(heading, SW_HIDE);
+        let font = CreateFontW(
+            -px(15),
+            0,
+            0,
+            0,
+            400,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            4,
+            0,
+            wide("Segoe UI").as_ptr(),
+        );
+        let normalized = value.replace("\r\n", "\n").replace('\n', "\r\n");
+        let field = child(
+            "EDIT",
+            &normalized,
+            px(35),
+            px(79),
+            w - px(70),
+            if multi || readonly {
+                h - px(164)
+            } else {
+                px(25)
+            },
+            WS_TABSTOP
+                | if readonly {
+                    ES_READONLY as u32 | ES_MULTILINE as u32 | WS_VSCROLL | ES_AUTOVSCROLL as u32
+                } else if multi {
+                    ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32 | WS_VSCROLL | ES_WANTRETURN as u32
+                } else {
+                    ES_AUTOHSCROLL as _
+                },
+            3,
+        );
+        let button = |id: usize, label: &str, offset| {
+            child(
+                "BUTTON",
+                label,
+                w - px(offset),
+                h - px(56),
+                px(116),
+                px(38),
+                BS_OWNERDRAW as u32 | WS_TABSTOP,
+                id,
+            )
+        };
+        let ok = button(1, kind.action(), 138);
+        let no = if kind != Kind::Info {
+            button(2, "Annuler", 264)
+        } else {
+            null_mut()
+        };
+        for c in [field, ok, no].into_iter().filter(|c| !c.is_null()) {
+            SendMessageW(c, WM_SETFONT, font as usize, 1);
+        }
+        SendMessageW(field, 0xc5, 2_000_000, 0);
+        EnableWindow(owner, 0);
+        #[cfg(not(test))]
+        ShowWindow(wnd, SW_SHOW);
+        SetFocus(if kind == Kind::Confirm {
+            no
+        } else if readonly {
+            ok
+        } else {
+            field
+        });
+        SendMessageW(field, EM_SETSEL, 0, if multi || readonly { 0 } else { -1 });
+        #[cfg(test)]
+        {
+            assert!(!field.is_null() && !ok.is_null());
+            let dc = GetDC(field);
+            SendMessageW(wnd, WM_CTLCOLOREDIT, dc as usize, field as isize);
+            assert_ne!(GetTextColor(dc), GetBkColor(dc));
+            ReleaseDC(field, dc);
+            SendMessageW(
+                wnd,
+                WM_COMMAND,
+                if kind == Kind::Confirm { 2 } else { 1 },
+                0,
+            );
+        }
+        let mut m: MSG = zeroed();
+        let mut accept = false;
+        loop {
+            if GetMessageW(&mut m, null_mut(), 0, 0) <= 0 {
+                PostQuitMessage(0);
+                break;
+            }
+            if m.hwnd == wnd && m.message == WM_CLOSE {
+                break;
+            }
+            if m.message == WM_KEYDOWN {
+                if m.wParam == VK_ESCAPE as usize {
+                    break;
+                }
+                if m.wParam == VK_RETURN as usize
+                    && (!multi
+                        || GetKeyState(VK_CONTROL as i32) < 0
+                        || m.hwnd == ok
+                        || m.hwnd == no)
+                {
+                    accept = m.hwnd != no && (kind != Kind::Confirm || m.hwnd == ok);
+                    break;
+                }
+                if m.wParam == 0x41 && GetKeyState(VK_CONTROL as i32) < 0 {
+                    SendMessageW(field, EM_SETSEL, 0, -1);
+                    continue;
+                }
+            }
+            if m.hwnd == wnd && m.message == WM_APP + 20 {
+                accept = m.wParam == 1;
+                break;
+            }
+            if IsDialogMessageW(wnd, &m) == 0 {
+                TranslateMessage(&m);
+                DispatchMessageW(&m);
+            }
+            if IsWindow(wnd) == 0 {
+                break;
+            }
+        }
+        let result = accept.then(|| {
+            let mut text = vec![0; GetWindowTextLengthW(field) as usize + 1];
+            let n = GetWindowTextW(field, text.as_mut_ptr(), text.len() as _);
+            String::from_utf16_lossy(&text[..n as usize]).replace("\r\n", "\n")
+        });
+        EnableWindow(owner, 1);
+        DestroyWindow(wnd);
+        DeleteObject(font);
+        #[cfg(not(test))]
+        SetForegroundWindow(owner);
+        result
+    }
+}
+
+pub(super) unsafe extern "system" fn askproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    let dark = DARK_MODE.get();
+    let kind = match GetWindowLongPtrW(h, GWLP_USERDATA) {
+        1 => Kind::Multi,
+        2 => Kind::Info,
+        3 => Kind::Confirm,
+        _ => Kind::Single,
+    };
+    let k = GetDpiForWindow(h).max(96) as f32 / 96.;
+    match m {
+        WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
+            let dc = w as HDC;
+            let bg = rgb(theme::surface(PAPER, dark));
+            SetBkColor(dc, bg);
+            SetTextColor(dc, rgb(theme::text(INK, dark)));
+            SetDCBrushColor(dc, bg);
+            return GetStockObject(DC_BRUSH) as isize;
+        }
+        WM_DRAWITEM if l != 0 => {
+            let d = &*(l as *const DRAWITEMSTRUCT);
+            let mut c = Canvas::new(d.rcItem.right, d.rcItem.bottom, k);
+            c.dark = dark;
+            let primary = d.CtlID == 1;
+            draw_button(
+                &mut c,
+                if primary { kind.action() } else { "Annuler" },
+                primary,
+                d.itemState & ODS_SELECTED != 0,
+                d.itemState & ODS_FOCUS != 0,
+            );
+            BitBlt(
+                d.hDC,
+                0,
+                0,
+                d.rcItem.right,
+                d.rcItem.bottom,
+                c.dc,
+                0,
+                0,
+                SRCCOPY,
+            );
+            return 1;
+        }
+        WM_PAINT => {
+            let mut ps = zeroed();
+            let dc = BeginPaint(h, &mut ps);
+            let mut r = zeroed();
+            GetClientRect(h, &mut r);
+            if r.right > 0 && r.bottom > 0 {
+                let mut c = Canvas::new(r.right, r.bottom, k);
+                c.dark = dark;
+                let mut title = [0u16; 512];
+                let n = GetWindowTextW(GetDlgItem(h, 4), title.as_mut_ptr(), 512);
+                panel(
+                    &mut c,
+                    &String::from_utf16_lossy(&title[..n as usize]),
+                    kind,
+                    GetFocus() == GetDlgItem(h, 3),
+                );
+                BitBlt(dc, 0, 0, r.right, r.bottom, c.dc, 0, 0, SRCCOPY);
+            }
+            EndPaint(h, &ps);
+            return 0;
+        }
+        WM_ERASEBKGND => return 1,
+        WM_COMMAND if w & 0xffff == 3 => {
+            InvalidateRect(h, null(), 0);
+            return 0;
+        }
+        _ => (),
+    }
+    if m == WM_COMMAND && [1, 2].contains(&(w & 0xffff)) {
+        PostMessageW(h, WM_APP + 20, w & 0xffff, 0);
+        return 0;
+    }
+    if m == WM_CLOSE {
+        PostMessageW(h, WM_APP + 20, 2, 0);
+        return 0;
+    }
+    DefWindowProcW(h, m, w, l)
+}
