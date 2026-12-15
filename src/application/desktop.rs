@@ -11,7 +11,8 @@ impl View {
         match self {
             Self::Document(i) if s.store.depth(i).is_some() => ("file", s.store.pages[i].name()),
             Self::Document(_) => ("trash", "Corbeille"),
-            Self::Tasks(Planner::Calendar) => ("home", "Calendrier"),
+            Self::Tasks(Planner::Calendar) => ("calendar", "Calendrier"),
+            Self::Tasks(Planner::Agenda) => ("calendar", "Mon horaire"),
             Self::Tasks(_) => ("tasks", "Mes tâches"),
             Self::Page(page) => match page {
                 Page::Home => ("audio", "Réunions"),

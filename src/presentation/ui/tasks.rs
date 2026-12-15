@@ -5,7 +5,8 @@ impl Studio {
             return self.task_detail(c, [x, y, size], mi, j);
         }
         let tabs = [
-            ("list", "Table", Planner::List),
+            ("list", "Liste", Planner::List),
+            ("agenda", "Horaire", Planner::Agenda),
             ("board", "Kanban", Planner::Board),
             ("calendar", "Calendrier", Planner::Calendar),
             ("notes", "Notes", Planner::Notes),
@@ -14,7 +15,7 @@ impl Studio {
         let mut offset = x;
         c.round(x, y + 39, size, 1, 0, FAINT);
         for (i, (id, label, mode)) in tabs.into_iter().enumerate() {
-            let tw = [79, 94, 111, 80, 103][i];
+            let tw = [73, 86, 88, 100, 76, 94][i];
             let selected = self.planner == mode;
             let hot = c.hit(&format!("planner:{id}"), [offset, y, tw, 38]);
             if hot {
@@ -22,7 +23,7 @@ impl Studio {
             }
             let fg = if selected || hot { INK } else { DIM };
             c.symbol(
-                ["table", "board", "calendar", "book", "tasks"][i],
+                ["table", "calendar", "board", "calendar", "book", "tasks"][i],
                 [offset + 14, y + 17],
                 16,
                 fg,
@@ -35,11 +36,11 @@ impl Studio {
         }
         c.button(
             "add-task",
-            [x + size - 132, y, 132, 31],
+            [x + size - 132, y + if size < 664 { 48 } else { 0 }, 132, 31],
             "+ Nouvelle tâche",
             1,
         );
-        y += 50;
+        y += if size < 664 { 90 } else { 50 };
         if self.planner == Planner::Review {
             let mut empty = true;
             for (i, m) in self
@@ -127,6 +128,71 @@ impl Studio {
                     .map(move |(j, a)| (i, j, m, a, status(m, a)))
             })
             .collect();
+        if self.planner == Planner::Agenda {
+            rows.retain(|r| r.4 != "Terminé");
+            rows.sort_by_key(|r| {
+                let p = r.2.plan(r.3);
+                (p.start.is_none(), p.start, p.priority)
+            });
+            let mut last = None;
+            y += c.wrap(
+                x,
+                y,
+                size,
+                "Rappels toutes les heures dès 8 h le jour de la tâche, jusqu’au début du créneau.",
+                14,
+                DIM,
+            ) + 18;
+            for (i, j, m, a, _) in rows {
+                let p = m.plan(a);
+                let date = p.start.map(|t| t.date());
+                if last != Some(date) {
+                    last = Some(date);
+                    let label = date.map_or("À planifier".into(), |d| {
+                        d.format("%d / %m / %Y").to_string()
+                    });
+                    c.txt(x, y, size, &label, 17, true, INK);
+                    y += 34;
+                }
+                let time = p
+                    .start
+                    .map_or("—".into(), |t| t.format("%H:%M").to_string());
+                c.txt(x, y + 9, 70, &time, 15, true, PINE);
+                c.button(&format!("done:{i}:{j}"), [x + 72, y + 3, 33, 33], "✓", 2);
+                let hot = c.hit(&format!("task:{i}:{j}"), [x + 114, y, size - 114, 40]);
+                if hot {
+                    c.round(x + 114, y, size - 114, 40, 6, SOFT);
+                }
+                c.txt(x + 124, y + 7, size - 250, &a.title, 15, true, INK);
+                c.txt(
+                    x + size - 120,
+                    y + 8,
+                    120,
+                    p.priority.label(),
+                    13,
+                    false,
+                    if p.priority == Priority::Urgent {
+                        RED
+                    } else {
+                        DIM
+                    },
+                );
+                y += 45;
+                c.round(x, y, size, 1, 0, FAINT);
+                y += 7;
+            }
+            if last.is_none() {
+                y += c.wrap(
+                    x,
+                    y,
+                    size,
+                    "Aucune tâche ouverte. Ajoute une tâche puis choisis son créneau.",
+                    15,
+                    INK,
+                );
+            }
+            return y + 24;
+        }
         rows.sort_by_key(|(_, _, m, a, s)| {
             (
                 s == "Terminé",

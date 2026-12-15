@@ -143,15 +143,15 @@ impl Studio {
                 },
             );
         }
-        let has_guide = h >= 755;
+        let has_guide = h >= 755 && self.store.meetings.iter().any(|m| m.demo);
         let stop = h - if has_guide { 245 } else { 48 };
         c.clip(120, stop);
         self.side_scroll = self.side_scroll.clamp(0, self.side_max);
         let mut y = 123 - self.side_scroll;
         for (id, ic, label, on) in [
-            ("blank", "compose", "Nouvelle page", false),
+            ("blank", "compose", "Nouvelle note", false),
             ("session:new", "rec", "Nouvelle réunion", false),
-            ("pages", "book", "Bibliothèque", self.page == Page::Pages),
+            ("pages", "book", "Mes notes", self.page == Page::Pages),
         ] {
             row(c, side, y, id, ic, label, on, 0);
             y += 31;
@@ -163,10 +163,10 @@ impl Studio {
             c,
             side,
             y,
-            "calendar:sidebar",
+            "planner:agenda",
             "calendar",
-            "Calendrier des tâches",
-            self.page == Page::Tasks && self.planner == Planner::Calendar,
+            "Mon horaire",
+            self.page == Page::Tasks && self.planner == Planner::Agenda,
             0,
         );
         y += 55;
@@ -245,7 +245,7 @@ impl Studio {
                     "page:tasks",
                     "tasks",
                     "Tableau des tâches",
-                    self.page == Page::Tasks && self.planner != Planner::Calendar,
+                    self.page == Page::Tasks && self.planner != Planner::Agenda,
                     0,
                 );
                 inserted = true;

@@ -65,6 +65,7 @@ pub(crate) struct Exchange {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Planner {
+    Agenda,
     Review,
     List,
     Board,
@@ -127,6 +128,7 @@ struct Studio {
     rec: Option<Arc<capture::Control>>,
     pending_items: Vec<Evidence>,
     record_doc: Option<usize>,
+    record_title: Option<String>,
     mic: bool,
     pc: bool,
     video: bool,
@@ -160,6 +162,17 @@ fn main() {
     }
 }
 fn run() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--empty-library") {
+        let dir = PathBuf::from(std::env::args_os().nth(2).context("Dossier absent")?);
+        fs::create_dir(&dir)?;
+        Store::empty_library().save(&dir)?;
+        let check = Store::load(&dir)?;
+        ensure!(
+            check.meetings.is_empty() && check.pages.is_empty() && check.messages.is_empty(),
+            "La nouvelle base doit être vide"
+        );
+        return Ok(());
+    }
     let preview = std::env::args()
         .nth(1)
         .filter(|s| s == "--preview")
@@ -187,6 +200,16 @@ fn run() -> Result<()> {
         }
     };
     fs::create_dir_all(root.join("medias"))?;
+    if !isolated
+        && !root.join("studio.db").try_exists()?
+        && !root.join("studio.json").try_exists()?
+        && !root.join("studio-precedent.json").try_exists()?
+        && root
+            .parent()
+            .is_some_and(|dir| matches!(dir.join("reunions.json").try_exists(), Ok(false)))
+    {
+        Store::empty_library().save(&root)?;
+    }
     let mut store = Store::load(&root)?;
     for m in &mut store.meetings {
         if m.demo && m.id == "demo-atlas" {
@@ -257,6 +280,7 @@ fn run() -> Result<()> {
         rec: None,
         pending_items: vec![],
         record_doc: None,
+        record_title: None,
         mic: true,
         pc: true,
         video: false,
@@ -274,10 +298,6 @@ fn run() -> Result<()> {
         live_busy: Arc::default(),
         last_live: 0,
     };
-    if s.store.meetings.is_empty() {
-        s.add("Ma première réunion", "", None)?;
-        s.page = Page::Dashboard;
-    }
     if !s.store.desktop_layout {
         s.store.desktop_layout = true;
         s.store.prefs.dark = true;
@@ -288,7 +308,11 @@ fn run() -> Result<()> {
         .into_iter()
         .find(|&i| s.store.pages[i].session.is_some());
     s.doc = doc.unwrap_or_else(|| s.store.session_page());
-    s.page = Page::Document;
+    s.page = if s.store.meetings.is_empty() {
+        Page::Dashboard
+    } else {
+        Page::Document
+    };
     if let Some(d) = preview {
         let p = Path::new(&d);
         fs::create_dir_all(p)?;
@@ -384,6 +408,7 @@ fn run() -> Result<()> {
         s.compact = false;
         for (name, mode, detail) in [
             ("Calendrier", Planner::Calendar, None),
+            ("Horaire", Planner::Agenda, None),
             ("Notes", Planner::Notes, None),
             ("Priorites", Planner::List, None),
             ("Fiche", Planner::List, Some((s.store.meetings.len(), 0))),
@@ -515,6 +540,56 @@ fn run() -> Result<()> {
         let mut desk = Canvas::new(1284, 816, 1.);
         s.draw(&mut desk);
         desk.png(&p.join("Studio-100.png"))?;
+        s.page = Page::Home;
+        s.tab = 1;
+        s.store.meetings[0].media = Some("Exemple.wav".into());
+        s.store.meetings[0].duration_ms = 93000;
+        for (start, speaker, text) in [
+            (2000, "Moi", "On confirme le lancement du projet vendredi ?"),
+            (
+                12500,
+                "Interlocuteurs",
+                "Oui, je prépare les éléments pour la présentation.",
+            ),
+            (
+                43200,
+                "Moi",
+                "Je m’occupe du budget et des prochaines étapes.",
+            ),
+        ] {
+            s.store.meetings[0].items.push(Evidence {
+                id: uid(),
+                kind: "segment".into(),
+                text: text.into(),
+                speaker: speaker.into(),
+                start,
+                ..Default::default()
+            });
+        }
+        let mut c = Canvas::new(1260, 805, 1.);
+        s.draw(&mut c);
+        c.png(&p.join("Sequences.png"))?;
+        s.store = Store::empty_library();
+        s.doc = s.store.session_page();
+        s.select(0);
+        for page in [
+            Page::Dashboard,
+            Page::Home,
+            Page::Tasks,
+            Page::Export,
+            Page::Edit,
+            Page::Record,
+        ] {
+            s.page = page;
+            let mut c = Canvas::new(930, 610, 1.);
+            s.draw(&mut c);
+            if page == Page::Dashboard {
+                c.png(&p.join("Accueil-vide.png"))?;
+            }
+            if page == Page::Home {
+                c.png(&p.join("Vide.png"))?;
+            }
+        }
         return Ok(());
     }
     host::run(s)
@@ -524,7 +599,8 @@ fn note(tx: &Sender<Event>, s: &str) {
 }
 impl Studio {
     fn m(&self) -> &Meeting {
-        &self.store.meetings[self.index]
+        static EMPTY: std::sync::LazyLock<Meeting> = std::sync::LazyLock::new(Meeting::default);
+        self.store.meetings.get(self.index).unwrap_or(&EMPTY)
     }
     fn has_list(&self) -> bool {
         self.page == Page::Home

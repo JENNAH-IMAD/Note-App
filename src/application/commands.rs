@@ -11,6 +11,24 @@ impl Studio {
         let mini = self.mini;
         let (cmd, param) = id.split_once(':').unwrap_or((id, ""));
         let n = param.parse::<usize>().unwrap_or(0);
+        if self.store.meetings.is_empty()
+            && matches!(
+                cmd,
+                "analyze"
+                    | "transcribe"
+                    | "paste"
+                    | "rename"
+                    | "restore"
+                    | "cut"
+                    | "editline"
+                    | "meeting-options"
+                    | "manage"
+                    | "undo"
+                    | "redo"
+            )
+        {
+            anyhow::bail!("Crée ou importe d’abord une réunion.");
+        }
         let dirty = matches!(
             cmd,
             "editline"
@@ -77,6 +95,11 @@ impl Studio {
                 };
                 self.scroll = 0;
             }
+            "mini-settings" => {
+                unsafe { host::switch_view(self, false) }
+                self.act("page:prefs")?;
+            }
+            "mic-source" if self.rec.is_none() => self.mic = !self.mic,
             "mini" => unsafe { host::switch_view(self, true) },
             "more" => unsafe {
                 self.expanded = !self.expanded;
@@ -559,6 +582,59 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                         self.tab = 1;
                     }
                 }
+            }
+            "meeting-options" => {
+                let choices = [
+                    "Renommer la réunion",
+                    "Créer une note indépendante avec les tâches validées",
+                    "Ouvrir l’enregistrement complet",
+                    "Supprimer la réunion de la bibliothèque",
+                ];
+                match host::choose(h,&choices,None){
+                    Some(0)=>self.act("rename")?,
+                    Some(1)=>self.act("meeting-note")?,
+                    Some(2)=>self.act("media-open")?,
+                    Some(3) if host::confirm(h,"Supprimer la réunion, sa transcription et ses tâches ? Les notes indépendantes et les fichiers médias restent sur le PC.")=>{
+                        let before=self.store.clone();
+                        self.store.remove_meeting(i)?;
+                        if let Err(e)=self.save(){self.store=before;return Err(e);}
+                        self.select(0);self.detail=None;self.query.clear();self.page=Page::Home;
+                    }
+                    _=>{}
+                }
+            }
+            "meeting-note" => {
+                let doc = self.store.meeting_note(i)?;
+                self.save()?;
+                self.documents_command("doc", &doc.to_string())?;
+                self.status = "Note indépendante · les cases ne modifient pas Mes tâches".into();
+            }
+            "media-open" => {
+                let path = self.m().media.as_ref().context("Aucun média associé")?;
+                ensure!(
+                    path.is_file()
+                        && path.extension().is_some_and(|e| matches!(
+                            e.to_string_lossy().to_ascii_lowercase().as_str(),
+                            "mp4" | "wav" | "mp3" | "m4a" | "webm" | "mkv" | "ogg" | "flac" | "mov"
+                        )),
+                    "Fichier introuvable ou format non pris en charge"
+                );
+                host::folder(h, path);
+            }
+            "sequence" => {
+                let path = self.m().media.clone().context("Média absent")?;
+                let ff = self.ff.clone();
+                let start = n as f64 * 40.;
+                let duration = self.m().duration_ms as f64 / 1000.;
+                let end = if duration > start {
+                    duration.min(start + 40.)
+                } else {
+                    start + 40.
+                };
+                self.job(move |_, _| {
+                    edit::play(&path, start, end, ff.as_deref())?;
+                    Ok(Done::Ok("Séquence lue".into()))
+                });
             }
             "rename" => {
                 if let Some(title) = host::input(h, "Titre de la réunion", &self.m().title, false)

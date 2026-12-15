@@ -27,6 +27,68 @@ impl Studio {
                 c.button("transcribe", [left + 196, y + 2, 104, 33], "Transcrire", 1)
             }
             y += 51;
+            if m.items.iter().any(|r| r.kind == "segment") && !self.busy {
+                if m.media.is_some() {
+                    c.button(
+                        "media-open",
+                        [left, y, size, 34],
+                        "Ouvrir l’enregistrement complet",
+                        2,
+                    );
+                    y += 47;
+                }
+                let mut rows: Vec<_> = m.items.iter().filter(|r| r.kind == "segment").collect();
+                rows.sort_by_key(|v| v.start);
+                let mut current = None;
+                for row in rows {
+                    let slot = row.start / 40000;
+                    if current != Some(slot) {
+                        current = Some(slot);
+                        let start = slot * 40;
+                        let end = if m.duration_ms / 1000 > start {
+                            (m.duration_ms / 1000).min(start + 40)
+                        } else {
+                            start + 40
+                        };
+                        let label = format!("{}  –  {}", clock(start as f64), clock(end as f64));
+                        c.round(left, y, size, 1, 0, FAINT);
+                        y += 10;
+                        if m.media.is_some() {
+                            c.button(&format!("sequence:{slot}"), [left, y, 184, 32], &label, 2);
+                        } else {
+                            c.txt(left, y, 200, &label, 14, true, PINE);
+                        }
+                        y += 42;
+                    }
+                    c.txt(
+                        left,
+                        y,
+                        size,
+                        &format!(
+                            "{}    {}",
+                            clock(row.start as f64 / 1000.),
+                            if row.speaker.is_empty() {
+                                "Audio"
+                            } else {
+                                &row.speaker
+                            }
+                        ),
+                        13,
+                        true,
+                        if row.speaker == "Moi" { PINE } else { DIM },
+                    );
+                    y += 23;
+                    y += c.wrap(
+                        left,
+                        y,
+                        size - 6,
+                        row.corrected.as_ref().unwrap_or(&row.text),
+                        15,
+                        INK,
+                    ) + 16;
+                }
+                return y + 12;
+            }
             let body = if !self.live.is_empty() && self.busy {
                 self.live.clone()
             } else if m.transcript.is_empty() {
@@ -65,6 +127,15 @@ impl Studio {
                     c.txt(left, y + 3, 92, &t, 13, true, DIM);
                 }
             };
+            if !m.demo && self.tab == 2 {
+                c.button(
+                    "meeting-note",
+                    [left, y, size, 34],
+                    "Créer une note indépendante avec les tâches validées",
+                    2,
+                );
+                y += 48;
+            }
             if self.tab == 0 {
                 let ht = c.measure(size - 36, &b.summary, 16) + 32;
                 c.round(left, y + 4, size, ht, 10, PAPER);

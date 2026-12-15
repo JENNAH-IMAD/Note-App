@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.2.1 · Parcours réunion et notes
+
+- Démarrage sur le sélecteur de sources, pause durant la saisie du titre et consultation par intervalles de 40 secondes.
+- Notes de suivi, suppression des réunions de la bibliothèque et horaires avec rappels désactivables.
+- Initialisation vide et protection des exports sans réunion.
+
 ## 1.2.1 · Révision locale du 15 décembre 2026
 
 - Migration de la bibliothèque JSON vers SQLite, index de recherche et sauvegardes avec médias.

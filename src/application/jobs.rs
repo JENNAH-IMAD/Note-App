@@ -125,7 +125,12 @@ impl Studio {
         let stay = session == Some(self.doc) && self.page == Page::Document;
         self.processing_doc = None;
         if let Err(e) = &res {
-            if self.store.meetings[i].state == "Transcription" {
+            if self
+                .store
+                .meetings
+                .get(i)
+                .is_some_and(|m| m.state == "Transcription")
+            {
                 self.store.meetings[i].state = format!("Échec · {e}");
                 self.save()?;
             }
@@ -144,11 +149,16 @@ impl Studio {
                     format!("{count} capture(s) retrouvée(s). Vérifie le son avant transcription.");
             }
             Done::Recorded(path) => {
-                let title = session
-                    .and_then(|id| self.store.pages[id].session.as_ref())
-                    .map(|note| note.name.trim())
-                    .filter(|n| !n.is_empty())
-                    .map(str::to_owned)
+                let title = self
+                    .record_title
+                    .take()
+                    .or_else(|| {
+                        session
+                            .and_then(|id| self.store.pages[id].session.as_ref())
+                            .map(|note| note.name.trim())
+                            .filter(|n| !n.is_empty())
+                            .map(str::to_owned)
+                    })
                     .unwrap_or_else(|| Local::now().format("Réunion du %d/%m à %Hh%M").to_string());
                 let mut name = title.clone();
                 let mut suffix = 2;
@@ -157,7 +167,9 @@ impl Studio {
                     suffix += 1;
                 }
                 self.add_to_page(&name, "", Some(path), recorded_for)?;
-                let elapsed = self.elapsed() * 1000;
+                let elapsed = fs::metadata(&self.file)
+                    .map(|m| m.len().saturating_sub(44) / 32)
+                    .unwrap_or(0);
                 let m = &mut self.store.meetings[0];
                 m.duration_ms = elapsed;
                 m.language = self.store.prefs.speech.clone();
@@ -185,7 +197,19 @@ impl Studio {
                         });
                     }
                 }
+                if !m.items.iter().any(|e| e.kind == "piste") && self.mic != self.pc {
+                    m.items.push(Evidence {
+                        id: uid(),
+                        kind: "piste".into(),
+                        speaker: if self.mic { "Moi" } else { "Interlocuteurs" }.into(),
+                        file: m.media.clone(),
+                        ..Default::default()
+                    });
+                }
                 self.save()?;
+                if unsafe { IsWindowVisible(self.mini) } != 0 {
+                    unsafe { host::switch_view(self, false) }
+                }
                 if engines::local_audio().is_some() {
                     self.processing_doc = session;
                     self.transcribe(self.file.clone(), true)
@@ -199,25 +223,6 @@ impl Studio {
                 let m = &mut self.store.meetings[i];
                 m.state.clear();
                 m.replace_segments(rows);
-                if m.title.starts_with("Réunion du ") && m.items.iter().any(|v| v.kind == "segment")
-                {
-                    let original = m.title.clone();
-                    if let Some(v) = m
-                        .items
-                        .iter()
-                        .find(|v| v.kind == "segment" && v.text.split_whitespace().count() >= 4)
-                    {
-                        m.title = format!(
-                            "{} · {}",
-                            v.text
-                                .split_whitespace()
-                                .take(7)
-                                .collect::<Vec<_>>()
-                                .join(" "),
-                            original.trim_start_matches("Réunion du ")
-                        );
-                    }
-                }
                 m.clips = edit::clips(&m.transcript);
                 m.preserve_accepted();
                 m.replace_brief(None);
@@ -383,6 +388,34 @@ impl Studio {
     }
     pub(crate) fn record(&mut self, from_page: bool) -> Result<()> {
         if let Some(ctrl) = &self.rec {
+            if ctrl.stop.load(Relaxed) {
+                return Ok(());
+            }
+            let owner = if unsafe { IsWindowVisible(self.main) } != 0 {
+                self.main
+            } else {
+                self.mini
+            };
+            let paused = ctrl.paused.swap(true, Relaxed);
+            let suggested = self
+                .record_doc
+                .and_then(|i| self.store.pages.get(i))
+                .and_then(|d| d.session.as_ref())
+                .map(|r| r.name.trim().to_owned())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| Local::now().format("Réunion · %d/%m à %Hh%M").to_string());
+            let title = host::input(
+                owner,
+                "Terminer la réunion · Titre de l’enregistrement",
+                &suggested,
+                false,
+            );
+            let Some(name) = title.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) else {
+                ctrl.paused.store(paused, Relaxed);
+                self.status = "Arrêt annulé · la capture reste ouverte".into();
+                return Ok(());
+            };
+            self.record_title = Some(name);
             ctrl.stop.store(true, Relaxed);
             self.status = "Finalisation du fichier…".into();
             return Ok(());
@@ -443,6 +476,7 @@ impl Studio {
         if !host::confirm_recording(owner, &prompt) {
             return Ok(());
         }
+        self.record_title = None;
         self.mic = mic;
         self.pc = pc;
         self.video = encoder.is_some();

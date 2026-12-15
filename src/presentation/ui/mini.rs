@@ -80,7 +80,9 @@ impl Studio {
                 DIM,
             );
         }
-        tool(c, "mic", 137, if muted { "mute" } else { "rec" }, muted);
+        if rec {
+            tool(c, "mic", 137, if muted { "mute" } else { "rec" }, muted);
+        }
         if rec {
             tool(
                 c,
@@ -90,7 +92,7 @@ impl Studio {
                 false,
             );
         }
-        let x = if rec { 204 } else { 174 };
+        let x = if rec { 204 } else { 142 };
         let width = 272 - x;
         let hot = c.hit("record", [x, 12, width, 36]);
         c.round(
@@ -109,10 +111,16 @@ impl Studio {
         c.round(x + 10, 26, 9, 9, if rec { 2 } else { 5 }, ON_ACCENT);
         c.mid(
             [x + 21, 12, width - 25, 36],
-            if rec { "Arrêt" } else { "Démarrer" },
+            if rec {
+                "Arrêt"
+            } else if self.busy {
+                "En cours…"
+            } else {
+                "Enregistrer"
+            },
             13,
             true,
-            WHITE,
+            ON_ACCENT,
         );
         tool(c, "open", 279, "open", false);
         tool(
@@ -133,6 +141,71 @@ impl Studio {
             return;
         }
         c.round(16, 60, 358, 1, 0, FAINT);
+        if !rec {
+            c.txt(20, 70, 350, "Sources de la réunion", 15, true, INK);
+            for (i, (id, label, on)) in [
+                ("mic-source", "Micro", self.mic),
+                ("pc", "Son du PC", self.pc),
+                ("video", "Écran", self.video),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let x = 19 + i as i32 * 119;
+                let hot = c.hit(id, [x, 101, 113, 40]);
+                c.round(
+                    x,
+                    101,
+                    113,
+                    40,
+                    8,
+                    if on {
+                        PINE
+                    } else if hot {
+                        FAINT
+                    } else {
+                        SOFT
+                    },
+                );
+                let fg = if on { ON_ACCENT } else { INK };
+                c.round(x + 10, 117, 8, 8, 4, if on { ON_ACCENT } else { DIM });
+                c.mid([x + 20, 101, 90, 40], label, 14, true, fg);
+            }
+            c.txt(
+                20,
+                154,
+                350,
+                match (self.mic, self.pc, self.video) {
+                    (false, false, _) => "Active le micro ou le son du PC.",
+                    (_, _, true) => "Vidéo de l’écran principal et audio sélectionné",
+                    (true, true, _) => "Deux pistes · toi et les autres participants",
+                    (true, _, _) => "Audio · ton microphone uniquement",
+                    _ => "Audio · les sons diffusés par le PC",
+                },
+                13,
+                true,
+                if self.mic || self.pc { INK } else { RED },
+            );
+            c.txt(
+                20,
+                179,
+                350,
+                if self.busy {
+                    "Traitement en cours dans le Studio…"
+                } else if self.installed.0 {
+                    "Transcription locale après l’arrêt"
+                } else {
+                    "Prépare Whisper dans les réglages du Studio."
+                },
+                13,
+                false,
+                DIM,
+            );
+            c.round(19, 209, 352, 1, 0, FAINT);
+            footer(c, "hide-mini", 19, "open", "Ouvrir Studio");
+            footer(c, "mini-settings", 201, "prefs", "Réglages");
+            return;
+        }
         c.txt(21, 67, 190, "Langue du brief", 15, true, INK);
         c.round(19, 96, 352, 39, 12, SOFT);
         for (i, id) in ["ary", "fr", "en", "mix"].into_iter().enumerate() {
@@ -184,10 +257,6 @@ impl Studio {
         c.wrap(21, 169, 348, &excerpt, 14, DIM);
         c.unclip();
         footer(c, "snap", 19, "camera", "Capture PNG");
-        if rec {
-            footer(c, "marker", 201, "add", "Repère");
-        } else {
-            footer(c, "hide-mini", 201, "open", "Ouvrir Studio");
-        }
+        footer(c, "marker", 201, "add", "Repère");
     }
 }

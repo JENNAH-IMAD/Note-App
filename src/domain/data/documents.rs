@@ -291,3 +291,75 @@ fn templates_keep_title_and_use_editable_blocks() {
         assert_eq!(d.blocks[5].kind, Kind::Todo);
     }
 }
+impl Store {
+    pub fn meeting_note(&mut self, index: usize) -> Result<usize> {
+        let m = self.meetings.get(index).context("Réunion introuvable")?;
+        let mut d = Document {
+            title: format!("Suivi · {}", m.title),
+            meetings: vec![m.id.clone()],
+            ..Default::default()
+        };
+        d.blocks.push(Block::new(
+            Kind::Quote,
+            &format!("{} · {}", m.date, m.title),
+        ));
+        if let Some(b) = &m.brief {
+            d.blocks
+                .push(Block::new(Kind::Heading, "Objectifs et synthèse"));
+            d.blocks.push(Block::new(Kind::Text, &b.summary));
+            for item in b.highlights.iter().chain(&b.decisions) {
+                d.blocks.push(Block::new(Kind::Bullet, item));
+            }
+        }
+        d.blocks.push(Block::new(Kind::Heading, "Tâches validées"));
+        for a in m.actions() {
+            let mut t = Block::new(
+                Kind::Todo,
+                &format!(
+                    "{} · {} · {}",
+                    a.title,
+                    m.plan(a).priority.label(),
+                    m.plan(a).period()
+                ),
+            );
+            t.checked = status(m, a) == "Terminé";
+            d.blocks.push(t);
+        }
+        if m.actions().next().is_none() {
+            d.blocks.push(Block::new(Kind::Todo, ""));
+        }
+        d.blocks.push(Block::new(Kind::Heading, "Notes"));
+        d.blocks.push(Block::default());
+        d.touch();
+        self.pages.push(d);
+        Ok(self.pages.len() - 1)
+    }
+    pub fn remove_meeting(&mut self, index: usize) -> Result<()> {
+        ensure!(index < self.meetings.len(), "Réunion introuvable");
+        let id = self.meetings.remove(index).id;
+        for p in &mut self.pages {
+            p.meetings.retain(|v| v != &id);
+        }
+        Ok(())
+    }
+}
+#[test]
+fn independent_meeting_note() -> Result<()> {
+    let mut s = Store::default();
+    let mut m = Meeting {
+        id: uid(),
+        uuid: uid(),
+        title: "Réunion".into(),
+        ..Default::default()
+    };
+    m.add_task("Préparer le devis", "", "")?;
+    s.meetings.push(m);
+    let i = s.meeting_note(0)?;
+    s.remove_meeting(0)?;
+    assert!(s.pages[i].meetings.is_empty());
+    assert!(s.pages[i]
+        .blocks
+        .iter()
+        .any(|b| b.kind == Kind::Todo && b.text.contains("devis")));
+    Ok(())
+}

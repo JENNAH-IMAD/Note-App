@@ -239,7 +239,7 @@ pub unsafe fn show(h: HWND, on: bool) {
 }
 /// Both views share Studio and the main window's timer. Only one is visible.
 pub unsafe fn switch_view(s: &mut Studio, floating: bool) {
-    s.expanded = false;
+    s.expanded = floating && s.rec.is_none();
     s.hover.clear();
     s.down.clear();
     s.key_focus.clear();

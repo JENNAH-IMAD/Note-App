@@ -8,9 +8,21 @@ Consulte le [bilan des sept phases](docs/LIVRAISON.md) et l’[audit initial](do
 
 Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions et la planification des tâches sur Windows. Les notes et les rappels fonctionnent sans modèle d’IA.
 
+## Démarrer une réunion
+
+![Mini Studio en mode sombre](docs/images/mini.png)
+
+1. Dans Mini Studio, active **Micro** pour ta voix, **Son du PC** pour ce que tu entends et **Écran** pour filmer l’écran principal. Le bleu indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
+2. Préviens les participants puis clique sur **Enregistrer**. Relis les sources disponibles avant de confirmer. Si un moteur manque, prépare-le dans Réglages avant une réunion importante.
+3. **Arrêt** suspend la capture pendant la saisie du titre. Valide pour enregistrer et ouvrir le Studio. Annuler rétablit l’état précédent.
+4. **Mes réunions → Séquences** regroupe les passages selon leur heure de début, par tranches de 40 secondes. Clique sur un intervalle pour écouter son audio, ou ouvre le média complet avec le lecteur Windows. Les silences sans texte ne créent pas de ligne. Le fichier d’origine reste entier.
+5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.
+
+![Séquences d’une réunion fictive](docs/images/sequences.png)
+
 ## Notes de réunion
 
-Le Studio s’ouvre sur la note de réunion modifiée le plus récemment, sauf si tu as choisi de démarrer en Mini Studio. Au premier lancement de cette interface, le thème est sombre. **Ctrl + Maj + L** permet ensuite de changer de thème.
+Une bibliothèque neuve démarre en Mini Studio sombre. Depuis le Studio, utilise **Nouvelle note** pour une page indépendante ou **Nouvelle réunion** pour prendre des notes pendant la capture. **Ctrl + Maj + L** permet ensuite de changer de thème.
 
 - Clique sur **Nouvelle réunion** pour ouvrir une page datée. Le titre, la date, l’heure, le nom de la réunion et les participants sont modifiables. Les noms sont conservés localement et aucune invitation n’est envoyée.
 - Écris directement dans **Notes**. **Entrée** crée une ligne et **Ctrl + Entrée** termine la saisie. **Créer un plan** ajoute un ordre du jour, les points abordés, les décisions et les prochaines étapes.
@@ -41,6 +53,7 @@ Dans **Mes tâches**, utilise **Nouvelle tâche** ou **Ctrl+N** pour créer une 
 - **Priorité** permet de choisir Urgente, P1 (en premier), P2 (ensuite) ou Flexible. Le statut suit l’avancement indépendamment de la priorité. L’ancien statut Urgent est repris comme priorité.
 - **Type de tâche** accepte une catégorie libre, par exemple Appel ou Livraison.
 - **Période de réalisation** définit le début et la fin facultative. Saisis une heure locale au format `AAAA-MM-JJ HH:MM`, par exemple `2026-12-18 14:30`. Efface le début pour retirer le créneau. L’échéance reste indépendante.
+- **Mon horaire** regroupe les tâches ouvertes par jour et heure. Pour un nouveau créneau, les rappels horaires sont activés par défaut dès 8 h le jour même, une fois par heure civile jusqu’au début prévu, y compris à la première ouverture dans cette plage. Désactive-les dans la fiche de la tâche. Pour une tâche avant 8 h, utilise une alarme ponctuelle.
 - **Alarme** propose le début du créneau ou dix minutes avant si ces horaires sont à venir. Une date et une heure personnalisées sont aussi possibles. Le rappel est ponctuel, à heure fixe. Si tu déplaces la tâche, vérifie son rappel. Terminer la tâche le désactive.
 - **Exigences** regroupe les objectifs, les livrables et les contraintes. **Suivi** conserve les décisions, les obstacles et les prochaines étapes. L’onglet **Notes** offre les mêmes rubriques pour le carnet général.
 - **Calendrier** indique le nombre de tâches par jour. Un clic affiche les tâches du jour et propose cette date comme échéance pour une nouvelle tâche. Les tâches s’affichent sur toute leur période, le jour de l’échéance et celui du rappel, une seule fois par jour.

@@ -89,6 +89,7 @@ impl Studio {
                 self.planner = match param {
                     "review" => Planner::Review,
                     "calendar" => Planner::Calendar,
+                    "agenda" => Planner::Agenda,
                     "notes" => Planner::Notes,
                     "board" => Planner::Board,
                     _ if cmd == "kanban" => Planner::Board,
@@ -199,6 +200,10 @@ impl Studio {
                             None
                         };
                         p.set_interval(start, end)?;
+                    }
+                    "hourly" => {
+                        p.hourly = !p.hourly;
+                        p.last_hour = None;
                     }
                     "alarm" => {
                         ensure!(

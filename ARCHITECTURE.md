@@ -83,3 +83,9 @@ Rendu des vignettes 160 × 90 via StretchDIBits. Les images s’ouvrent dans la 
 ### Phase 7 — Fiabilité, exports et installation Windows
 
 Le mutex Windows précède le chargement de la bibliothèque réelle. Le mode de démonstration utilise un dossier temporaire. Les raccourcis globaux suivent l’état de capture. calendar.rs lit les VEVENT simples et écrit les VTODO. pdf.rs encode les pages GDI en images compressées. Le workflow Windows produit des artefacts et empreintes SHA-256. Le script Inno Setup cible le profil utilisateur. Consulter [le bilan des tests et limites](docs/LIVRAISON.md).
+
+### Parcours simplifié de réunion
+
+Une bibliothèque neuve contient uniquement les paramètres et les structures de stockage. L’application prépare une page de saisie vide en mémoire. Le mode de démonstration utilise un répertoire temporaire. La commande interne `--empty-library <dossier>` exige un nouveau dossier, écrit puis relit SQLite, sans remplacer le pointeur actif.
+
+La fin de capture mémorise la pause initiale et demande le titre avant de signaler l’arrêt au moteur. Les pistes isolées alimentent la transcription par canal. La vue Séquences groupe les segments par division entière du temps initial en millisecondes par 40 000. La lecture cible le média mixé. Les notes de suivi sont des copies indépendantes. Les rappels horaires enregistrent la dernière heure civile traitée, séparément de l’alarme ponctuelle.

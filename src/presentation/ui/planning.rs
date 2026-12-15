@@ -177,6 +177,19 @@ impl Studio {
             );
         }
         y += stride * 2;
+        if p.start.is_some() {
+            c.button(
+                "plan:hourly",
+                [x, y, w, 33],
+                if p.hourly {
+                    "Rappels horaires activés · Désactiver"
+                } else {
+                    "Activer les rappels horaires dès 8 h"
+                },
+                2,
+            );
+            y += 42;
+        }
         y += c.wrap(x, y, w, "Les rappels suivent l’heure locale. Garde le Studio ou Mini Studio ouvert pour les recevoir à l’heure.", 13, DIM) + 11;
         y = notes(c, [x, y, w], &p.notes, "plan");
         for (j, _) in m

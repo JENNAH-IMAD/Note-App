@@ -144,6 +144,26 @@ impl Studio {
         let mut top = if h < 690 { 72 } else { 88 };
         let mut left = x;
         let mut size = width;
+        if self.store.meetings.is_empty() && matches!(self.page, Page::Home | Page::Edit) {
+            c.txt(x + 24, top + 42, width - 48, "Tes réunions", 27, true, INK);
+            c.wrap(x+24,top+91,width-48,"Enregistre une conversation ou importe un fichier pour retrouver ici le média, les séquences et les tâches.",15,DIM);
+            for (i, (cmd, label)) in [
+                ("mini", "Enregistrer"),
+                ("import", "Importer"),
+                ("new", "Saisir un texte"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                c.button(
+                    cmd,
+                    [x + 24 + i as i32 * 150, top + 170, 142, 38],
+                    label,
+                    if i == 0 { 1 } else { 0 },
+                );
+            }
+            return;
+        }
         if self.page == Page::Home {
             let lw = if width < 810 { 231 } else { 264 };
             self.list_bounds = (x, x + lw);
@@ -235,12 +255,16 @@ impl Studio {
                 INK,
             );
             c.button(
-                if self.m().demo { "new" } else { "rename" },
+                if self.m().demo {
+                    "new"
+                } else {
+                    "meeting-options"
+                },
                 [left + size - 114, top + 10, 98, 31],
                 if self.m().demo {
                     "Nouvelle"
                 } else {
-                    "Renommer"
+                    "Options…"
                 },
                 0,
             );
@@ -250,7 +274,13 @@ impl Studio {
             let changed = m.brief.is_some() && current != target;
             c.round(left + 1, top + 92, size - 2, 1, 0, FAINT);
             let tabs = [
-                "Brief", "Texte", "Actions", "Captures", "Chrono", "Médias", "Projet",
+                "Brief",
+                "Séquences",
+                "Actions",
+                "Captures",
+                "Chrono",
+                "Médias",
+                "Projet",
             ];
             let tw = (size - 12) / tabs.len() as i32;
             for (i, t) in tabs.iter().enumerate() {
@@ -258,10 +288,11 @@ impl Studio {
                 let r = [bx, top + 50, tw, 42];
                 let hot = c.hit(&format!("tab:{i}"), r);
                 let on = self.tab == i;
+                let label = if tw < 74 && i == 1 { "Texte" } else { t };
                 c.mid(
                     r,
-                    t,
-                    if tw < 67 { 12 } else { 14 },
+                    label,
+                    if tw < 82 { 12 } else { 14 },
                     on,
                     if on || hot { PINE } else { DIM },
                 );

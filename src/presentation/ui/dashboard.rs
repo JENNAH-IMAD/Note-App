@@ -72,6 +72,12 @@ impl Studio {
             .store
             .recent_pages()
             .into_iter()
+            .filter(|&i| {
+                let p = &self.store.pages[i];
+                p.session.as_ref().is_none_or(|r| {
+                    !r.notes.is_empty() || !r.name.is_empty() || !p.meetings.is_empty()
+                })
+            })
             .map(|i| {
                 let p = &self.store.pages[i];
                 let snippet = p
@@ -115,25 +121,36 @@ impl Studio {
             ));
         }
         recent.sort_by_key(|r| std::cmp::Reverse(r.0));
+        recent.insert(
+            0,
+            (
+                0,
+                "mini".into(),
+                "rec",
+                "Enregistrer",
+                "Micro · Son du PC · Écran",
+                "Ouvrir le mini studio",
+            ),
+        );
         recent.truncate(count as usize);
         if recent.len() < count as usize {
             recent.push((
                 0,
-                "page:open".into(),
-                "tasks",
-                "Mes tâches",
-                "Priorité     Statut     Date",
-                "Tableau",
+                "blank".into(),
+                "compose",
+                "Nouvelle note",
+                "Texte et listes à cocher",
+                "Page vierge",
             ));
         }
         if recent.len() < count as usize {
             recent.push((
                 0,
-                "calendar:home".into(),
-                "home",
-                "Calendrier",
-                "Lun  Mar  Mer  Jeu  Ven",
-                "Vue mensuelle",
+                "planner:agenda".into(),
+                "calendar",
+                "Mon horaire",
+                "Créneaux et rappels",
+                "Tâches à venir",
             ));
         }
         if recent.len() < count as usize {
@@ -149,19 +166,22 @@ impl Studio {
         for (i, (_, id, ic, title, snippet, kind)) in recent.iter().enumerate() {
             let xx = x + i as i32 * (cw + gap);
             let hot = c.hit(id, [xx, y, cw, 135]);
-            c.round(xx, y, cw, 135, 11, if hot { 0xbdbdb8 } else { FAINT });
+            c.round(xx, y, cw, 110, 10, if hot { PINE } else { FAINT });
             c.round(
                 xx + 1,
                 y + 1,
                 cw - 2,
-                133,
-                10,
-                if hot { PAPER } else { WHITE },
+                108,
+                9,
+                if hot { SOFT } else { WHITE },
             );
-            c.round(xx + 1, y + 1, cw - 2, 60, 10, SOFT);
-            c.round(xx + 1, y + 47, cw - 2, 14, 0, SOFT);
-            c.round(xx + 18, y + 12, cw - 36, 46, 4, WHITE);
-            c.round(xx + 18, y + 50, cw - 36, 11, 0, WHITE);
+            c.symbol(
+                ic,
+                [xx + 24, y + 25],
+                20,
+                if id == "mini" { PINE } else { DIM },
+            );
+            c.txt(xx + 44, y + 13, cw - 54, kind, 13, false, DIM);
             let meeting = id
                 .strip_prefix("select:")
                 .and_then(|i| i.parse::<usize>().ok())
@@ -178,31 +198,15 @@ impl Studio {
             } else {
                 kind.to_string()
             };
-            let preview = room.map(|r| r.notes.as_str()).unwrap_or(snippet);
-            c.txt(
-                xx + 25,
-                y + 15,
-                cw - 50,
-                if preview.is_empty() {
-                    "Notes de réunion"
-                } else {
-                    preview.lines().next().unwrap_or_default()
-                },
-                13,
-                false,
-                DIM,
-            );
-            if let Some(image) =
-                meeting.and_then(|m| m.items.iter().find(|v| !v.thumbnail.is_empty()))
-            {
-                c.thumbnail(xx + cw - 106, y + 5, 94, &image.thumbnail);
-            }
-            c.round(xx + 10, y + 44, 33, 33, 7, if hot { PAPER } else { WHITE });
-            c.symbol(ic, [xx + 26, y + 60], 24, INK);
-            c.txt(xx + 15, y + 77, cw - 27, title, 16, true, INK);
-            c.txt(xx + 15, y + 103, cw - 27, &description, 13, false, DIM);
+            let sub = if meeting.is_some() || room.is_some() {
+                description.as_str()
+            } else {
+                snippet.lines().next().unwrap_or_default()
+            };
+            c.txt(xx + 14, y + 43, cw - 28, title, 17, true, INK);
+            c.txt(xx + 14, y + 74, cw - 28, sub, 13, false, DIM);
         }
-        y += 164;
+        y += 132;
         let count = self
             .store
             .meetings

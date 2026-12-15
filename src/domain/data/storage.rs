@@ -1,6 +1,19 @@
 use super::migration::import_legacy;
 use super::*;
 impl Store {
+    pub fn empty_library() -> Self {
+        Self {
+            pages: vec![],
+            desktop_layout: true,
+            prefs: Prefs {
+                mini: true,
+                dark: true,
+                lang: "mix".into(),
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
     pub fn load(root: &Path) -> Result<Self> {
         let db = root.join("studio.db");
         if db.try_exists()? {
@@ -101,5 +114,22 @@ pub(super) fn replace(mut f: NamedTempFile, file: &Path) -> Result<()> {
             file.display()
         )
     })?;
+    Ok(())
+}
+#[test]
+fn empty_library_stays_empty() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let root = d.path().join("Rust");
+    fs::create_dir(&root)?;
+    fs::write(d.path().join("reunions.json"), "[]")?;
+    Store::empty_library().save(&root)?;
+    let s = Store::load(&root)?;
+    assert!(
+        s.meetings.is_empty()
+            && s.pages.is_empty()
+            && s.personal.actions().count() == 0
+            && s.messages.is_empty()
+            && s.prefs.mini
+    );
     Ok(())
 }

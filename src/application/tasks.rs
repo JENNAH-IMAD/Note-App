@@ -99,28 +99,29 @@ impl Studio {
                     .collect();
                 let mut labels = vec!["Mes tâches personnelles".to_string()];
                 labels.extend(meetings.iter().map(|(_, s)| s.clone()));
-                let Some(target) = host::choose(h, &labels, None) else {
+                let Some(target) = (if meetings.is_empty() {
+                    Some(0)
+                } else {
+                    host::choose(h, &labels, Some(0))
+                }) else {
                     return Ok(());
                 };
                 let Some(title) = host::input(h, "Nouvelle tâche", "", false) else {
                     return Ok(());
                 };
-                let Some(owner) = host::input(
-                    h,
-                    "Responsable (facultatif)",
-                    &self.store.prefs.owner,
-                    false,
-                ) else {
-                    return Ok(());
-                };
-                let date = if self.planner == Planner::Calendar {
+                let owner = self
+                    .store
+                    .prefs
+                    .owner
+                    .split([',', ';', '\n'])
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string();
+                let due = if self.planner == Planner::Calendar {
                     self.calendar_day.to_string()
                 } else {
                     String::new()
-                };
-                let Some(due) = host::input(h, "Échéance facultative · AAAA-MM-JJ", &date, false)
-                else {
-                    return Ok(());
                 };
                 if target > 0 {
                     self.store.meetings[meetings[target - 1].0].add_task(&title, &owner, &due)?

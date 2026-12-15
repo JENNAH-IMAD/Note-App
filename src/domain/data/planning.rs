@@ -17,6 +17,8 @@ pub struct Plan {
     pub end: Option<NaiveDateTime>,
     pub alarm: Option<NaiveDateTime>,
     pub notified: bool,
+    pub hourly: bool,
+    pub last_hour: Option<NaiveDateTime>,
 }
 #[derive(Debug, Default, Clone, Copy, Serialize, Deserialize, Ord, PartialOrd, Eq, PartialEq)]
 pub enum Priority {
@@ -72,6 +74,10 @@ impl Plan {
             end.is_none() || start.zip(end).is_some_and(|(s, e)| e > s),
             "La fin doit être après le début."
         );
+        if self.start != start {
+            self.hourly = start.is_some();
+            self.last_hour = None;
+        }
         self.start = start;
         self.end = end;
         Ok(())
@@ -114,17 +120,34 @@ impl Store {
                 .actions()
                 .filter_map(|a| {
                     let p = m.plans.get(&key(a))?;
-                    let t = p.alarm?;
-                    (!p.notified && t <= now && status(m, a) != "Terminé")
-                        .then(|| (key(a), format!("{}   {}", t.format("%d/%m %H:%M"), a.title)))
+                    if status(m, a) == "Terminé" {
+                        return None;
+                    }
+                    let exact = p.alarm.filter(|&t| !p.notified && t <= now);
+                    let hour = now.with_minute(0)?.with_second(0)?.with_nanosecond(0)?;
+                    let scheduled = p.start.filter(|&t| {
+                        p.hourly
+                            && t.date() == now.date()
+                            && now.hour() >= 8
+                            && now < t
+                            && p.last_hour != Some(hour)
+                    });
+                    let t = exact.or(scheduled)?;
+                    Some((
+                        key(a),
+                        format!("{}   {}", t.format("%d/%m %H:%M"), a.title),
+                        exact.is_some(),
+                        hour,
+                    ))
                 })
                 .collect();
-            for (k, title) in pending {
+            for (k, title, exact, hour) in pending {
                 if let Some(p) = m.plans.get_mut(&k) {
-                    if !p.notified {
-                        events.push(title);
+                    events.push(title);
+                    if exact {
                         p.notified = true;
                     }
+                    p.last_hour = Some(hour);
                 }
             }
         }
@@ -227,4 +250,27 @@ mod tests {
         assert!(reloaded.take_reminders(now).is_empty());
         Ok(())
     }
+}
+#[test]
+fn hourly_until_start() -> Result<()> {
+    let mut s = Store::default();
+    s.personal.add_task("Appel", "", "")?;
+    let k = key(&s.personal.manual[0]);
+    let mut p = Plan::default();
+    p.set_interval(Some(parse_time("2027-03-01 11:30")?), None)?;
+    s.personal.plans.insert(k, p);
+    for (time, n) in [
+        ("07:30", 0),
+        ("08:00", 1),
+        ("08:30", 0),
+        ("09:00", 1),
+        ("11:30", 0),
+    ] {
+        assert_eq!(
+            s.take_reminders(parse_time(&format!("2027-03-01 {time}"))?)
+                .len(),
+            n
+        );
+    }
+    Ok(())
 }

@@ -476,6 +476,12 @@ fn excel(file: &mut File, rows: &[Vec<String>], l: Lang<'_>) -> Result<()> {
 }
 
 pub fn export(store: &Store, selected: usize, dest: &Path, kind: &str) -> Result<()> {
+    if matches!(kind, "json" | "zip") {
+        ensure!(
+            selected < store.meetings.len(),
+            "Choisis une réunion avant cet export."
+        );
+    }
     let folder = dest
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
