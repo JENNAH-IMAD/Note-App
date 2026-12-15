@@ -396,7 +396,7 @@ impl Wave {
     }
 }
 
-fn cmd(exe: &Path) -> Command {
+pub(super) fn cmd(exe: &Path) -> Command {
     let mut c = Command::new(exe);
     c.stdin(Stdio::null());
     #[cfg(windows)]

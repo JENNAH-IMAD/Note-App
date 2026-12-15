@@ -12,7 +12,7 @@ try {
     $preview = Join-Path 'target' ("review-" + [guid]::NewGuid().ToString('N'))
     $process = Start-Process 'target/release/AppelStudio.exe' -ArgumentList '--preview', $preview -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode) { throw 'Echec du rendu' }
-    foreach ($image in 'Accueil-vide','Vide','Sequences','Horaire-930','Mini-dark','Captures','Chronologie','Validation','Bureau-1315','Bureau-930','Bureau-1536','Bureau-clair','Accueil-930','Page-930','Page-sombre','Table-sombre','Page-reunion','Page-150','Recherche-1260','Sombre','Kanban','Fiche-930','Calendrier-930','Priorites-1260','Notes-930','Capture-930','Reunions-1260','Brief-ary','Mini-true','Dialogue-clair','Dialogue-sombre') {
+    foreach ($image in 'Lecteur-audio','Lecteur-video-1310','Lecteur-video-930','Accueil-vide','Vide','Sequences','Horaire-930','Mini-dark','Captures','Chronologie','Validation','Bureau-1315','Bureau-930','Bureau-1536','Bureau-clair','Accueil-930','Page-930','Page-sombre','Table-sombre','Page-reunion','Page-150','Recherche-1260','Sombre','Kanban','Fiche-930','Calendrier-930','Priorites-1260','Notes-930','Capture-930','Reunions-1260','Brief-ary','Mini-true','Dialogue-clair','Dialogue-sombre') {
         if (!(Test-Path -LiteralPath "$preview/$image.png")) { throw "Rendu absent $image" }
     }
     Write-Output "Rendus de demonstration dans $preview"

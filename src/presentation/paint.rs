@@ -483,17 +483,36 @@ impl Drop for Canvas {
 mod icons;
 pub(crate) mod theme;
 impl Canvas {
+    pub fn video_frame(&self, x: i32, y: i32, w: i32, frame: &[u8]) {
+        use crate::media::player::{HEIGHT, WIDTH};
+        if frame.len() == WIDTH * HEIGHT * 4 {
+            self.blit_media(x, y, w, WIDTH as i32, HEIGHT as i32, frame.as_ptr().cast());
+        }
+    }
     pub fn thumbnail(&self, x: i32, y: i32, w: i32, pixels: &[u32]) {
         if pixels.len() != 160 * 90 || y > self.h || y + w * 9 / 16 < 0 {
             return;
         }
+        self.blit_media(x, y, w, 160, 90, pixels.as_ptr().cast());
+    }
+    fn blit_media(
+        &self,
+        x: i32,
+        y: i32,
+        w: i32,
+        width: i32,
+        height: i32,
+        bits: *const std::ffi::c_void,
+    ) {
         unsafe {
             let mut bi: BITMAPINFO = zeroed();
             bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
-            bi.bmiHeader.biWidth = 160;
-            bi.bmiHeader.biHeight = -90;
+            bi.bmiHeader.biWidth = width;
+            bi.bmiHeader.biHeight = -height;
             bi.bmiHeader.biPlanes = 1;
             bi.bmiHeader.biBitCount = 32;
+            let old_mode = SetStretchBltMode(self.dc, HALFTONE);
+            SetBrushOrgEx(self.dc, 0, 0, null_mut());
             StretchDIBits(
                 self.dc,
                 self.px(x),
@@ -502,13 +521,14 @@ impl Canvas {
                 self.px(w * 9 / 16),
                 0,
                 0,
-                160,
-                90,
-                pixels.as_ptr().cast(),
+                width,
+                height,
+                bits,
                 &bi,
                 DIB_RGB_COLORS,
                 SRCCOPY,
             );
+            SetStretchBltMode(self.dc, old_mode);
         }
     }
 }

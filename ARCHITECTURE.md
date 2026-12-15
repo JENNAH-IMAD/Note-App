@@ -89,3 +89,9 @@ Le mutex Windows précède le chargement de la bibliothèque réelle. Le mode de
 Une bibliothèque neuve contient uniquement les paramètres et les structures de stockage. L’application prépare une page de saisie vide en mémoire. Le mode de démonstration utilise un répertoire temporaire. La commande interne `--empty-library <dossier>` exige un nouveau dossier, écrit puis relit SQLite, sans remplacer le pointeur actif.
 
 La fin de capture mémorise la pause initiale et demande le titre avant de signaler l’arrêt au moteur. Les pistes isolées alimentent la transcription par canal. La vue Séquences groupe les segments par division entière du temps initial en millisecondes par 40 000. La lecture cible le média mixé. Les notes de suivi sont des copies indépendantes. Les rappels horaires enregistrent la dernière heure civile traitée, séparément de l’alarme ponctuelle.
+
+### Lecteur intégré
+
+Le module `media/player.rs` isole la session Windows MediaPlayer sur un thread WinRT. Windows fournit le temps courant et le son. Pour la vidéo, un sous-processus FFmpeg fournit des images BGRA de 1 024 × 576 à 15 images par seconde. Le lecteur limite le nombre d’images en attente et relance le décodage après un saut. Le rendu GDI conserve les proportions et affiche directement le tampon. La forme d’onde est calculée sur les WAV en arrière-plan. Les autres formats audio utilisent une barre de progression.
+
+`application/player.rs` gère la session active et les commandes. `presentation/ui/player.rs` conserve les commandes au-dessus de la transcription défilante. Le lecteur ne modifie ni la base ni les fichiers multimédias. Le test facultatif `cargo test --release --locked local_player -- --ignored` crée un WAV silencieux et un MP4 animé temporaire. Il nécessite FFmpeg et les codecs Windows.

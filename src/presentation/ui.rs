@@ -3,6 +3,7 @@ mod exports;
 mod meeting;
 mod memory;
 mod planning;
+mod player;
 mod record;
 mod settings;
 mod tasks;
@@ -86,6 +87,16 @@ impl Studio {
             self.busy || (!self.status.starts_with("Prêt  ·") && !self.status.is_empty());
         let end = h - if show_status { 42 } else { 10 };
         c.round(0, 0, w, h, 0, WHITE);
+        if self.deck.large
+            && self.page == Page::Home
+            && self.tab == 1
+            && !self.busy
+            && !self.deck.state.error
+        {
+            self.title_strip(c, 0);
+            self.player_panel(c, 20, 43, w - 40, h - 12);
+            return;
+        }
         let title = self.sidebar(c, side).to_owned();
         self.title_strip(c, side);
         if self.in_session() {
@@ -288,7 +299,7 @@ impl Studio {
                 let r = [bx, top + 50, tw, 42];
                 let hot = c.hit(&format!("tab:{i}"), r);
                 let on = self.tab == i;
-                let label = if tw < 74 && i == 1 { "Texte" } else { t };
+                let label = if tw < 74 && i == 1 { "Lecture" } else { t };
                 c.mid(
                     r,
                     label,
@@ -376,6 +387,9 @@ impl Studio {
             left += 19;
             size -= 38;
         }
+        if self.page == Page::Home && self.tab == 1 && self.m().media.is_some() && !self.busy {
+            top = self.player_panel(c, left, top, size, end);
+        }
         c.clip(top, end - 4);
         let mut y = top - self.scroll;
         if matches!(
@@ -401,6 +415,12 @@ impl Studio {
         }
         c.unclip();
         self.max_scroll = (y + self.scroll - end + 18).max(0);
+        if self.scroll > self.max_scroll {
+            self.scroll = self.max_scroll;
+            if !self.main.is_null() {
+                host::redraw(self.main);
+            }
+        }
         if self.max_scroll > 0 {
             let bar = ((end - top) * (end - top) / (end - top + self.max_scroll)).max(18);
             c.round(

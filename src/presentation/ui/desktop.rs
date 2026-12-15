@@ -104,6 +104,9 @@ impl Studio {
                 if hot && i == 2 { WHITE } else { DIM },
             );
         }
+        if self.deck.large && self.page == Page::Home && self.tab == 1 && !self.deck.state.error {
+            return;
+        }
         let doc = self.page == Page::Document;
         let name = self.view().info(self).1;
         let mut left = side + 18;

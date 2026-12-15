@@ -392,8 +392,11 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         WM_TIMER => {
             with(|s| {
-                inline::flush(s, false);
-                s.tick();
+                if w == 1 {
+                    inline::flush(s, false);
+                    s.tick();
+                }
+                s.update_deck();
             });
             0
         }
@@ -493,7 +496,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         redraw(h);
                     }
                     if !target.is_empty() && s.down == target {
-                        if target == "seek" {
+                        if target == "seek" || target == "deck:seek" {
                             s.seek_x = x;
                         }
                         queue(target)
@@ -527,6 +530,23 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         .unwrap_or(0);
                     s.key_focus = hits[n].id.clone();
                     redraw(h);
+                } else if !mini
+                    && s.page == crate::Page::Home
+                    && s.tab == 1
+                    && !s.busy
+                    && s.m().media.is_some()
+                    && (key == VK_LEFT
+                        || key == VK_RIGHT
+                        || (key == VK_SPACE && s.key_focus.is_empty()))
+                {
+                    queue(
+                        match key {
+                            VK_LEFT => "deck:back",
+                            VK_RIGHT => "deck:forward",
+                            _ => "deck:toggle",
+                        }
+                        .into(),
+                    );
                 } else if key == VK_RETURN || key == VK_SPACE {
                     if hits.iter().any(|it| it.id == s.key_focus) {
                         queue(s.key_focus.clone());
@@ -851,6 +871,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
         }
         tray(main, false);
         KillTimer(main, 1);
+        KillTimer(main, 2);
         DestroyWindow(mini);
         DestroyWindow(main);
 

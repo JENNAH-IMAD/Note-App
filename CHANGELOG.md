@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.2.1 · Consultation des enregistrements
+
+- Lecture audio et vidéo dans Séquences, affichage agrandi du partage d’écran et forme d’onde WAV.
+- Navigation par phrase ou par intervalle, pause, réglage du son et sauts de dix secondes.
+
 ## 1.2.1 · Parcours réunion et notes
 
 - Démarrage sur le sélecteur de sources, pause durant la saisie du titre et consultation par intervalles de 40 secondes.

@@ -3,6 +3,9 @@ impl Studio {
     pub(crate) fn act(&mut self, id: &str) -> Result<()> {
         let result = self.route(id);
         self.track_view();
+        if !self.main.is_null() {
+            self.update_deck();
+        }
         result
     }
     fn route(&mut self, id: &str) -> Result<()> {
@@ -81,6 +84,7 @@ impl Studio {
                     unsafe { PostQuitMessage(0) }
                 }
             }
+            "escape" if self.deck.large => self.deck.large = false,
             "escape" if self.detail.take().is_some() => {
                 self.scroll = 0;
             }
@@ -352,6 +356,9 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
             "select" => {
                 self.detail = None;
                 self.select(n);
+                if self.m().media.is_some() {
+                    self.tab = 1;
+                }
                 self.page = Page::Home
             }
             "tab" => {
@@ -610,6 +617,7 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                 self.status = "Note indépendante · les cases ne modifient pas Mes tâches".into();
             }
             "media-open" => {
+                self.deck = Default::default();
                 let path = self.m().media.as_ref().context("Aucun média associé")?;
                 ensure!(
                     path.is_file()
@@ -621,21 +629,7 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                 );
                 host::folder(h, path);
             }
-            "sequence" => {
-                let path = self.m().media.clone().context("Média absent")?;
-                let ff = self.ff.clone();
-                let start = n as f64 * 40.;
-                let duration = self.m().duration_ms as f64 / 1000.;
-                let end = if duration > start {
-                    duration.min(start + 40.)
-                } else {
-                    start + 40.
-                };
-                self.job(move |_, _| {
-                    edit::play(&path, start, end, ff.as_deref())?;
-                    Ok(Done::Ok("Séquence lue".into()))
-                });
-            }
+            "deck" | "jump-slot" => self.deck_command(param)?,
             "rename" => {
                 if let Some(title) = host::input(h, "Titre de la réunion", &self.m().title, false)
                 {

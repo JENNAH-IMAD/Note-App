@@ -73,6 +73,7 @@ enum Planner {
     Notes,
 }
 struct Studio {
+    deck: media::player::Deck,
     desktop: application::desktop::Workspace,
     transcript_view: bool,
     expanded_note: bool,
@@ -224,6 +225,7 @@ fn run() -> Result<()> {
     }
     let (tx, rx) = channel();
     let mut s = Studio {
+        deck: Default::default(),
         desktop: Default::default(),
         transcript_view: false,
         expanded_note: false,
@@ -566,9 +568,86 @@ fn run() -> Result<()> {
                 ..Default::default()
             });
         }
+        s.store.meetings[0].demo = false;
+        s.deck.state = media::player::State {
+            ready: true,
+            ms: 15400,
+            duration: 93000,
+            peaks: Arc::new(
+                (0..270)
+                    .map(|i| {
+                        let a = i as f32;
+                        (a * 0.82).sin().abs() * (a * 0.093).cos().abs() * (a * 0.37).cos().abs()
+                    })
+                    .collect(),
+            ),
+            ..Default::default()
+        };
         let mut c = Canvas::new(1260, 805, 1.);
         s.draw(&mut c);
         c.png(&p.join("Sequences.png"))?;
+        s.store.prefs.dark = true;
+        let mut dark = Canvas::new(1310, 850, 1.);
+        s.draw(&mut dark);
+        dark.png(&p.join("Lecteur-audio.png"))?;
+        let mut slide = Canvas::new(1024, 576, 4. / 3.);
+        slide.round(0, 0, 768, 432, 0, 0xf4f6fb);
+        slide.round(0, 0, 768, 10, 0, 0x3458c3);
+        slide.txt(
+            45,
+            42,
+            680,
+            "STUDIO ATLAS     /     RÉUNION DE SUIVI",
+            18,
+            true,
+            0x3458c3,
+        );
+        slide.txt(45, 92, 700, "Préparation du lancement", 40, true, 0x142043);
+        for (i, (label, progress)) in [
+            ("Conception", 100),
+            ("Développement", 80),
+            ("Validation", 40),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 195 + i as i32 * 57;
+            slide.txt(45, y, 200, label, 20, true, 0x364364);
+            slide.round(250, y + 5, 380, 16, 8, 0xdce3f3);
+            slide.round(250, y + 5, 380 * progress / 100, 16, 8, 0x3458c3);
+            slide.txt(655, y, 90, &format!("{progress} %"), 18, true, 0x142043);
+        }
+        slide.txt(
+            45,
+            378,
+            660,
+            "Jalon suivant   /   Présentation de vendredi",
+            17,
+            false,
+            0x364364,
+        );
+        s.deck.state.video = true;
+        s.deck.state.frame = Some(Arc::new(
+            slide
+                .pixels()
+                .chunks_exact(3)
+                .flat_map(|v| [v[2], v[1], v[0], 255])
+                .collect(),
+        ));
+        s.store.meetings[0].media = Some("Exemple.mp4".into());
+        for (width, height, dark) in [(1310, 850, true), (930, 610, false), (1470, 960, false)] {
+            s.store.prefs.dark = dark;
+            let mut c = Canvas::new(width, height, 1.);
+            s.draw(&mut c);
+            c.png(&p.join(format!("Lecteur-video-{width}.png")))?;
+            if width == 1310 {
+                s.deck.large = true;
+                let mut big = Canvas::new(width, height, 1.);
+                s.draw(&mut big);
+                big.png(&p.join("Lecteur-agrandi.png"))?;
+                s.deck.large = false;
+            }
+        }
         s.store = Store::empty_library();
         s.doc = s.store.session_page();
         s.select(0);
@@ -609,6 +688,12 @@ impl Studio {
         self.store.save(&self.root)
     }
     fn select(&mut self, n: usize) {
+        if !self.main.is_null() {
+            unsafe {
+                KillTimer(self.main, 2);
+            }
+        }
+        self.deck = Default::default();
         self.index = n;
         self.tab = 0;
         self.clip = 0;

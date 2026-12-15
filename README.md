@@ -15,10 +15,18 @@ Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions
 1. Dans Mini Studio, active **Micro** pour ta voix, **Son du PC** pour ce que tu entends et **Écran** pour filmer l’écran principal. Le bleu indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
 2. Préviens les participants puis clique sur **Enregistrer**. Relis les sources disponibles avant de confirmer. Si un moteur manque, prépare-le dans Réglages avant une réunion importante.
 3. **Arrêt** suspend la capture pendant la saisie du titre. Valide pour enregistrer et ouvrir le Studio. Annuler rétablit l’état précédent.
-4. **Mes réunions → Séquences** regroupe les passages selon leur heure de début, par tranches de 40 secondes. Clique sur un intervalle pour écouter son audio, ou ouvre le média complet avec le lecteur Windows. Les silences sans texte ne créent pas de ligne. Le fichier d’origine reste entier.
+4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
 5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.
 
-![Séquences d’une réunion fictive](docs/images/sequences.png)
+## Consulter un enregistrement
+
+![Lecteur audio et transcription sur données fictives](docs/images/sequences.png)
+
+Utilise **Espace** pour lire ou suspendre, et **←** ou **→** pour reculer ou avancer de dix secondes. Clique sur la barre de temps ou la forme d’onde WAV pour atteindre un autre moment. Le haut-parleur coupe uniquement le son du lecteur. Pendant la lecture, le passage actif est surligné. Changer de réunion ou d’onglet interrompt la lecture.
+
+![Partage d’écran fictif dans le lecteur intégré](docs/images/lecture-video.png)
+
+Pour une vidéo, **Agrandir** étend le partage d’écran dans la fenêtre. **Échap** rétablit le panneau. La lecture utilise les codecs Windows et l’affichage vidéo nécessite FFmpeg local. **Ouvrir** permet de consulter le fichier dans son lecteur Windows associé, notamment pour voir la vidéo dans sa résolution originale.
 
 ## Notes de réunion
 
