@@ -175,6 +175,18 @@ impl Studio {
                 let m = &mut self.store.meetings[i];
                 m.state.clear();
                 m.items.retain(|v| v.kind != "segment");
+                for shot in m
+                    .items
+                    .iter_mut()
+                    .filter(|e| e.kind == "capture" || e.kind == "repère")
+                {
+                    shot.links = rows
+                        .iter()
+                        .min_by_key(|v| v.start.abs_diff(shot.start))
+                        .filter(|v| v.start.abs_diff(shot.start) < 15000)
+                        .map(|v| vec![v.id.clone()])
+                        .unwrap_or_default();
+                }
                 m.items.extend(rows);
                 m.transcript = m.segment_text();
                 m.clips = edit::clips(&m.transcript);
@@ -226,6 +238,10 @@ impl Studio {
         while let Ok(event) = self.rx.try_recv() {
             changed = true;
             match event {
+                Event::Image(item) => {
+                    self.pending_items.push(item);
+                    self.status = "Capture ajoutée".into();
+                }
                 Event::Note(t) => self.status = t,
                 Event::Partial(t) => {
                     self.live.push_str(&t);
@@ -379,7 +395,13 @@ impl Studio {
         } else {
             ""
         };
-        let prompt = format!("{warnings}{link}Enregistrer {audio}{screen} ?\n\nPréviens les participants avant de démarrer.");
+        let opts = self.store.prefs.clone();
+        let detail = if opts.snapshots > 0 {
+            "IMAGES AUTOMATIQUES de tout l’écran principal et OCR local activés. Les exclusions par titre sont partielles. Ferme les fenêtres confidentielles.\n\n"
+        } else {
+            ""
+        };
+        let prompt = format!("{detail}{warnings}{link}Enregistrer {audio}{screen} ?\n\nPréviens les participants avant de démarrer.");
         if !host::confirm_recording(owner, &prompt) {
             return Ok(());
         }
@@ -400,14 +422,25 @@ impl Studio {
             self.page = Page::Record;
             self.scroll = 0;
         }
-        self.job(move |_, _| {
-            if let Some(ffmpeg) = encoder {
-                capture::record_video(&path, mic, pc, &ctrl, &ffmpeg)?;
-                Ok(Done::Recorded(path.with_extension("mp4")))
-            } else {
-                capture::record(&path, mic, pc, &ctrl)?;
-                Ok(Done::Recorded(path))
-            }
+        self.job(move |tx, _| {
+            let stop = AtomicBool::new(false);
+            thread::scope(|scope| {
+                struct Finish<'a>(&'a AtomicBool);
+                impl Drop for Finish<'_> {
+                    fn drop(&mut self) {
+                        self.0.store(true, Relaxed);
+                    }
+                }
+                let _guard = Finish(&stop);
+                scope.spawn(|| super::observer::observe(&ctrl, &opts, &path, &tx, &stop));
+                if let Some(ffmpeg) = encoder {
+                    capture::record_video(&path, mic, pc, &ctrl, &ffmpeg)?;
+                    Ok(Done::Recorded(path.with_extension("mp4")))
+                } else {
+                    capture::record(&path, mic, pc, &ctrl)?;
+                    Ok(Done::Recorded(path.clone()))
+                }
+            })
         });
         self.status = "Démarrage des sources audio…".into();
         Ok(())

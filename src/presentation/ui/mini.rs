@@ -175,6 +175,10 @@ impl Studio {
         c.wrap(21, 169, 348, &excerpt, 14, DIM);
         c.unclip();
         footer(c, "snap", 19, "camera", "Capture PNG");
-        footer(c, "hide-mini", 201, "open", "Ouvrir Studio");
+        if rec {
+            footer(c, "marker", 201, "add", "Repère");
+        } else {
+            footer(c, "hide-mini", 201, "open", "Ouvrir Studio");
+        }
     }
 }

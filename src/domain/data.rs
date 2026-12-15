@@ -70,6 +70,10 @@ pub struct Prefs {
     pub mini: bool,
     pub dark: bool,
     pub mode: String,
+    pub snapshots: usize,
+    pub interval: u64,
+    pub exclusions: String,
+    pub distance: u32,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -82,6 +86,10 @@ impl Default for Prefs {
             mini: false,
             dark: false,
             mode: "auto".into(),
+            snapshots: 0,
+            interval: 30,
+            distance: 6,
+            exclusions: "KeePass,Bitwarden,1Password,Banque,Password Manager".into(),
         }
     }
 }

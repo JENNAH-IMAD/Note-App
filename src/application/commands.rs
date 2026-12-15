@@ -101,7 +101,7 @@ impl Studio {
                 }
             }
             "marker" if self.rec.is_some() => {
-                let start = self.elapsed() * 1000;
+                let start = self.rec.as_ref().unwrap().position.load(Relaxed);
                 self.pending_items.push(Evidence {
                     id: uid(),
                     start,
@@ -121,6 +121,15 @@ impl Studio {
                     "Enregistrer une image de tout l’écran principal dans le dossier médias ?",
                 ) {
                     let path = self.root.join("medias").join(format!("{}.png", stamp()));
+                    if let Some(ctrl) = &self.rec {
+                        ensure!(!ctrl.paused.load(Relaxed), "Reprends la capture d’abord.");
+                        ctrl.photo.store(true, Relaxed);
+                        return Ok(());
+                    }
+                    ensure!(
+                        !capture::blocked(&self.store.prefs.exclusions),
+                        "Une fenêtre exclue est ouverte."
+                    );
                     capture::screenshot(&path)?;
                     self.status = format!("Image enregistrée · {}", path.display());
                 }
@@ -190,6 +199,57 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
                         "Rust",
                     )?;
                     self.status = "Redémarre pour changer de bibliothèque.".into();
+                }
+            }
+            "snap-settings" => {
+                let p = &mut self.store.prefs;
+                if let Some(choice) = host::choose(
+                    h,
+                    &[
+                        "Manuel uniquement",
+                        "Périodique",
+                        "Changement de scène",
+                        "Fenêtre active",
+                        "Exclusions par titre",
+                        "Seuil de scène",
+                    ],
+                    Some(p.snapshots),
+                ) {
+                    match choice {
+                        4 => {
+                            if let Some(t) = host::input(
+                                h,
+                                "Titres à exclure des PNG, séparés par des virgules",
+                                &p.exclusions,
+                                false,
+                            ) {
+                                p.exclusions = t;
+                            }
+                        }
+                        5 => {
+                            if let Some(t) = host::input(
+                                h,
+                                "Distance visuelle · 0 à 63",
+                                &p.distance.to_string(),
+                                false,
+                            ) {
+                                p.distance = t.parse::<u32>()?.min(63);
+                            }
+                        }
+                        1 => {
+                            if let Some(t) = host::input(
+                                h,
+                                "Intervalle en secondes · 5 à 3600",
+                                &p.interval.to_string(),
+                                false,
+                            ) {
+                                p.interval = t.parse::<u64>()?.clamp(5, 3600);
+                                p.snapshots = 1;
+                            }
+                        }
+                        _ => p.snapshots = choice,
+                    }
+                    self.save()?;
                 }
             }
             "enqueue" => {

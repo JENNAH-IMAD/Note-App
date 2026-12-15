@@ -62,6 +62,7 @@ pub(super) fn import_legacy(parent: &Path) -> Result<Store> {
             _ => "auto",
         }
         .into(),
+        ..Default::default()
     };
     let statuses_path = parent.join("suivi-pro.json");
     let statuses: BTreeMap<String, String> = if statuses_path.try_exists()? {

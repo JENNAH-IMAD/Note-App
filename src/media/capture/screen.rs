@@ -176,6 +176,86 @@ pub fn screenshot(path: &Path) -> Result<()> {
     write_png(path, screen.w as u32, screen.h as u32, screen.frame()?)
 }
 
+pub fn observe(
+    path: &Path,
+    previous: Option<u64>,
+    threshold: u32,
+    excluded: &str,
+) -> Result<Option<(u64, String)>> {
+    if blocked(excluded) {
+        return Ok(None);
+    }
+    let mut screen = Screen::open(false)?;
+    let (w, h) = (screen.w as usize, screen.h as usize);
+    let frame = screen.frame()?;
+    if blocked(excluded) {
+        return Ok(None);
+    }
+    let mut key = 0u64;
+    for y in 0..8 {
+        for x in 0..8 {
+            let at = |i: usize| frame[4 * ((y * h / 8) * w + i * w / 9) + 1];
+            key = (key << 1) | u64::from(at(x) > at(x + 1));
+        }
+    }
+    if previous.is_some_and(|v| (v ^ key).count_ones() <= threshold) {
+        return Ok(None);
+    }
+    write_png(path, w as u32, h as u32, frame)?;
+    let text = ocr(frame, w as i32, h as i32).unwrap_or_default();
+    Ok(Some((key, text)))
+}
+pub fn blocked(excluded: &str) -> bool {
+    use windows_sys::Win32::{Foundation::*, UI::WindowsAndMessaging::*};
+    unsafe extern "system" fn inspect(hwnd: HWND, data: LPARAM) -> i32 {
+        if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+            return 1;
+        }
+        let mut buf = [0u16; 1024];
+        let n = GetWindowTextW(hwnd, buf.as_mut_ptr(), 1024);
+        if n > 0 {
+            let title = String::from_utf16_lossy(&buf[..n as usize]).to_lowercase();
+            let filter = &*(data as *const String);
+            if filter
+                .split(',')
+                .map(str::trim)
+                .any(|word| !word.is_empty() && title.contains(word))
+            {
+                return 0;
+            }
+        }
+        1
+    }
+    let list = excluded.to_lowercase();
+    unsafe { EnumWindows(Some(inspect), &list as *const _ as isize) == 0 }
+}
+fn ocr(frame: &[u8], w: i32, h: i32) -> Result<String> {
+    use windows::{
+        Graphics::Imaging::*, Media::Ocr::OcrEngine, Storage::Streams::DataWriter,
+        Win32::System::WinRT::*,
+    };
+    unsafe {
+        RoInitialize(RO_INIT_MULTITHREADED)?;
+    }
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            unsafe { RoUninitialize() }
+        }
+    }
+    let _guard = Guard;
+    let writer = DataWriter::new()?;
+    writer.WriteBytes(frame)?;
+    let bitmap = SoftwareBitmap::CreateCopyWithAlphaFromBuffer(
+        &writer.DetachBuffer()?,
+        BitmapPixelFormat::Bgra8,
+        w,
+        h,
+        BitmapAlphaMode::Ignore,
+    )?;
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages()?;
+    Ok(engine.RecognizeAsync(&bitmap)?.get()?.Text()?.to_string())
+}
 fn frames(current: u64) -> u64 {
     (current * FPS).div_ceil(RATE)
 }

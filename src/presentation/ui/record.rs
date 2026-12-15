@@ -134,6 +134,23 @@ impl Studio {
             );
             y += 46;
         }
+        if !rec {
+            c.button(
+                "snap-settings",
+                [x, y, a, 33],
+                [
+                    "Images · manuelles",
+                    "Images · périodiques",
+                    "Images · scènes",
+                    "Images · fenêtre active",
+                ][self.store.prefs.snapshots.min(3)],
+                2,
+            );
+            y += 43;
+        } else if self.store.prefs.snapshots > 0 {
+            c.txt(x, y, a, "Images automatiques actives", 14, true, RED);
+            y += 26;
+        }
         if rec && !self.live.is_empty() {
             c.txt(
                 x,

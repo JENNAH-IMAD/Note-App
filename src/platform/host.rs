@@ -381,6 +381,14 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             });
             0
         }
+        WM_HOTKEY => {
+            with(|s| {
+                if s.rec.is_some() {
+                    queue(if w == 97 { "marker" } else { "snap" }.into())
+                }
+            });
+            0
+        }
         WM_CLOSE => {
             queue("exit".into());
             0
@@ -761,6 +769,11 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
             with(|s| switch_view(s, true))
         } else if !cfg!(test) {
             show(main, true)
+        }
+        if !cfg!(test) {
+            for (id, key) in [(97, 77), (98, 80)] {
+                RegisterHotKey(main, id, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, key);
+            }
         }
         let mut msg = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {

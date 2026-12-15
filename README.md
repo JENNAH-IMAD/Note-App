@@ -112,3 +112,7 @@ Le premier démarrage copie les JSON dans avant-sqlite puis vérifie la conversi
 ### Pistes et file de transcription
 
 Avec les deux sources actives, deux WAV supplémentaires conservent séparément le micro et la sortie PC. Les noms de canal ne prouvent pas qui parle. Tout transcrire traite les médias vides de texte, dans l’ordre de la liste. Les textes de moins de huit mots utiles sont conservés sans brief.
+
+### Captures et repères
+
+Dans Enregistrer, Images propose quatre modes. Par défaut le mode manuel demande confirmation. Ctrl+Maj+M crée un repère et Ctrl+Maj+P demande une image pendant une capture. Les exclusions détectent des titres de fenêtres pour les PNG de réunion, sans garantie de masquage des notifications ou de la vidéo. L’OCR utilise les langues installées dans Windows.

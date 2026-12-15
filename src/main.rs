@@ -43,6 +43,7 @@ enum Page {
     Export,
 }
 enum Event {
+    Image(Evidence),
     Note(String),
     Done(Result<Done>),
     Live(String, bool),

@@ -63,3 +63,7 @@ database.rs stocke des lignes JSON par réunion, page et métadonnées dans SQLi
 ### Phase 2 — Pistes et file de transcription
 
 Les composants Cue sont conservés en millisecondes dans les éléments de réunion. Les états En file et Transcription permettent une reprise au lancement. Le modèle reste Large v3. Les tests simulés ne mesurent pas la séparation réelle ni la qualité IA.
+
+### Phase 3 — Captures et repères
+
+observer.rs travaille sur une horloge audio hors du fil de dessin. Une empreinte visuelle limite les répétitions. OCR Windows facultatif et index FTS5. Tesseract absent du poste. Comparaison multilingue, vision et tests de confidentialité réels restent à réaliser.

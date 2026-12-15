@@ -20,7 +20,7 @@ use windows::Win32::{
 };
 
 mod screen;
-pub use screen::screenshot;
+pub use screen::{blocked, observe, screenshot};
 
 const RATE: u64 = 16_000;
 const HNS: i64 = 10_000_000;
@@ -29,6 +29,8 @@ const LIMIT: u64 = (u32::MAX as u64 - 36) / 2;
 
 #[derive(Default)]
 pub struct Control {
+    pub photo: AtomicBool,
+    pub position: AtomicU64,
     pub started: AtomicBool,
     pub stop: AtomicBool,
     pub paused: AtomicBool,
@@ -575,6 +577,9 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
         } else {
             mix.commit(current.saturating_sub(HOLD_BACK), &mut wav, control)?;
         }
+        control
+            .position
+            .store(current * 1000 / RATE, Ordering::Release);
         video.store(current, Ordering::Release);
         if stop {
             break;
