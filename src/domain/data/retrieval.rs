@@ -85,21 +85,36 @@ pub fn sources(store: &Store, query: &str) -> String {
                 scored.truncate(64);
             }
         };
+        for image in m
+            .items
+            .iter()
+            .filter(|v| v.kind == "capture" && !v.text.is_empty())
+        {
+            add(
+                format!(
+                    "Capture {} · {}",
+                    crate::clock(image.start as f64 / 1000.),
+                    image.text
+                ),
+                2,
+                false,
+            );
+        }
+        for action in m.actions() {
+            add(
+                format!(
+                    "Action · {} · {} · {} · Échéance {} · « {} »",
+                    status(m, action),
+                    action.owner,
+                    action.title,
+                    action.due.as_deref().unwrap_or("—"),
+                    action.evidence
+                ),
+                3,
+                action.due.as_deref().is_some_and(recent),
+            )
+        }
         if let Some(brief) = &m.brief {
-            for action in &brief.actions {
-                add(
-                    format!(
-                        "Action · {} · {} · {} · Échéance {} · « {} »",
-                        status(m, action),
-                        action.owner,
-                        action.title,
-                        action.due.as_deref().unwrap_or("—"),
-                        action.evidence
-                    ),
-                    3,
-                    action.due.as_deref().is_some_and(recent),
-                )
-            }
             for d in &brief.decisions {
                 add(format!("Décision · {d}"), 2, false);
             }

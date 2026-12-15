@@ -10,6 +10,7 @@ use crate::*;
 mod dashboard;
 mod desktop;
 mod documents;
+mod journal;
 mod session;
 fn lang(s: &str) -> &'static str {
     match s {
@@ -248,30 +249,41 @@ impl Studio {
             let target = self.store.prefs.lang.as_str();
             let changed = m.brief.is_some() && current != target;
             c.round(left + 1, top + 92, size - 2, 1, 0, FAINT);
-            for (i, t) in ["Brief", "Texte", "Actions"].iter().enumerate() {
-                let bx = left + 14 + i as i32 * 74;
-                let r = [bx, top + 52, 70, 40];
+            let tabs = [
+                "Brief", "Texte", "Actions", "Captures", "Chrono", "Médias", "Projet",
+            ];
+            let tw = (size - 12) / tabs.len() as i32;
+            for (i, t) in tabs.iter().enumerate() {
+                let bx = left + 6 + i as i32 * tw;
+                let r = [bx, top + 50, tw, 42];
                 let hot = c.hit(&format!("tab:{i}"), r);
-                let active = self.tab == i;
-                c.mid(r, t, 14, active, if active || hot { PINE } else { DIM });
-                if active {
-                    c.round(bx + 7, top + 90, 56, 3, 1, PINE)
+                let on = self.tab == i;
+                c.mid(
+                    r,
+                    t,
+                    if tw < 67 { 12 } else { 14 },
+                    on,
+                    if on || hot { PINE } else { DIM },
+                );
+                if on {
+                    c.round(bx + 4, top + 90, tw - 8, 3, 1, PINE);
                 }
             }
-            if !m.demo {
+            top += 104;
+            if !m.demo && self.tab == 0 {
                 c.button(
                     "analyze",
-                    [left + size - 147, top + 51, 130, 33],
+                    [left + 15, top, size - 30, 32],
                     if m.brief.is_none() {
                         "Générer le brief"
                     } else {
-                        "Régénérer"
+                        "Régénérer le brief"
                     },
                     1,
                 );
+                top += 40;
             }
-            top += 104;
-            if !m.history.is_empty() {
+            if !m.history.is_empty() && self.tab == 0 {
                 c.button(
                     "restore",
                     [left + 15, top, size - 30, 32],
@@ -280,7 +292,7 @@ impl Studio {
                 );
                 top += 42;
             }
-            if self.tab != 1 {
+            if self.tab == 0 {
                 let bw = ((size - 132) / 4).min(92);
                 c.txt(left + 18, top + 4, 88, "Langue", 13, true, DIM);
                 c.round(left + size - 22 - 4 * bw, top - 2, bw * 4 + 6, 36, 9, PAPER);

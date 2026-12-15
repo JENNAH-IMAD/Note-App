@@ -39,6 +39,45 @@ impl Studio {
         } else {
             self.passages.clone()
         };
+        if !self.exchanges.is_empty() {
+            c.button(
+                "forget",
+                [x + size - 172, y - 40, 172, 30],
+                "Effacer l’historique",
+                0,
+            );
+        }
+        for (i, m) in
+            self.store.meetings.iter().enumerate().filter(|(_, m)| {
+                !m.demo && result.contains(&format!("{} · {} · ", m.date, m.title))
+            })
+        {
+            c.button(
+                &format!("select:{i}"),
+                [x, y, size, 32],
+                &format!("{} · {}", m.date, m.title),
+                2,
+            );
+            y += 38;
+            for (j, e) in m
+                .items
+                .iter()
+                .enumerate()
+                .filter(|(_, v)| {
+                    v.kind == "segment" && !v.text.is_empty() && result.contains(&v.text)
+                })
+                .take(3)
+            {
+                c.button(
+                    &format!("evidence:{i}:{j}"),
+                    [x, y, 130, 28],
+                    &format!("Écouter {}", clock(e.start as f64 / 1000.)),
+                    0,
+                );
+                c.txt(x + 140, y + 3, size - 142, &e.text, 14, false, DIM);
+                y += 34;
+            }
+        }
         y += c.wrap(
             x,
             y,

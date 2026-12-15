@@ -19,6 +19,8 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Store {
     #[serde(default)]
+    pub(crate) messages: Vec<crate::Exchange>,
+    #[serde(default)]
     pub desktop_layout: bool,
     #[serde(default = "welcome")]
     pub pages: Vec<Document>,

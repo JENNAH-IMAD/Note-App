@@ -71,3 +71,7 @@ observer.rs travaille sur une horloge audio hors du fil de dessin. Une empreinte
 ### Phase 4 — Validation des engagements
 
 Les actions extraites sont transférées dans proposals et deviennent indépendantes du brief après acceptation. La correspondance utilise titre, responsable et citation normalisés. Les doublons ambigus exigent une revue. 44 tests réussis.
+
+### Phase 5 — Historique et projets
+
+Les dix échanges locaux sont conservés dans la ligne messages. Le moteur lexical intègre les captures OCR. Les liens proposés utilisent le texte et les titres disponibles, sans résolution sémantique. La page Projet trie par date puis position.

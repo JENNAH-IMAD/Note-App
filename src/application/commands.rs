@@ -370,6 +370,49 @@ self.tab=0; self.scroll=0;
                     *value = t;
                 }
             }
+            "forget" => {
+                if host::confirm(
+                    h,
+                    "Effacer les échanges IA enregistrés dans cette bibliothèque ?",
+                ) {
+                    self.exchanges.clear();
+                    self.store.messages.clear();
+                    self.query.clear();
+                    self.answer.clear();
+                    self.passages.clear();
+                    self.save()?;
+                }
+            }
+            "metadata" => {
+                let m = &mut self.store.meetings[i];
+                if let Some(k) = host::choose(h, &["Projet", "Série", "Participants"], None) {
+                    let initial = [
+                        m.project.clone(),
+                        m.series.clone(),
+                        m.participants.join(", "),
+                    ];
+                    if let Some(t) = host::input(
+                        h,
+                        ["Projet", "Série", "Participants séparés par des virgules"][k],
+                        &initial[k],
+                        false,
+                    ) {
+                        match k {
+                            0 => m.project = t.trim().into(),
+                            1 => m.series = t.trim().into(),
+                            _ => {
+                                m.participants = t
+                                    .split(',')
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_string)
+                                    .collect()
+                            }
+                        }
+                        self.save()?;
+                    }
+                }
+            }
             "questions" => {
                 let labels: Vec<_> = self
                     .exchanges

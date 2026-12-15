@@ -51,12 +51,20 @@ pub(super) fn write(path: &Path, s: &Store) -> Result<()> {
             s.meetings.len(),
         ))?,
     )?;
+    add("messages", 0, serde_json::to_vec(&s.messages)?)?;
     for (i, p) in s.pages.iter().enumerate() {
         add("page", i, serde_json::to_vec(p)?)?;
     }
     for (i, m) in s.meetings.iter().enumerate() {
         if add("meeting", i, serde_json::to_vec(m)?)? {
-            let mut body = format!("{}\n{}", m.title, m.transcript);
+            let mut body = format!(
+                "{}\n{}\n{} {} {}",
+                m.title,
+                m.transcript,
+                m.project,
+                m.series,
+                m.participants.join(" ")
+            );
             for item in &m.items {
                 body.push('\n');
                 body.push_str(item.corrected.as_ref().unwrap_or(&item.text));
@@ -98,6 +106,7 @@ pub(super) fn read(path: &Path) -> Result<Store> {
         );
         let i: usize = r.get(1)?;
         match r.get::<_, String>(0)?.as_str() {
+            "messages" => s.messages = serde_json::from_slice(&bytes)?,
             "meta" => {
                 let (prefs, notebook, personal, layout, np, nm): (
                     Prefs,

@@ -217,6 +217,8 @@ impl Studio {
             Done::Answer(a) => {
                 self.exchanges.insert(0, a.clone());
                 self.exchanges.truncate(10);
+                self.store.messages.clone_from(&self.exchanges);
+                self.save()?;
                 self.show_exchange(a);
                 self.page = Page::Memory;
                 self.scroll = 0;

@@ -58,7 +58,7 @@ Le bouton Mini Studio en bas du menu affiche la barre flottante à la place du S
 - L'accueil donne accès aux dernières réunions et aux tâches ouvertes ou urgentes. L'exemple Studio Atlas est exclu des compteurs. Réduire le menu libère de la place pour le texte.
 - Dans Paramètres, choisis le thème clair ou sombre. Les dialogues internes suivent le thème. La confirmation de capture, les rappels, les sélecteurs de fichiers et les menus contextuels gardent le style de Windows.
 - Dans Mes tâches, le bouton du statut ouvre un menu. Le Kanban regroupe les états en trois colonnes. Modifier la tâche permet de renommer, de réattribuer ou de supprimer une tâche manuelle.
-- Mémoire IA garde les dix dernières questions avec leur réponse et les passages proposés pendant la session. Fermer complètement l'application efface cet historique.
+- Mémoire IA conserve les dix derniers échanges dans la bibliothèque. Effacer l’historique les retire de la vue active.
 - Avant de revenir à une ancienne version, sauvegarde le dossier de données. Un ancien exécutable, même numéroté 1.2.1, peut ignorer les nouvelles propriétés et les perdre en sauvegardant.
 
 ## Choisir les langues
@@ -120,3 +120,7 @@ Dans Enregistrer, Images propose quatre modes. Par défaut le mode manuel demand
 ### Validation des engagements
 
 Mes tâches → À valider permet d’accepter, corriger, rejeter, fusionner ou accepter un lot sans doublon détecté. La date absente reste vide. Un conflit de date est à relire. Les tâches terminées ne sont jamais en retard.
+
+### Historique et projets
+
+Mes réunions → Projet regroupe les réunions par nom de projet. Utilise la même série pour retrouver les décisions et les tâches ouvertes de la séance précédente. Chrono classe les segments, captures et repères par temps audio.

@@ -1,0 +1,188 @@
+use super::*;
+impl Studio {
+    pub(super) fn journal(&self, c: &mut Canvas, x: i32, mut y: i32, w: i32) -> i32 {
+        let m = self.m();
+        if self.tab == 6 {
+            c.txt(
+                x,
+                y,
+                w,
+                if m.project.is_empty() {
+                    "Projet à définir"
+                } else {
+                    &m.project
+                },
+                21,
+                true,
+                INK,
+            );
+            y += 37;
+            c.button(
+                "metadata",
+                [x, y, w, 34],
+                "Modifier le projet, la série ou les participants",
+                2,
+            );
+            y += 44;
+            y += c.wrap(
+                x,
+                y,
+                w,
+                &format!(
+                    "Série · {}     Participants · {}",
+                    m.series,
+                    m.participants.join(", ")
+                ),
+                14,
+                DIM,
+            ) + 20;
+            let mut group: Vec<_> = self
+                .store
+                .meetings
+                .iter()
+                .enumerate()
+                .filter(|(i, v)| {
+                    *i == self.index || (!m.project.is_empty() && v.project == m.project)
+                })
+                .collect();
+            group.sort_by_key(|(i, m)| (std::cmp::Reverse(m.date.clone()), *i));
+            if let Some((_, prev)) = group
+                .iter()
+                .skip_while(|(i, _)| *i != self.index)
+                .skip(1)
+                .find(|(_, v)| !m.series.is_empty() && m.series == v.series)
+            {
+                c.txt(x, y, w, "Depuis la dernière réunion", 17, true, INK);
+                y += 32;
+                if let Some(b) = &prev.brief {
+                    y += c.wrap(x, y, w, &b.decisions.join("\n"), 14, DIM) + 8;
+                }
+                for a in prev.actions().filter(|a| status(prev, a) != "Terminé") {
+                    y += c.wrap(
+                        x,
+                        y,
+                        w,
+                        &format!("{} · {}", status(prev, a), a.title),
+                        14,
+                        INK,
+                    ) + 6;
+                }
+                y += 15;
+            }
+            for (i, v) in group {
+                c.button(
+                    &format!("select:{i}"),
+                    [x, y, w, 32],
+                    &format!("{} · {}", v.date, v.title),
+                    0,
+                );
+                y += 41;
+                if let Some(b) = &v.brief {
+                    for d in &b.decisions {
+                        y += c.wrap(x, y, w, d, 14, DIM) + 6;
+                    }
+                }
+                for (j, a) in v.actions().enumerate() {
+                    c.button(
+                        &format!("task:{i}:{j}"),
+                        [x, y, w, 30],
+                        &format!("{} · {}", status(v, a), a.title),
+                        2,
+                    );
+                    y += 35;
+                }
+                y += 18;
+            }
+            return y;
+        }
+        if self.tab == 5 {
+            c.txt(
+                x,
+                y,
+                w,
+                &format!("Durée · {}", clock(m.duration_ms as f64 / 1000.)),
+                18,
+                true,
+                INK,
+            );
+            y += 40;
+            if let Some(p) = &m.media {
+                y += c.wrap(x, y, w, &p.display().to_string(), 14, DIM) + 12;
+                c.button("page:edit", [x, y, w, 34], "Lecture et montage", 1);
+                y += 44;
+            }
+            for v in m.items.iter().filter(|v| v.kind == "piste") {
+                c.txt(x, y, w, &format!("Piste · {}", v.speaker), 15, false, INK);
+                y += 30;
+            }
+            c.button("folder", [x, y, w, 32], "Dossier des médias", 0);
+            return y + 48;
+        }
+        let mut rows: Vec<_> = m
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.kind != "piste" && (self.tab == 4 || v.kind == "capture"))
+            .collect();
+        rows.sort_by_key(|(_, v)| v.start);
+        if rows.is_empty() {
+            y += c.wrap(
+                x,
+                y,
+                w,
+                "Aucun élément horodaté. Ajoute un repère ou une capture pendant l’enregistrement.",
+                15,
+                DIM,
+            ) + 20;
+        }
+        for (i, v) in rows {
+            let time = clock(v.start as f64 / 1000.);
+            if m.media.is_some() {
+                c.button(
+                    &format!("evidence:{}:{i}", self.index),
+                    [x, y, 95, 30],
+                    &time,
+                    2,
+                );
+            } else {
+                c.txt(x, y, w, &time, 14, false, DIM);
+            }
+            c.txt(
+                x + 106,
+                y + 3,
+                w - 110,
+                &format!("{}   {}   {}", v.kind, v.speaker, v.caption),
+                14,
+                true,
+                INK,
+            );
+            y += 36;
+            y += c.wrap(x, y, w, v.corrected.as_ref().unwrap_or(&v.text), 15, INK) + 14;
+            c.round(x, y, w, 1, 0, FAINT);
+            y += 12;
+        }
+        if self.tab == 4 {
+            for a in m.actions() {
+                y += c.wrap(
+                    x,
+                    y,
+                    w,
+                    &format!("Tâche · {} · {}", a.title, status(m, a)),
+                    14,
+                    INK,
+                ) + 9;
+            }
+            for r in &m.history {
+                y += c.wrap(
+                    x,
+                    y,
+                    w,
+                    &format!("{} · {}", r.saved, r.brief.summary),
+                    14,
+                    DIM,
+                ) + 9;
+            }
+        }
+        y
+    }
+}

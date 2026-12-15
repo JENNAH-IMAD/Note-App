@@ -14,6 +14,9 @@ impl Studio {
             );
             y += 44;
         }
+        if self.tab >= 3 {
+            return self.journal(c, left, y, size);
+        }
         if self.tab == 1 {
             c.button("paste", [left, y + 2, 112, 33], "Éditer le texte", 0);
             c.button("copy", [left + 119, y + 2, 70, 33], "Copier", 0);

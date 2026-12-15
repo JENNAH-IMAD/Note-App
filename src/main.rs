@@ -56,8 +56,8 @@ enum Done {
     Recorded(PathBuf),
     Ok(String),
 }
-#[derive(Clone)]
-struct Exchange {
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Exchange {
     question: String,
     answer: String,
     passages: String,
@@ -223,6 +223,7 @@ fn run() -> Result<()> {
         list_scroll: 0,
         max_scroll: 0,
         list_max: 0,
+        exchanges: store.messages.clone(),
         store,
         root,
         page: Page::Dashboard,
@@ -240,7 +241,7 @@ fn run() -> Result<()> {
         clip: 0,
         query: String::new(),
         answer: String::new(),
-        exchanges: vec![],
+
         passages: String::new(),
         status: "Prêt  ·  Données conservées sur cet ordinateur".into(),
         live: String::new(),
@@ -467,6 +468,20 @@ fn run() -> Result<()> {
             });
         }
         s.status.clear();
+        s.page = Page::Home;
+        s.tab = 4;
+        s.store.meetings[0].project = "Atlas".into();
+        s.store.meetings[0].items.push(Evidence {
+            id: uid(),
+            kind: "repère".into(),
+            start: 65000,
+            text: "Budget et validation".into(),
+            ..Default::default()
+        });
+        let mut view = Canvas::new(930, 610, 1.);
+        s.draw(&mut view);
+        view.png(&p.join("Chronologie.png"))?;
+        s.page = Page::Dashboard;
         let mut desk = Canvas::new(1284, 816, 1.);
         s.draw(&mut desk);
         desk.png(&p.join("Studio-100.png"))?;
