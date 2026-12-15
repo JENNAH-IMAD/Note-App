@@ -49,7 +49,7 @@ enum Event {
     Partial(String),
 }
 enum Done {
-    Text(String),
+    Text(Vec<Evidence>, bool),
     Brief(ai::Brief),
     Answer(Exchange),
     Recorded(PathBuf),
@@ -122,6 +122,7 @@ struct Studio {
     busy: bool,
     cancel: Arc<AtomicBool>,
     rec: Option<Arc<capture::Control>>,
+    pending_items: Vec<Evidence>,
     record_doc: Option<usize>,
     mic: bool,
     pc: bool,
@@ -187,6 +188,11 @@ fn run() -> Result<()> {
             m.title = "Studio Atlas".into();
         }
     }
+    for m in &mut store.meetings {
+        if m.state == "Transcription" {
+            m.state = "En file".into();
+        }
+    }
     let (tx, rx) = channel();
     let mut s = Studio {
         desktop: Default::default(),
@@ -242,6 +248,7 @@ fn run() -> Result<()> {
         busy: false,
         cancel: Arc::default(),
         rec: None,
+        pending_items: vec![],
         record_doc: None,
         mic: true,
         pc: true,

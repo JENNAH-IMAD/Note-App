@@ -286,7 +286,15 @@ impl Tap {
         self.tail = None;
         self.convert = Resampler::new(self.format.rate);
     }
-    fn poll(&mut self, mix: &mut Mixer, origin: i64, now: i64, skip: bool) -> Result<()> {
+    fn poll(
+        &mut self,
+        mix: &mut Mixer,
+        track: Option<&mut Mixer>,
+        origin: i64,
+        now: i64,
+        skip: bool,
+    ) -> Result<()> {
+        let mut track = track;
         // Do not let a stalled driver starve the other endpoint.
         for _ in 0..128 {
             if unsafe { self.capture.GetNextPacketSize()? } == 0 {
@@ -337,6 +345,9 @@ impl Tap {
                 .unwrap_or(begin);
             self.tail = Some(start + self.samples.len() as i64);
             mix.append(start, &self.samples);
+            if let Some(one) = track.as_deref_mut() {
+                one.append(start, &self.samples);
+            }
         }
         Ok(())
     }
@@ -506,6 +517,12 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
         }
     }
     let mut wav = Wav::create(path)?;
+    let mut tracks = Vec::new();
+    if mic && pc {
+        for ext in ["micro.wav", "pc.wav"] {
+            tracks.push((Mixer::default(), Wav::create(&path.with_extension(ext))?));
+        }
+    }
     control.started.store(true, Ordering::Release);
     let mut was_muted = false;
     loop {
@@ -515,11 +532,12 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
         let now = clock.now()?;
         let was_paused = timeline.pause.is_some();
         let current = timeline.position(now, paused);
-        for t in &mut taps {
+        for (k, t) in taps.iter_mut().enumerate() {
             // Drain the driver on resume so the tail of a muted packet
             // cannot leak into the first packet heard after unmuting.
             t.poll(
                 &mut mix,
+                tracks.get_mut(k).map(|v| &mut v.0),
                 timeline.origin,
                 now,
                 was_paused || (t.is_mic && (muted || was_muted)),
@@ -533,6 +551,20 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
             })?;
         }
         was_muted = muted;
+        for (channel, out) in &mut tracks {
+            channel.commit(
+                if paused || stop {
+                    current
+                } else {
+                    current.saturating_sub(HOLD_BACK)
+                },
+                out,
+                control,
+            )?;
+            if paused || stop {
+                channel.pending.clear();
+            }
+        }
         if paused || stop {
             mix.commit(current, &mut wav, control)?;
             mix.pending.clear();
@@ -548,6 +580,10 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
             break;
         }
         thread::sleep(Duration::from_millis(7));
+    }
+    for (_, out) in &mut tracks {
+        out.checkpoint()?;
+        out.file.sync_data()?;
     }
     wav.checkpoint()?;
     wav.file.sync_data()?;

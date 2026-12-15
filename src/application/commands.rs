@@ -100,6 +100,17 @@ impl Studio {
                     self.mic = !self.mic
                 }
             }
+            "marker" if self.rec.is_some() => {
+                let start = self.elapsed() * 1000;
+                self.pending_items.push(Evidence {
+                    id: uid(),
+                    start,
+                    kind: "repère".into(),
+                    text: "Important".into(),
+                    ..Default::default()
+                });
+                self.status = format!("Repère ajouté · {}", clock(start as f64 / 1000.));
+            }
             "snap" => {
                 if host::confirm(
                     if unsafe { IsWindowVisible(h) } != 0 {
@@ -180,6 +191,21 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
                     )?;
                     self.status = "Redémarre pour changer de bibliothèque.".into();
                 }
+            }
+            "enqueue" => {
+                ensure!(
+                    self.installed.0,
+                    "Prépare Whisper et FFmpeg dans Paramètres."
+                );
+                let mut count = 0;
+                for m in &mut self.store.meetings {
+                    if !m.demo && m.media.is_some() && m.transcript.is_empty() {
+                        m.state = "En file".into();
+                        count += 1;
+                    }
+                }
+                self.save()?;
+                self.status = format!("{count} réunion(s) en file");
             }
             "diagnose" => {
                 let [mic, pc] = capture::diagnose(true, true)?;
@@ -407,6 +433,7 @@ self.tab=0; self.scroll=0;
                             self.add("Ma réunion", &t, None)?;
                         } else {
                             let m = &mut self.store.meetings[i];
+                            m.items.retain(|v| v.kind != "segment");
                             m.transcript = t;
                             m.clips = edit::clips(&m.transcript);
                             m.replace_brief(None);

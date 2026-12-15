@@ -121,6 +121,19 @@ impl Studio {
         }
         c.button("folder", [x + a - 173, y, 173, 43], "Dossier des médias", 0);
         y += 57;
+        if rec {
+            c.button("marker", [x, y, 170, 34], "Ajouter un repère", 0);
+            c.txt(
+                x + 184,
+                y + 6,
+                a - 185,
+                &format!("{} repères et captures", self.pending_items.len()),
+                14,
+                false,
+                DIM,
+            );
+            y += 46;
+        }
         if rec && !self.live.is_empty() {
             c.txt(
                 x,

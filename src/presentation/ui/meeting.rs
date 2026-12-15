@@ -2,6 +2,18 @@ use super::*;
 impl Studio {
     pub(super) fn meeting(&mut self, c: &mut Canvas, left: i32, mut y: i32, size: i32) -> i32 {
         let m = self.m();
+        if !m.state.is_empty() {
+            y += c.wrap(left, y, size, &m.state, 14, DIM) + 10;
+        }
+        if !m.demo && m.transcript.is_empty() && m.media.is_some() && !self.installed.0 {
+            c.button(
+                "page:prefs",
+                [left, y, size, 34],
+                "Préparer Whisper et FFmpeg dans Paramètres",
+                2,
+            );
+            y += 44;
+        }
         if self.tab == 1 {
             c.button("paste", [left, y + 2, 112, 33], "Éditer le texte", 0);
             c.button("copy", [left + 119, y + 2, 70, 33], "Copier", 0);

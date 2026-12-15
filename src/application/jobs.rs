@@ -34,6 +34,15 @@ impl Studio {
                 edit::text(&m.clips)
             };
             ensure!(!t.trim().is_empty(), "Transcris d’abord le média.");
+            ensure!(
+                t.split_whitespace()
+                    .filter(|w| !w.starts_with('[')
+                        && w.chars().any(char::is_alphabetic)
+                        && !["Moi", "Interlocuteurs"].contains(w))
+                    .count()
+                    >= 8,
+                "Enregistrement trop court pour un compte rendu. Texte conservé."
+            );
             if let Some(b) = ai::isolated_promo(&t, &p.lang) {
                 return Ok(Done::Brief(b));
             }
@@ -52,30 +61,51 @@ impl Studio {
     }
     pub(crate) fn transcribe(&mut self, path: PathBuf, chain: bool) {
         let p = self.store.prefs.clone();
+        let mut tracks: Vec<_> = self
+            .m()
+            .items
+            .iter()
+            .filter(|v| v.kind == "piste")
+            .filter_map(|v| v.file.clone().map(|f| (f, v.speaker.clone())))
+            .collect();
+        if tracks.is_empty() {
+            tracks.push((path, String::new()));
+        }
+        self.store.meetings[self.index].state = "Transcription".into();
         self.live.clear();
         self.page = Page::Home;
         self.tab = 1;
         self.job(move |tx, c| {
             let (exe, model, ff) = engines::ensure_audio(&mut |s| note(&tx, s), &c)?;
-            let transcript = speech::transcribe(
-                &path,
-                &exe,
-                &model,
-                &ff,
-                &p.speech,
-                &p.glossary,
-                &mut |i, n, s| {
-                    note(&tx, &format!("Transcription {i} / {n}"));
-                    let _ = tx.send(Event::Partial(s.into()));
-                },
-                &c,
-            )?;
-            ensure!(!transcript.trim().is_empty(), "Aucune parole détectée.");
-            Ok(Done::Text(if chain {
-                format!("\u{1}{transcript}")
-            } else {
-                transcript
-            }))
+            let mut rows = Vec::new();
+            for (path, speaker) in tracks {
+                let result = speech::transcribe(
+                    &path,
+                    &exe,
+                    &model,
+                    &ff,
+                    &p.speech,
+                    &p.glossary,
+                    &mut |i, n, s| {
+                        note(&tx, &format!("Transcription {i} / {n}"));
+                        let _ = tx.send(Event::Partial(s.into()));
+                    },
+                    &c,
+                );
+                match result {
+                    Ok(mut parts) => {
+                        for part in &mut parts {
+                            part.speaker.clone_from(&speaker);
+                        }
+                        rows.extend(parts);
+                    }
+                    Err(e) if e.to_string().starts_with("Aucune parole") => {}
+                    Err(e) => return Err(e),
+                }
+            }
+            ensure!(!rows.is_empty(), "Aucune parole détectée.");
+            rows.sort_by_key(|v| v.start);
+            Ok(Done::Text(rows, chain))
         });
     }
     pub(crate) fn finish(&mut self, res: Result<Done>) -> Result<()> {
@@ -94,6 +124,12 @@ impl Studio {
         });
         let stay = session == Some(self.doc) && self.page == Page::Document;
         self.processing_doc = None;
+        if let Err(e) = &res {
+            if self.store.meetings[i].state == "Transcription" {
+                self.store.meetings[i].state = format!("Échec · {e}");
+                self.save()?;
+            }
+        }
         match res? {
             Done::Recorded(path) => {
                 let title = session
@@ -102,7 +138,30 @@ impl Studio {
                     .filter(|n| !n.is_empty())
                     .map(str::to_owned)
                     .unwrap_or_else(|| Local::now().format("Réunion du %d/%m à %Hh%M").to_string());
-                self.add_to_page(&title, "", Some(path), recorded_for)?;
+                let mut name = title.clone();
+                let mut suffix = 2;
+                while self.store.meetings.iter().any(|m| m.title == name) {
+                    name = format!("{title} ({suffix})");
+                    suffix += 1;
+                }
+                self.add_to_page(&name, "", Some(path), recorded_for)?;
+                let elapsed = self.elapsed() * 1000;
+                let m = &mut self.store.meetings[0];
+                m.duration_ms = elapsed;
+                m.items = std::mem::take(&mut self.pending_items);
+                for (ext, speaker) in [("micro.wav", "Moi"), ("pc.wav", "Interlocuteurs")] {
+                    let f = self.file.with_extension(ext);
+                    if f.is_file() {
+                        m.items.push(Evidence {
+                            id: uid(),
+                            kind: "piste".into(),
+                            speaker: speaker.into(),
+                            file: Some(f),
+                            ..Default::default()
+                        });
+                    }
+                }
+                self.save()?;
                 if engines::local_audio().is_some() {
                     self.processing_doc = session;
                     self.transcribe(self.file.clone(), true)
@@ -112,9 +171,12 @@ impl Studio {
                         "Enregistrement sauvegardé · Prépare les modèles pour transcrire.".into();
                 }
             }
-            Done::Text(t) => {
+            Done::Text(rows, chain) => {
                 let m = &mut self.store.meetings[i];
-                m.transcript = t.trim_start_matches('\u{1}').into();
+                m.state.clear();
+                m.items.retain(|v| v.kind != "segment");
+                m.items.extend(rows);
+                m.transcript = m.segment_text();
                 m.clips = edit::clips(&m.transcript);
                 m.replace_brief(None);
                 self.select(i);
@@ -123,7 +185,7 @@ impl Studio {
                 self.live.clear();
                 self.status = "Transcription enregistrée".into();
                 self.save()?;
-                if t.starts_with('\u{1}') {
+                if chain {
                     self.processing_doc = session;
                     self.analyze()
                 }
@@ -252,6 +314,18 @@ impl Studio {
                 }
             }
         }
+        if !self.busy && self.installed.0 {
+            if let Some(k) = self
+                .store
+                .meetings
+                .iter()
+                .position(|m| m.state == "En file" && m.media.is_some())
+            {
+                self.select(k);
+                self.transcribe(self.m().media.clone().unwrap(), false);
+                changed = true;
+            }
+        }
         if changed {
             host::redraw(self.main);
             host::redraw(self.mini)
@@ -320,6 +394,7 @@ impl Studio {
         self.meter.fill(0);
         self.file = self.root.join("medias").join(format!("{}.wav", stamp()));
         let path = self.file.clone();
+        self.pending_items.clear();
         self.record_doc = from_page.then_some(self.doc);
         if !from_page {
             self.page = Page::Record;

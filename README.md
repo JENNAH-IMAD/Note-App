@@ -108,3 +108,7 @@ Le dernier appel produit des rendus PNG de démonstration dans le dossier choisi
 ### Bibliothèque SQLite
 
 Le premier démarrage copie les JSON dans avant-sqlite puis vérifie la conversion. Dans Paramètres, sauvegarde en ZIP et restaure dans un dossier séparé. Le prochain démarrage ouvre cette copie. Bibliothèque initiale revient au dossier Rust. Utilise des archives de confiance.
+
+### Pistes et file de transcription
+
+Avec les deux sources actives, deux WAV supplémentaires conservent séparément le micro et la sortie PC. Les noms de canal ne prouvent pas qui parle. Tout transcrire traite les médias vides de texte, dans l’ordre de la liste. Les textes de moins de huit mots utiles sont conservés sans brief.

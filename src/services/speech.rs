@@ -671,7 +671,7 @@ pub fn transcribe(
     glossary: &str,
     progress: &mut dyn FnMut(usize, usize, &str),
     cancel: &AtomicBool,
-) -> Result<String> {
+) -> Result<Vec<crate::Evidence>> {
     check(cancel)?;
     let scratch = tempfile::Builder::new().prefix("appel-speech-").tempdir()?;
     let recognizer = Recognizer {
@@ -712,7 +712,19 @@ pub fn transcribe(
         !transcript.rows.is_empty(),
         "Aucune parole détectée. Vérifie le son du PC et du microphone."
     );
-    Ok(transcript.finish())
+    Ok(transcript
+        .rows
+        .into_iter()
+        .map(|c| crate::Evidence {
+            id: crate::uid(),
+            start: c.start,
+            end: Some(c.end),
+            text: c.text,
+            kind: "segment".into(),
+            language: language.into(),
+            ..Default::default()
+        })
+        .collect())
 }
 
 #[cfg(test)]

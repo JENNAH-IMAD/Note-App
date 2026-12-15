@@ -158,9 +158,9 @@ impl Studio {
                 0,
             );
             c.button(
-                "new",
+                "enqueue",
                 [x + 12, end - 52, lw - 24, 39],
-                "+   Nouvelle réunion",
+                "Tout transcrire",
                 2,
             );
             c.clip(top + 59, end - 60);
@@ -189,10 +189,28 @@ impl Studio {
                     c.txt(x + 21, y + 33, 85, &m.date, 12, false, DIM);
                     let (label, color) = if m.demo {
                         ("Exemple", DIM)
+                    } else if !m.state.is_empty() {
+                        (
+                            if m.state.starts_with("Échec") {
+                                "À relancer"
+                            } else {
+                                m.state.as_str()
+                            },
+                            DIM,
+                        )
                     } else if m.brief.is_some() {
                         ("Brief prêt", 0x16755d)
                     } else if m.transcript.is_empty() {
-                        ("À transcrire", 0x90561c)
+                        (
+                            if m.media.is_none() {
+                                "Sans média"
+                            } else if !self.installed.0 {
+                                "Moteur requis"
+                            } else {
+                                "À transcrire"
+                            },
+                            0x90561c,
+                        )
                     } else {
                         ("Texte prêt", PINE)
                     };

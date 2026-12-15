@@ -180,3 +180,27 @@ mod tasks;
 pub(crate) use exports::{export, Lang};
 pub use planning::*;
 pub use retrieval::sources;
+impl Meeting {
+    pub fn segment_text(&self) -> String {
+        self.items
+            .iter()
+            .filter(|r| r.kind == "segment")
+            .map(|r| {
+                let t = r.start / 1000;
+                let prefix = if r.speaker.is_empty() {
+                    String::new()
+                } else {
+                    format!("{} : ", r.speaker)
+                };
+                format!(
+                    "[{:02}:{:02}:{:02}] {prefix}{}",
+                    t / 3600,
+                    t / 60 % 60,
+                    t % 60,
+                    r.corrected.as_ref().unwrap_or(&r.text)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}

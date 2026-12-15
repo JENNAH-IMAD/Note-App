@@ -59,3 +59,7 @@ Installer Rust stable MSVC, les composants rustfmt et clippy, Visual Studio Buil
 ### Phase 1 — Bibliothèque SQLite
 
 database.rs stocke des lignes JSON par réunion, page et métadonnées dans SQLite WAL v1 avec empreintes SHA-256 et FTS5. archive.rs reconstruit un instantané et vérifie les fichiers restaurés. 42 tests réussis dont 500 réunions et corruption simulée. La normalisation complète, les mesures de latence et le chiffrement restent ouverts.
+
+### Phase 2 — Pistes et file de transcription
+
+Les composants Cue sont conservés en millisecondes dans les éléments de réunion. Les états En file et Transcription permettent une reprise au lancement. Le modèle reste Large v3. Les tests simulés ne mesurent pas la séparation réelle ni la qualité IA.
