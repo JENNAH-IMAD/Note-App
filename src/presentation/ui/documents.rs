@@ -120,7 +120,8 @@ impl Studio {
                 .enumerate()
             {
                 if i < self.store.meetings.len()
-                    && (m.title.to_lowercase().contains(&query)
+                    && (self.search_hits.contains(&i)
+                        || m.title.to_lowercase().contains(&query)
                         || m.transcript.to_lowercase().contains(&query))
                 {
                     item(

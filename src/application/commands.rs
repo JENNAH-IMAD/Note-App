@@ -153,6 +153,34 @@ impl Studio {
             _ if self.busy => {
                 self.status = "Une opération est en cours. Attends ou annule le traitement.".into();
             }
+            "backup" | "recover" => {
+                let make = cmd == "backup";
+                if let Some(path) = host::file(
+                    h,
+                    if make { "zip" } else { "" },
+                    if make { "Bibliotheque.zip" } else { "" },
+                ) {
+                    let root = self.root.clone();
+                    if make {ensure!(!path.starts_with(&root),"Choisis un dossier extérieur.");let snapshot=self.store.clone();self.job(move|_,_|{archive::backup(snapshot,&path)?;Ok(Done::Ok("Sauvegarde créée".into()))});}
+else if host::confirm(h,"Restaurer une copie séparée et l’ouvrir au prochain démarrage ? La bibliothèque actuelle sera conservée."){
+let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir=archive::restore(&path,&base)?;fs::write(base.join("bibliotheque.txt"),dir.file_name().unwrap().to_string_lossy().as_bytes())?;Ok(Done::Ok("Copie vérifiée. Redémarre pour ouvrir la restauration.".into()))});}
+                }
+            }
+            "original" => {
+                if host::confirm(
+                    h,
+                    "Rouvrir la bibliothèque initiale au prochain lancement ?",
+                ) {
+                    fs::write(
+                        self.root
+                            .parent()
+                            .context("Dossier")?
+                            .join("bibliotheque.txt"),
+                        "Rust",
+                    )?;
+                    self.status = "Redémarre pour changer de bibliothèque.".into();
+                }
+            }
             "diagnose" => {
                 let [mic, pc] = capture::diagnose(true, true)?;
                 let storage = capture::check_storage(&self.root.join("medias"))

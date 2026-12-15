@@ -104,7 +104,7 @@ pub fn file(h: HWND, ext: &str, name: &str) -> Option<PathBuf> {
         let filters = wide(&if save {
             format!("{} (*.{} )\0*.{}\0", ext.to_uppercase(), ext, ext)
         } else {
-            "Réunions et médias\0*.mp4;*.webm;*.mov;*.mkv;*.avi;*.m4a;*.wav;*.mp3;*.flac;*.ogg;*.opus;*.aac;*.txt;*.vtt;*.srt;*.md\0".into()
+            "Réunions et médias\0*.mp4;*.webm;*.mov;*.mkv;*.avi;*.m4a;*.wav;*.mp3;*.flac;*.ogg;*.opus;*.aac;*.txt;*.vtt;*.srt;*.md;*.zip;*.ics\0".into()
         });
         let suffix = wide(ext);
         dialog.lStructSize = size_of::<OPENFILENAMEW>() as u32;

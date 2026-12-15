@@ -65,6 +65,11 @@ pub(super) unsafe fn changed(s: &mut Studio, wnd: HWND) {
     FIELD.with_borrow_mut(|field| {
         let Some(e) = field else { return };
         if e.id == "lookup" {
+            s.search_hits = if text.trim().is_empty() {
+                vec![]
+            } else {
+                crate::data::search(&s.root, &text).unwrap_or_default()
+            };
             s.search = text;
             s.scroll = 0;
         } else if let Some(doc) = s.store.pages.get_mut(e.doc) {

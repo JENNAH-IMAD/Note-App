@@ -157,6 +157,19 @@ impl Studio {
         c.button("ff", [x + 218, y, 180, 36], "Installer FFmpeg", 0);
         y += 50;
         y+=c.wrap(x,y,size,"Prévois une connexion et 20 Go disponibles au premier téléchargement. Laisse Auto pour les discussions multilingues. Ajoute tes noms propres au lexique, un par ligne.",14,DIM);
-        y
+        y += 24;
+        c.txt(x, y, size, "Bibliothèque locale", 17, true, INK);
+        y += 35;
+        for (i, (cmd, label)) in [
+            ("backup", "Sauvegarder en ZIP"),
+            ("recover", "Restaurer une copie"),
+            ("original", "Bibliothèque initiale"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            c.button(cmd, [x + i as i32 * 197, y, 187, 35], label, 0);
+        }
+        y + 56
     }
 }

@@ -79,6 +79,7 @@ struct Studio {
     side_width: i32,
     pending_edit: Option<String>,
     pending_y: Option<i32>,
+    search_hits: Vec<usize>,
     search: String,
     planner: Planner,
     detail: Option<(usize, usize)>,
@@ -163,8 +164,20 @@ fn run() -> Result<()> {
     let root = if cfg!(test) || preview.is_some() {
         tmp.path().join("test")
     } else {
-        PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Dossier local absent")?)
-            .join("AppelStudio/Rust")
+        let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Dossier local absent")?)
+            .join("AppelStudio");
+        let n = fs::read_to_string(base.join("bibliotheque.txt")).unwrap_or_default();
+        if n.starts_with("restauration-")
+            && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        {
+            ensure!(
+                base.join(&n).join("studio.db").is_file(),
+                "Restauration introuvable"
+            );
+            base.join(n)
+        } else {
+            base.join("Rust")
+        }
     };
     fs::create_dir_all(root.join("medias"))?;
     let mut store = Store::load(&root)?;
@@ -186,6 +199,7 @@ fn run() -> Result<()> {
         side_width: 0,
         pending_edit: None,
         pending_y: None,
+        search_hits: vec![],
         search: String::new(),
         main: null_mut(),
         mini: null_mut(),
@@ -475,7 +489,8 @@ impl Studio {
         self.store.meetings.insert(
             0,
             Meeting {
-                id: stamp(),
+                uuid: uid(),
+                id: uid(),
                 date: Local::now().format("%Y-%m-%d").to_string(),
                 title: title.to_owned(),
                 transcript: txt.into(),

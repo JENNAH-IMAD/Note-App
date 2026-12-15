@@ -2,6 +2,11 @@ use super::migration::import_legacy;
 use super::*;
 impl Store {
     pub fn load(root: &Path) -> Result<Self> {
+        let db = root.join("studio.db");
+        if db.try_exists()? {
+            return super::database::read(&db);
+        }
+        fs::create_dir_all(root)?;
         let mut store = Self::load_snapshot(root)?;
         // Older files treated urgency as a workflow state. Keep it through later status changes.
         for m in store.meetings.iter_mut().chain([&mut store.personal]) {
@@ -13,6 +18,28 @@ impl Store {
                 false
             });
         }
+        let parent = root.parent().unwrap_or(root);
+        for p in [
+            root.join("studio.json"),
+            root.join("studio-precedent.json"),
+            parent.join("reunions.json"),
+            parent.join("suivi-pro.json"),
+            parent.join("mode-pro.txt"),
+        ] {
+            if p.try_exists()? {
+                let dir = root.join("avant-sqlite");
+                fs::create_dir_all(&dir)?;
+                let copy = dir.join(p.file_name().unwrap());
+                if !copy.try_exists()? {
+                    fs::copy(&p, &copy)?;
+                }
+                ensure!(
+                    fs::read(&p)? == fs::read(&copy)?,
+                    "Copie de migration différente. Vérifie avant-sqlite."
+                );
+            }
+        }
+        super::database::initialize(root, &store)?;
         Ok(store)
     }
     fn load_snapshot(root: &Path) -> Result<Self> {
@@ -43,26 +70,19 @@ impl Store {
         if store.pages.is_empty() {
             store.pages = welcome();
         }
-        store.save(root)?;
+
         Ok(store)
     }
     pub fn save(&self, root: &Path) -> Result<()> {
-        fs::create_dir_all(root)?;
-        let file = root.join("studio.json");
-        let mut fresh = NamedTempFile::new_in(root)?;
-        serde_json::to_writer(fresh.as_file_mut(), self)
-            .context("Enregistrement local impossible")?;
-        fresh.as_file().sync_all()?;
-        if file.try_exists()? {
-            // Validate before rotating. A malformed source must never displace a good backup.
-            let old = fs::read(&file)?;
-            let _: Store = serde_json::from_slice(&old)
-                .context("État sur disque endommagé. Aucune copie remplacée.")?;
-            let mut backup = NamedTempFile::new_in(root)?;
-            backup.write_all(&old)?;
-            replace(backup, &root.join("studio-precedent.json"))?;
+        if !root.join("studio.db").try_exists()? {
+            ensure!(
+                !root.join("studio.json").try_exists()?
+                    && !root.join("studio-precedent.json").try_exists()?,
+                "Ouvre la bibliothèque avant de sauvegarder."
+            );
+            return super::database::initialize(root, self);
         }
-        replace(fresh, &file)
+        super::database::write(&root.join("studio.db"), self)
     }
 }
 

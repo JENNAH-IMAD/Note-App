@@ -34,6 +34,17 @@ pub struct Store {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Meeting {
+    #[serde(default = "uid")]
+    pub uuid: String,
+    pub project: String,
+    pub series: String,
+    pub participants: Vec<String>,
+    pub duration_ms: u64,
+    pub language: String,
+    pub state: String,
+    pub items: Vec<Evidence>,
+    pub proposals: Vec<Action>,
+    pub rejected: Vec<String>,
     pub id: String,
     pub title: String,
     pub date: String,
@@ -75,8 +86,31 @@ impl Default for Prefs {
     }
 }
 
+pub mod archive;
+mod database;
 mod migration;
 mod storage;
+pub use database::search;
+pub fn uid() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Evidence {
+    #[serde(default = "uid")]
+    pub id: String,
+    pub start: u64,
+    pub end: Option<u64>,
+    pub kind: String,
+    pub text: String,
+    pub corrected: Option<String>,
+    pub language: String,
+    pub speaker: String,
+    pub file: Option<PathBuf>,
+    pub links: Vec<String>,
+    pub fingerprint: String,
+    pub caption: String,
+}
 pub fn example(language: &str) -> Brief {
     let mut b = demo().brief.unwrap();
     b.language = language.into();
@@ -94,14 +128,14 @@ pub fn example(language: &str) -> Brief {
 }
 fn demo() -> Meeting {
     let transcript="Samira : غادي نصيفط الدّڤي لسارة نهار التلات.\nYassine : ما تبداش الخدمة دابا، خاصنا نتسناو الموافقة ديالها.\nSamira : شكون غادي يوجّد التصاور؟";
-    Meeting{id:"demo-atlas".into(),title:"Studio Atlas".into(),
+    Meeting{uuid:uid(),id:"demo-atlas".into(),title:"Studio Atlas".into(),
         date:Local::now().date_naive().to_string(),transcript:transcript.into(),clips:crate::edit::clips(transcript),demo:true,
         brief:Some(Brief{language:"ary".into(),
             summary:"سميرة غادي تصيفط الدّڤي لسارة نهار التلات. الفريق غادي يتسنى الموافقة ديال سارة قبل ما يبدا الخدمة.".into(),
             highlights:vec!["سارة هي اللي خاصها توافق على الدّڤي.".into()],
             decisions:vec!["ما نبداوش الخدمة حتى توافق سارة.".into()],
             questions:vec!["شكون غادي يوجّد التصاور؟".into()],
-            actions:vec![Action{title:"تصيفط الدّڤي لسارة".into(),owner:"Samira".into(),evidence:"غادي نصيفط الدّڤي لسارة نهار التلات.".into(),due:None,mine:false}],
+            actions:vec![Action{id:uid(),title:"تصيفط الدّڤي لسارة".into(),owner:"Samira".into(),evidence:"غادي نصيفط الدّڤي لسارة نهار التلات.".into(),due:None,mine:false}],
         }),..Meeting::default()}
 }
 

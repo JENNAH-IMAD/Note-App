@@ -50,8 +50,12 @@ Le modèle `Plan` de `domain/data/planning.rs` regroupe priorité, catégorie, d
 
 ## Données et compatibilité
 
-Store::load relit les données existantes. Tout nouveau champ persistant doit avoir une valeur par défaut pour les documents antérieurs. Store::save valide la version précédente avant rotation et utilise un fichier temporaire. L’historique concerne les briefs. Les fichiers audio ou vidéo ne sont pas versionnés. Les tâches personnelles utilisent une collection séparée des réunions affichées.
+Voir les étapes de migration ci-dessous. Les nouveaux champs persistants doivent avoir une valeur par défaut.
 
 ## Vérification sur Windows
 
 Installer Rust stable MSVC, les composants rustfmt et clippy, Visual Studio Build Tools avec C++ et le SDK Windows. Exécuter `./scripts/verify.ps1` depuis PowerShell. Les tests et les aperçus utilisent des données fictives. Examiner les PNG produits et vérifier séparément les périphériques, les moteurs et la prise en charge des différents DPI sur le poste cible.
+
+### Phase 1 — Bibliothèque SQLite
+
+database.rs stocke des lignes JSON par réunion, page et métadonnées dans SQLite WAL v1 avec empreintes SHA-256 et FTS5. archive.rs reconstruit un instantané et vérifie les fichiers restaurés. 42 tests réussis dont 500 réunions et corruption simulée. La normalisation complète, les mesures de latence et le chiffrement restent ouverts.

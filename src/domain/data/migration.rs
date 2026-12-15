@@ -81,6 +81,7 @@ pub(super) fn import_legacy(parent: &Path) -> Result<Store> {
             "Identifiant de réunion invalide"
         );
         let mut entry = Meeting {
+            uuid: uid(),
             id: m.id,
             title: m.title,
             date: m.date,

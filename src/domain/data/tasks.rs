@@ -19,6 +19,7 @@ impl Meeting {
             )
         };
         let action = Action {
+            id: uid(),
             title: title.trim().into(),
             owner: owner.trim().into(),
             due,

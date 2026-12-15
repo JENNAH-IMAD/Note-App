@@ -83,7 +83,7 @@ Historique des briefs conserve jusqu’à dix versions précédentes par réunio
 
 ## Ce qui reste sur le poste
 
-Pages, réunions, tâches, notes, rappels et paramètres dans %LOCALAPPDATA%\AppelStudio\Rust\studio.json, copie précédente dans studio-precedent.json, captures dans medias. Les nouveaux médias importés sont copiés dans medias. Les anciens chemins peuvent pointer hors du dossier. Conserver les originaux. Sauvegarder le dossier et les médias séparément. Le stockage local n’est pas chiffré par l’application. Une ancienne base compatible reunions.json dans le dossier parent peut être reprise en lecture seule au premier lancement.
+Bibliothèque locale dans %LOCALAPPDATA%\AppelStudio\Rust\studio.db. Les anciens JSON restent en lecture seule. Les médias sont séparés. Le stockage et les archives ne sont pas chiffrés.
 
 Les moteurs sont recherchés notamment dans %LOCALAPPDATA%\AppelStudio\Moteurs. Le modèle conversationnel passe par le service local Ollama sur 127.0.0.1, port 11434. Les téléchargements nécessitent des connexions externes. L’interface, la capture, le montage et la gestion des réunions sont programmés en Rust avec les API Windows. Les moteurs externes ont leurs propres licences et ne sont pas inclus dans l’archive.
 
@@ -104,3 +104,7 @@ Sous Windows x64 avec Rust stable MSVC, outils de compilation Visual Studio et S
     target\release\AppelStudio.exe --preview previews
 
 Le dernier appel produit des rendus PNG de démonstration dans le dossier choisi, sans ouvrir de réunion personnelle.
+
+### Bibliothèque SQLite
+
+Le premier démarrage copie les JSON dans avant-sqlite puis vérifie la conversion. Dans Paramètres, sauvegarde en ZIP et restaure dans un dossier séparé. Le prochain démarrage ouvre cette copie. Bibliothèque initiale revient au dossier Rust. Utilise des archives de confiance.

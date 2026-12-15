@@ -27,6 +27,8 @@ pub struct Brief {
 #[derive(Default, Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Action {
+    #[serde(default = "crate::data::uid")]
+    pub id: String,
     pub title: String,
     pub owner: String,
     pub due: Option<String>,
@@ -582,6 +584,7 @@ fn validate(
     }
     for v in array(raw, "actions") {
         let mut a = Action {
+            id: crate::data::uid(),
             title: string(v, "title"),
             owner: string(v, "owner"),
             due: v["due"].as_str().map(str::to_owned),
@@ -937,6 +940,7 @@ fn held_actions(report: &mut Brief, text: &str, language: &str, aliases: &[Strin
             insert_action(
                 &mut report.actions,
                 Action {
+                    id: crate::data::uid(),
                     title,
                     owner: name.into(),
                     due: None,
