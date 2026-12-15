@@ -31,7 +31,7 @@ impl Studio {
             });
             if self.tab == 0 {
                 let ht = c.measure(size - 36, &b.summary, 16) + 32;
-                c.round(left, y + 4, size, ht, 10, 0xf4f3ff);
+                c.round(left, y + 4, size, ht, 10, PAPER);
                 c.wrap(left + 18, y + 19, size - 36, &b.summary, 16, INK);
                 y += ht + 17;
                 for (label, items) in [

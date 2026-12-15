@@ -48,7 +48,11 @@ pub fn redraw(h: HWND) {
         }
     }
 }
+#[path = "host/frame.rs"]
+mod chrome;
 mod dialog;
+mod inline;
+pub(crate) use chrome::caption_action;
 pub(crate) use dialog::previews;
 pub use dialog::{confirm, input, message};
 pub fn copy(h: HWND, text: &str) -> anyhow::Result<()> {
@@ -158,7 +162,7 @@ pub fn check_window_icons() -> anyhow::Result<()> {
             0,
             wide("STATIC").as_ptr(),
             null(),
-            WS_OVERLAPPEDWINDOW,
+            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             0,
             0,
             320,
@@ -182,7 +186,7 @@ unsafe fn frame(h: HWND) {
     window_icons(h);
     let dark = dialog::DARK_MODE.get();
     let color = rgb(theme::surface(WHITE, dark));
-    let border = rgb(if dark { 0x404862 } else { 0xcfd5e2 });
+    let border = rgb(if dark { 0x434343 } else { 0xdfdfdd });
     let corners = DWMWCP_ROUND;
     let _ = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR as _, &border as *const _ as _, 4);
     let _ = DwmSetWindowAttribute(
@@ -300,6 +304,22 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     let k = GetDpiForWindow(h).max(96) as f32 / 96.;
     let x = f32::round((l as i16) as f32 / k) as i32;
     let y = f32::round(((l >> 16) as i16) as f32 / k) as i32;
+    if matches!(m, WM_NCHITTEST | WM_NCCALCSIZE | WM_NCACTIVATE)
+        && GetWindowLongW(h, GWL_STYLE) as u32 & WS_THICKFRAME != 0
+    {
+        return match m {
+            WM_NCHITTEST => chrome::region(
+                h,
+                POINT {
+                    x: l as i16 as i32,
+                    y: (l >> 16) as i16 as i32,
+                },
+                k,
+            ),
+            WM_NCCALCSIZE => chrome::adjust(h, l),
+            _ => DefWindowProcW(h, m, w, -1),
+        };
+    }
     match m {
         WM_PAINT => {
             let mut p = zeroed();
@@ -324,6 +344,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         s.hits = std::mem::take(&mut c.hits);
                     }
                     BitBlt(dc, 0, 0, rect.right, rect.bottom, c.dc, 0, 0, SRCCOPY);
+                    if !mini {
+                        inline::layout(s, k);
+                    }
                 });
             }
             EndPaint(h, &p);
@@ -338,8 +361,24 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             0
         }
         WM_ERASEBKGND => 1,
+        WM_CTLCOLOREDIT => {
+            let dc = w as HDC;
+            let dark = dialog::DARK_MODE.get();
+            SetTextColor(dc, rgb(theme::text(INK, dark)));
+            let bg = rgb(theme::surface(WHITE, dark));
+            SetBkColor(dc, bg);
+            SetDCBrushColor(dc, bg);
+            GetStockObject(DC_BRUSH) as isize
+        }
+        WM_COMMAND if w & 0xffff == 81 && (w >> 16) == EN_CHANGE as usize => {
+            with(|s| inline::changed(s, l as HWND));
+            0
+        }
         WM_TIMER => {
-            with(|s| s.tick());
+            with(|s| {
+                inline::flush(s, false);
+                s.tick();
+            });
             0
         }
         WM_CLOSE => {
@@ -355,7 +394,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         y: (l >> 16) as i16 as i32,
                     };
                     ScreenToClient(h, &mut p);
-                    if s.has_list()
+                    inline::finish(s);
+                    if p.x < (s.side_width as f32 * k) as i32 {
+                        s.side_scroll = (s.side_scroll - delta / 2).clamp(0, s.side_max);
+                    } else if s.has_list()
                         && p.x >= (s.list_bounds.0 as f32 * k) as i32
                         && p.x < (s.list_bounds.1 as f32 * k) as i32
                     {
@@ -398,12 +440,27 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         }
                     }
                 } else if m == WM_LBUTTONDOWN {
+                    inline::finish(s);
                     s.key_focus.clear();
                     s.down = target;
+                    if s.down.starts_with("block-menu:") {
+                        SetCapture(h);
+                    }
                     drag = mini && s.down.is_empty() && y <= 60;
                 } else if m == WM_LBUTTONDBLCLK && mini && target.is_empty() {
                     position(s, true)
                 } else if m == WM_LBUTTONUP {
+                    if let Some(from) = s.down.strip_prefix("block-menu:") {
+                        ReleaseCapture();
+                        if let Some((kind, to)) = target.split_once(':') {
+                            if matches!(kind, "block-menu" | "block" | "complete-block")
+                                && from != to
+                            {
+                                queue(format!("move-block:{from}:{to}"));
+                            }
+                        }
+                        redraw(h);
+                    }
                     if !target.is_empty() && s.down == target {
                         if target == "seek" {
                             s.seek_x = x;
@@ -424,7 +481,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 let mini = s.mini == h;
                 let hits = if mini { &s.mini_hits } else { &s.hits };
                 let key = w as u16;
-                if key == VK_TAB && !hits.is_empty() {
+                if !mini && key == VK_TAB && GetKeyState(VK_CONTROL as i32) < 0 {
+                    queue("desk:next".into());
+                } else if key == VK_TAB && !hits.is_empty() {
                     let d = if GetKeyState(VK_SHIFT as i32) < 0 {
                         hits.len() - 1
                     } else {
@@ -453,18 +512,22 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     redraw(h)
                 } else if !mini && GetKeyState(VK_CONTROL as i32) < 0 {
                     match key {
+                        84 => queue("desk:plus".into()),
+                        87 => queue(format!("desk:close:{}", s.desktop.active)),
+                        75 => queue("search".into()),
+                        76 if GetKeyState(VK_SHIFT as i32) < 0 => queue("theme".into()),
                         78 => queue(
                             if s.page == crate::Page::Tasks {
                                 "add-task"
                             } else {
-                                "new"
+                                "new-page"
                             }
                             .into(),
                         ),
                         79 => queue("import".into()),
                         90 => queue("undo".into()),
                         89 => queue("redo".into()),
-                        70 => queue("find".into()),
+                        70 => queue(if s.has_list() { "find" } else { "search" }.into()),
                         _ => (),
                     }
                 }
@@ -549,13 +612,13 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
         let mut area: RECT = zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut _ as _, 0);
         let k = GetDpiForSystem() as f32 / 96.;
-        let w = ((1300. * k) as i32).min(area.right - area.left);
-        let h = ((855. * k) as i32).min(area.bottom - area.top);
+        let w = ((1315. * k) as i32).min(area.right - area.left);
+        let h = ((851. * k) as i32).min(area.bottom - area.top);
         s.main = CreateWindowExW(
             0,
             name().as_ptr(),
             wide("Appel Studio").as_ptr(),
-            WS_OVERLAPPEDWINDOW,
+            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             (area.left + area.right - w) / 2,
             (area.top + area.bottom - h) / 2,
             w,
@@ -584,6 +647,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
             "Initialisation Windows impossible."
         );
         let main = s.main;
+        s.track_view();
         dialog::DARK_MODE.set(s.store.prefs.dark);
         frame(main);
         let mini = s.mini;
@@ -638,13 +702,20 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     s.compact = w == 930;
                     let mut c = Canvas::new(w, h, 1.);
                     s.draw(&mut c);
-                    let nav: Vec<_> = c.hits.iter().filter(|hit| hit.r[0] == 13).collect();
+                    let nav: Vec<_> = c
+                        .hits
+                        .iter()
+                        .filter(|hit| hit.r[0] + hit.r[2] <= s.side_width)
+                        .collect();
                     assert!(nav.iter().any(|a| a.id == toggle_command(false)));
                     for a in &nav {
                         for b in &nav {
                             if a.id != b.id {
                                 assert!(
-                                    a.r[1] + a.r[3] <= b.r[1] || b.r[1] + b.r[3] <= a.r[1],
+                                    a.r[1] + a.r[3] <= b.r[1]
+                                        || b.r[1] + b.r[3] <= a.r[1]
+                                        || a.r[0] + a.r[2] <= b.r[0]
+                                        || b.r[0] + b.r[2] <= a.r[0],
                                     "{} overlaps {}",
                                     a.id,
                                     b.id
@@ -683,6 +754,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     }
                 }
             });
+            inline::check_editor(main);
             PostQuitMessage(0);
         }
         if !cfg!(test) && compact {
@@ -692,10 +764,13 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
         }
         let mut msg = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
+            if !inline::key(&msg) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
             while let Some(id) = COMMANDS.with(|q| q.borrow_mut().pop_front()) {
                 with(|s| {
+                    inline::finish(s);
                     if let Err(e) = s.act(&id) {
                         s.status = format!("{e:#}");
                         message(

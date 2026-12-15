@@ -2,9 +2,35 @@
 
 Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions et la planification des tâches sur Windows. Les notes et les rappels fonctionnent sans modèle d’IA.
 
+## Notes de réunion
+
+Le Studio s’ouvre sur la note de réunion modifiée le plus récemment, sauf si tu as choisi de démarrer en Mini Studio. Au premier lancement de cette interface, le thème est sombre. **Ctrl + Maj + L** permet ensuite de changer de thème.
+
+- Clique sur **Nouvelle réunion** pour ouvrir une page datée. Le titre, la date, l’heure, le nom de la réunion et les participants sont modifiables. Les noms sont conservés localement et aucune invitation n’est envoyée.
+- Écris directement dans **Notes**. **Entrée** crée une ligne et **Ctrl + Entrée** termine la saisie. **Créer un plan** ajoute un ordre du jour, les points abordés, les décisions et les prochaines étapes.
+- L’icône des réglages à côté du bouton bleu permet de choisir les sources. Clique sur **Démarrer la transcription** ou **Enregistrer l’audio** selon les moteurs disponibles. L’onglet **Transcription** montre le texte du dernier enregistrement de la page. **Enregistrements de la page** donne accès aux précédents.
+- **Poser une question** utilise les notes et la dernière transcription de cette page avec le moteur local. Pour rechercher dans toutes les réunions, ouvre **Mémoire IA**. **Partager** copie l’onglet affiché dans le presse-papiers Windows, avec ou sans titre.
+- **Ctrl + T** ouvre un onglet, **Ctrl + Tab** passe au suivant et **Ctrl + W** ferme l’onglet actif. Les flèches parcourent l’historique de chaque onglet. Fermer un onglet conserve la page.
+
+## Pages et prise de notes
+
+**Accueil** donne accès aux pages et réunions récentes et aux tâches ouvertes. Clique sur **Premiers pas** pour découvrir l’éditeur, ou utilise **Nouvelle page** pour partir de zéro. Dans le menu **…**, **Créer à partir d’un modèle** propose Notes de réunion, Plan de projet, Ma semaine et Réunion avec transcription.
+
+- Clique sur un titre ou un bloc pour écrire directement. Le Studio enregistre les modifications localement après une courte pause et quand tu quittes le champ.
+- **Entrée** sépare le texte en deux blocs, **Maj + Entrée** insère une ligne et **Échap** termine la saisie. Tape **/** dans un bloc vide pour choisir un titre, du texte, une liste, une case à cocher, une citation ou un séparateur.
+- Survole un bloc puis déplace sa poignée à six points vers un autre bloc. Clique sur la poignée pour le transformer, le dupliquer ou le supprimer. Une case à cocher de page reste locale à la page. Pour attribuer un responsable ou une alarme, utilise **Mes tâches**.
+- L’étoile ajoute une page aux favoris. Clique sur l’icône au-dessus du titre pour la modifier. Le menu **…** permet aussi de créer une sous-page, de passer en pleine largeur, de dupliquer la page courante ou de l’envoyer à la corbeille. **Corbeille → Restaurer** réaffiche la page avec ses sous-pages.
+- **Ctrl + K** lance la recherche dans les pages, tâches et réunions. **Ctrl + N** crée une page, ou une tâche depuis Mes tâches. **Ctrl + Maj + L** bascule entre les thèmes clair et sombre.
+
+## Enregistrer depuis une page
+
+Dans le menu latéral, l’icône du microphone près d’**Accueil** donne accès aux sources, à la vidéo facultative et au diagnostic. Depuis une page de texte, le bouton **Enregistrer** en haut à droite utilise les sources sélectionnées et demande confirmation. Préviens les participants et obtiens leur accord. Tu peux écrire pendant la capture et la mettre en pause ou l’arrêter depuis le bas de la fenêtre. À la fin de la capture, le Studio ajoute un lien vers la réunion sous le titre de la page d’origine.
+
+Le Studio fonctionne sur cet ordinateur. Il ne se connecte à aucun espace Notion. Les pages, favoris et liens vers les réunions sont locaux. La corbeille conserve les pages dans le fichier de données.
+
 ## Organiser ses tâches
 
-Dans **Mes tâches**, utilise **Nouvelle tâche** ou **Ctrl+N** pour créer une tâche personnelle ou liée à une réunion. Le responsable et l’échéance sont facultatifs. Depuis la liste ou le Kanban, ouvre **Fiche et notes** pour la compléter.
+Dans **Mes tâches**, utilise **Nouvelle tâche** ou **Ctrl+N** pour créer une tâche personnelle ou liée à une réunion. Le responsable et l’échéance sont facultatifs. Clique sur le nom d’une tâche dans la table ou sur sa carte dans le Kanban pour ouvrir sa fiche. Les en-têtes de la table permettent de trier les lignes. Clique sur le statut ou la priorité pour les changer, ou coche la case pour terminer une tâche.
 
 - **Priorité** permet de choisir Urgente, P1 (en premier), P2 (ensuite) ou Flexible. Le statut suit l’avancement indépendamment de la priorité. L’ancien statut Urgent est repris comme priorité.
 - **Type de tâche** accepte une catégorie libre, par exemple Appel ou Livraison.
@@ -17,9 +43,9 @@ Laisse Appel Studio ou Mini Studio ouvert pour voir le rappel Windows à l’heu
 
 ## Si la capture ne démarre pas
 
-Ouvre **Capture → Tester les sources** pour vérifier le microphone, la sortie du PC, l’écriture d’un WAV temporaire de silence et la disponibilité de FFmpeg. Le test ne prélève aucun échantillon audio. Vérifie le périphérique par défaut et les autorisations du micro dans Windows en cas d’erreur.
+Ouvre les réglages du bloc de réunion et clique sur **Tester les sources** pour vérifier le microphone, la sortie du PC, l’écriture d’un WAV temporaire de silence et la disponibilité de FFmpeg. Le test ne prélève aucun échantillon audio. Vérifie le périphérique par défaut et les autorisations du micro dans Windows en cas d’erreur.
 
-Pour démarrer, active au moins une source et confirme la sélection dans la fenêtre Windows. Si une seule source est disponible, la confirmation précise laquelle sera utilisée. Sans FFmpeg, l’application propose l’audio seul. La réunion est sauvegardée avant la transcription. Si les moteurs audio manquent, prépare-les dans Réglages puis ouvre la réunion pour la transcrire. **Dossier des médias** permet de retrouver le fichier.
+Pour démarrer, active au moins une source et confirme la sélection dans la fenêtre Windows. Si une seule source est disponible, la confirmation précise laquelle sera utilisée. Sans FFmpeg, l’application propose l’audio seul. La réunion est sauvegardée avant la transcription. Si les moteurs audio manquent, prépare-les dans Paramètres puis ouvre la réunion pour la transcrire. **Dossier des médias** permet de retrouver le fichier.
 
 ## Fenêtre et Mini Studio
 
@@ -28,14 +54,14 @@ Le bouton Mini Studio en bas du menu affiche la barre flottante à la place du S
 ## Nouveautés
 
 - L'accueil donne accès aux dernières réunions et aux tâches ouvertes ou urgentes. L'exemple Studio Atlas est exclu des compteurs. Réduire le menu libère de la place pour le texte.
-- Dans Réglages, choisis le thème clair ou sombre. Les dialogues internes suivent le thème. La confirmation de capture, les rappels, les sélecteurs de fichiers et les menus contextuels gardent le style de Windows.
+- Dans Paramètres, choisis le thème clair ou sombre. Les dialogues internes suivent le thème. La confirmation de capture, les rappels, les sélecteurs de fichiers et les menus contextuels gardent le style de Windows.
 - Dans Mes tâches, le bouton du statut ouvre un menu. Le Kanban regroupe les états en trois colonnes. Modifier la tâche permet de renommer, de réattribuer ou de supprimer une tâche manuelle.
 - Mémoire IA garde les dix dernières questions avec leur réponse et les passages proposés pendant la session. Fermer complètement l'application efface cet historique.
-- Avant de revenir à une ancienne version, sauvegarde le dossier de données. La version 1.1 ignore les nouvelles propriétés et peut les perdre en sauvegardant.
+- Avant de revenir à une ancienne version, sauvegarde le dossier de données. Un ancien exécutable, même numéroté 1.2.1, peut ignorer les nouvelles propriétés et les perdre en sauvegardant.
 
 ## Choisir les langues
 
-Dans Réunions, choisir la langue sur la ligne du brief. La même préférence se trouve dans Mini Studio et Réglages. Le choix est enregistré pour les prochaines générations. Pour un ancien compte rendu, sélectionner Régénérer. Cette opération remplace le brief après réussite et ne modifie pas la transcription. Vérifier ensuite les fiches et les statuts des actions dont le titre ou le responsable a changé. Une action régénérée sous un autre nom peut être traitée comme une nouvelle tâche. La réunion fictive propose des exemples préécrits dans chaque langue.
+Dans Réunions, choisir la langue sur la ligne du brief. La même préférence se trouve dans Mini Studio et Paramètres. Le choix est enregistré pour les prochaines générations. Pour un ancien compte rendu, sélectionner Régénérer. Cette opération remplace le brief après réussite et ne modifie pas la transcription. Vérifier ensuite les fiches et les statuts des actions dont le titre ou le responsable a changé. Une action régénérée sous un autre nom peut être traitée comme une nouvelle tâche. La réunion fictive propose des exemples préécrits dans chaque langue.
 
 - Darija, Français et English demandent un compte rendu dans une seule langue, même pour un appel multilingue. Un contrôle heuristique repère certains mélanges et demande une nouvelle génération au modèle. Il peut se tromper sur les phrases courtes, les noms étrangers ou le dialecte.
 - Mixte suit les langues réellement parlées et peut conserver les changements de langue. Les titres sont en français. Aucune traduction parallèle systématique.
@@ -48,14 +74,14 @@ Historique des briefs conserve jusqu’à dix versions précédentes par réunio
 
 1. Extraire le ZIP dans un dossier local. Ouvrir AppelStudio.exe. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
 2. À la première utilisation, ouvrir Accueil. Si Mini Studio est déjà activé, utiliser le chevron puis Ouvrir Studio. Un exemple fictif permet de découvrir les pages.
-3. Choisir Préparer les modèles sur l’accueil ou dans Réglages. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
+3. Choisir Préparer les modèles sur l’accueil ou dans Paramètres. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
 4. Garder Auto • mixte pour des échanges multilingues ou essayer Darija pour une conversation essentiellement marocaine. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
-5. Dans Capture, vérifier micro et son du PC. Utiliser de préférence un casque pour limiter l’écho. La vidéo de l’écran principal est optionnelle. Prévenir les participants et obtenir leur accord. Enregistrer, puis arrêter. Attendre la fin de la transcription et du compte rendu avant de quitter.
+5. Dans Enregistrer, vérifier micro et son du PC. Utiliser de préférence un casque pour limiter l’écho. La vidéo de l’écran principal est optionnelle. Prévenir les participants et obtenir leur accord. Enregistrer, puis arrêter. Attendre la fin de la transcription et du compte rendu avant de quitter.
 6. Vérifier les citations, les noms et les dates. Montage permet de corriger et de couper des passages. Générer à nouveau le brief après correction. Exporter vers un nouveau fichier. Pour un PDF, ouvrir le DOCX dans un traitement de texte et utiliser Imprimer en PDF.
 
 ## Ce qui reste sur le poste
 
-Réunions, tâches, notes, rappels et paramètres dans %LOCALAPPDATA%\AppelStudio\Rust\studio.json, copie précédente dans studio-precedent.json, captures dans medias. Les nouveaux médias importés sont copiés dans medias. Les anciens chemins peuvent pointer hors du dossier. Conserver les originaux. Sauvegarder le dossier et les médias séparément. Le stockage local n’est pas chiffré par l’application. Une ancienne base compatible reunions.json dans le dossier parent peut être reprise en lecture seule au premier lancement.
+Pages, réunions, tâches, notes, rappels et paramètres dans %LOCALAPPDATA%\AppelStudio\Rust\studio.json, copie précédente dans studio-precedent.json, captures dans medias. Les nouveaux médias importés sont copiés dans medias. Les anciens chemins peuvent pointer hors du dossier. Conserver les originaux. Sauvegarder le dossier et les médias séparément. Le stockage local n’est pas chiffré par l’application. Une ancienne base compatible reunions.json dans le dossier parent peut être reprise en lecture seule au premier lancement.
 
 Les moteurs sont recherchés notamment dans %LOCALAPPDATA%\AppelStudio\Moteurs. Le modèle conversationnel passe par le service local Ollama sur 127.0.0.1, port 11434. Les téléchargements nécessitent des connexions externes. L’interface, la capture, le montage et la gestion des réunions sont programmés en Rust avec les API Windows. Les moteurs externes ont leurs propres licences et ne sont pas inclus dans l’archive.
 

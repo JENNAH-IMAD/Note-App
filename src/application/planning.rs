@@ -108,6 +108,11 @@ impl Studio {
                 self.scroll = 0;
             }
             "task" => {
+                if self.page != Page::Tasks {
+                    self.planner = Planner::List;
+                    self.page = Page::Tasks;
+                    self.task_filter = 0;
+                }
                 self.detail = if param == "back" {
                     None
                 } else {

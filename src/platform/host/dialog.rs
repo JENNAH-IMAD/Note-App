@@ -52,9 +52,9 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
         Kind::Confirm => 0xa74609,
         _ => PINE,
     };
-    c.round(0, 0, w, 57, 0, if c.dark { 0x292946 } else { 0xeceeff });
-    c.round(0, 0, w, 3, 0, accent);
-    c.round(22, 12, 36, 36, 10, accent);
+    c.round(0, 0, w, 57, 0, WHITE);
+    c.round(0, 56, w, 1, 0, FAINT);
+    c.round(22, 12, 36, 36, 6, accent);
     c.icon(
         [22, 12, 36, 36],
         match kind {
@@ -81,9 +81,9 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
         if focus {
             theme::text(PINE, c.dark)
         } else if c.dark {
-            0x65708b
+            0x545454
         } else {
-            0xa1aec4
+            0xd6d6d3
         },
     );
     c.round(24, 70, w - 48, fh - 4, 8, PAPER);

@@ -5,42 +5,40 @@ impl Studio {
             return self.task_detail(c, [x, y, size], mi, j);
         }
         let tabs = [
-            ("list", "Liste", Planner::List),
+            ("list", "Table", Planner::List),
             ("board", "Kanban", Planner::Board),
             ("calendar", "Calendrier", Planner::Calendar),
             ("notes", "Notes", Planner::Notes),
         ];
-        let tw = ((size - 190) / 4).min(122);
-        c.round(x, y, tw * 4, 42, 10, WHITE);
+        let mut offset = x;
+        c.round(x, y + 39, size, 1, 0, FAINT);
         for (i, (id, label, mode)) in tabs.into_iter().enumerate() {
-            let xx = x + tw * i as i32;
+            let tw = [87, 100, 117, 87][i];
             let selected = self.planner == mode;
-            let hot = c.hit(&format!("planner:{id}"), [xx, y, tw, 42]);
-            if selected || hot {
-                c.round(
-                    xx + 3,
-                    y + 3,
-                    tw - 6,
-                    36,
-                    8,
-                    if selected { SOFT } else { PAPER },
-                );
+            let hot = c.hit(&format!("planner:{id}"), [offset, y, tw, 38]);
+            if hot {
+                c.round(offset, y, tw, 35, 5, PAPER);
             }
-            c.mid(
-                [xx, y, tw, 42],
-                label,
-                15,
-                selected,
-                if selected { PINE } else { DIM },
+            let fg = if selected || hot { INK } else { DIM };
+            c.symbol(
+                ["table", "board", "home", "book"][i],
+                [offset + 14, y + 17],
+                16,
+                fg,
             );
+            c.txt(offset + 29, y + 5, tw - 30, label, 14, selected, fg);
+            if selected {
+                c.round(offset, y + 38, tw, 2, 0, INK);
+            }
+            offset += tw + 1;
         }
         c.button(
             "add-task",
-            [x + size - 170, y + 1, 170, 40],
+            [x + size - 132, y, 132, 31],
             "+ Nouvelle tâche",
             1,
         );
-        y += 58;
+        y += 50;
         if self.planner == Planner::Notes {
             return super::planning::notes(c, [x, y, size], &self.store.notebook, "notebook");
         }
@@ -73,42 +71,53 @@ impl Studio {
             )
         });
         let done = rows.iter().filter(|x| x.4 == "Terminé").count();
-        let late = rows.iter().filter(|x| x.4 == "En retard").count();
-        c.round(x, y, size, 92, 12, SOFT);
-        for (i, (l, n)) in [
-            ("À suivre", rows.len() - done),
-            ("En retard", late),
-            ("Terminées", done),
+        match self.task_sort {
+            1 => rows.sort_by_cached_key(|r| r.3.title.to_lowercase()),
+            2 => rows.sort_by_cached_key(|r| r.4.clone()),
+            3 => rows.sort_by_cached_key(|r| {
+                (
+                    r.2.plan(r.3).start.is_none(),
+                    r.2.plan(r.3).start,
+                    r.3.due.is_none(),
+                    r.3.due.clone(),
+                )
+            }),
+            _ => {}
+        }
+        let mut left = x;
+        for (i, (name, width)) in [
+            ("Toutes", 69),
+            ("Ouvertes", 82),
+            ("Urgentes ou en retard", 165),
+            ("Terminées", 91),
         ]
-        .iter()
+        .into_iter()
         .enumerate()
         {
-            let xx = x + 23 + i as i32 * size / 3;
-            c.txt(xx, y + 13, 144, l, 14, false, DIM);
-            c.txt(
-                xx,
-                y + 38,
-                150,
-                &n.to_string(),
-                27,
-                true,
-                if i == 1 && late > 0 { RED } else { PINE },
-            )
-        }
-        y += 108;
-        for (k, label) in ["Toutes", "Ouvertes", "Urgentes ou en retard", "Terminées"]
-            .iter()
-            .enumerate()
-        {
-            let w = size / 4;
-            c.button(
-                &format!("filter:{k}"),
-                [x + k as i32 * w, y, w - 5, 33],
-                label,
-                if k == self.task_filter { 1 } else { 0 },
+            let active = self.task_filter == i;
+            let hot = c.hit(&format!("filter:{i}"), [left, y, width, 28]);
+            if active || hot {
+                c.round(left, y, width, 28, 5, if active { SOFT } else { PAPER });
+            }
+            c.mid(
+                [left, y, width, 28],
+                name,
+                13,
+                active,
+                if active || hot { INK } else { DIM },
             );
+            left += width + 4;
         }
-        y += 48;
+        c.txt(
+            x + size - 133,
+            y + 3,
+            132,
+            &format!("{} sur {} terminées", done, rows.len()),
+            13,
+            false,
+            DIM,
+        );
+        y += 41;
         rows.retain(|row| match self.task_filter {
             1 => row.4 != "Terminé",
             2 => {
@@ -151,24 +160,15 @@ impl Studio {
                 };
                 let xx = x + k as i32 * (cw + 12);
                 let yy = heights[k];
-                c.panel(xx, yy, cw, 176);
+                let hot = c.hit(&format!("task:{i}:{j}"), [xx, yy, cw, 132]);
+                c.panel(xx, yy, cw, 132);
+                if hot {
+                    c.round(xx + 1, yy + 1, cw - 2, 130, 6, PAPER);
+                }
+                c.txt(xx + 12, yy + 8, cw - 24, &a.title, 15, true, INK);
                 c.txt(
                     xx + 12,
-                    yy + 60,
-                    cw - 24,
-                    m.plan(a).priority.label(),
-                    13,
-                    true,
-                    if m.plan(a).priority == Priority::Urgent {
-                        RED
-                    } else {
-                        PINE
-                    },
-                );
-                c.txt(xx + 12, yy + 10, cw - 24, &a.title, 15, true, INK);
-                c.txt(
-                    xx + 12,
-                    yy + 37,
+                    yy + 36,
                     cw - 24,
                     &format!(
                         "{}  ·  {}",
@@ -183,26 +183,61 @@ impl Studio {
                     false,
                     DIM,
                 );
-                c.button(
-                    &format!("status:{i}:{j}"),
-                    [xx + 10, yy + 91, cw - 20, 32],
-                    s,
-                    if s == "Urgent" || s == "En retard" {
-                        3
+                let plan = m.plan(a);
+                c.txt(xx + 12, yy + 60, cw - 24, &plan.period(), 13, false, DIM);
+                c.hit(&format!("status:{i}:{j}"), [xx + 7, yy + 89, 106, 32]);
+                tag(c, xx + 10, yy + 93, s);
+                c.txt(
+                    xx + 119,
+                    yy + 93,
+                    cw - 126,
+                    short_priority(plan.priority),
+                    13,
+                    true,
+                    if plan.priority == Priority::Urgent {
+                        RED
                     } else {
-                        2
+                        DIM
                     },
                 );
-                c.button(
-                    &format!("task:{i}:{j}"),
-                    [xx + 10, yy + 130, cw - 20, 32],
-                    "Fiche et notes",
-                    0,
-                );
-                heights[k] += 186;
+                heights[k] += 142;
             }
             return *heights.iter().max().unwrap();
         }
+        let right = size.clamp(670, 950) * 21 / 100 + 55;
+        let cols = [
+            x,
+            x + size - right - 219,
+            x + size - right - 105,
+            x + size - right,
+        ];
+        c.round(x, y, size, 1, 0, FAINT);
+        for (i, (id, name, ico)) in [
+            (1, "Tâche", "file"),
+            (2, "Statut", "clock"),
+            (0, "Priorité", "tasks"),
+            (3, "Dates", "home"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let xx = cols[i];
+            let ww = cols.get(i + 1).copied().unwrap_or(x + size) - xx;
+            if c.hit(&format!("order:{id}"), [xx, y + 1, ww, 33]) {
+                c.round(xx, y + 1, ww, 33, 0, PAPER);
+            }
+            if i > 0 {
+                c.round(xx, y, 1, 35, 0, FAINT);
+            }
+            let fg = if self.task_sort == id { INK } else { DIM };
+            c.symbol(ico, [xx + 17, y + 17], 15, fg);
+            c.txt(xx + 31, y + 6, ww - 33, name, 13, self.task_sort == id, fg);
+            if self.task_sort == id {
+                c.symbol("up", [xx + ww - 13, y + 17], 11, DIM);
+            }
+        }
+        c.round(x, y + 34, size, 1, 0, FAINT);
+        y += 35;
         for (i, j, m, a, s) in &rows {
             let same = rows.iter().find(|(k, _, _, b, _)| {
                 *k != *i && a.owner == b.owner && a.title.eq_ignore_ascii_case(&b.title)
@@ -216,72 +251,107 @@ impl Studio {
             } else {
                 ""
             };
-            c.panel(x, y, size, 101);
-            c.txt(x + 16, y + 9, size - 165, &a.title, 16, true, INK);
+            let p = m.plan(a);
+            let hot = c.hit(&format!("task:{i}:{j}"), [x, y, size, 61]);
+            if hot {
+                c.round(x, y, size, 61, 0, PAPER);
+            }
+            let done = s == "Terminé";
+            let check = c.hit(&format!("done:{i}:{j}"), [x + 1, y + 3, 31, 54]);
+            c.symbol(
+                if done { "tasks" } else { "box" },
+                [x + 15, y + 29],
+                18,
+                if check || done { PINE } else { DIM },
+            );
             c.txt(
-                x + 16,
-                y + 37,
-                size - 164,
+                x + 36,
+                y + 5,
+                cols[1] - x - 44,
+                &a.title,
+                15,
+                true,
+                if done { DIM } else { INK },
+            );
+            c.txt(
+                x + 36,
+                y + 31,
+                cols[1] - x - 44,
                 &format!(
-                    "{}   ·   {}    ·    {}{}",
-                    if a.owner.is_empty() {
-                        "Non attribuée"
-                    } else {
-                        &a.owner
-                    },
-                    a.due.as_deref().unwrap_or("Sans échéance"),
-                    m.title,
-                    flag
+                    "{}{}{}",
+                    if a.owner.is_empty() { "" } else { &a.owner },
+                    if a.owner.is_empty() { "" } else { " · " },
+                    if flag.is_empty() { &m.title } else { flag }
                 ),
                 13,
                 false,
                 DIM,
             );
+            c.hit(&format!("status:{i}:{j}"), [cols[1], y, 114, 60]);
+            tag(c, cols[1] + 9, y + 18, s);
+            let urgent = p.priority == Priority::Urgent;
+            let ph = c.hit(&format!("priority:{i}:{j}"), [cols[2], y, 105, 60]);
+            if ph {
+                c.round(cols[2] + 3, y + 5, 99, 50, 4, SOFT);
+            }
             c.txt(
-                x + 16,
-                y + 64,
-                size - 164,
-                &format!(
-                    "{}   ·   {}   ·   {}{}",
-                    m.plan(a).priority.label(),
-                    if m.plan(a).category.is_empty() {
-                        "Général"
-                    } else {
-                        &m.plan(a).category
-                    },
-                    m.plan(a).period(),
-                    if m.plan(a).alarm.is_some() && !m.plan(a).notified {
-                        "   ·   Rappel actif"
-                    } else {
-                        ""
-                    }
-                ),
-                13,
+                cols[2] + 10,
+                y + 6,
+                93,
+                short_priority(p.priority),
+                14,
                 true,
-                if m.plan(a).priority == Priority::Urgent {
-                    RED
+                if urgent { RED } else { INK },
+            );
+            c.txt(
+                cols[2] + 10,
+                y + 30,
+                93,
+                if p.category.is_empty() {
+                    "Général"
                 } else {
-                    PINE
+                    &p.category
                 },
+                13,
+                false,
+                DIM,
             );
-            c.button(
-                &format!("status:{i}:{j}"),
-                [x + size - 139, y + 12, 122, 34],
-                s,
-                if s == "Urgent" || s == "En retard" {
-                    3
-                } else {
-                    2
-                },
-            );
-            c.button(
-                &format!("task:{i}:{j}"),
-                [x + size - 139, y + 53, 122, 33],
-                "Fiche et notes",
-                0,
-            );
-            y += 111;
+            let dx = cols[3] + 11;
+            let dw = x + size - dx - 4;
+            c.txt(dx, y + 6, dw, &p.period(), 13, false, INK);
+            let reminder = p.alarm.filter(|_| !p.notified);
+            let date = match (a.due.as_deref(), reminder) {
+                (Some(d), Some(t)) => format!("{d} · Rappel {}", t.format("%H:%M")),
+                (Some(d), None) => format!("Pour le {d}"),
+                (None, Some(t)) => format!("Rappel {}", t.format("%d/%m à %H:%M")),
+                _ => "Sans échéance".into(),
+            };
+            c.txt(dx, y + 30, dw, &date, 13, false, DIM);
+            for xx in &cols[1..] {
+                c.round(*xx, y, 1, 61, 0, FAINT);
+            }
+            c.round(x, y + 60, size, 1, 0, FAINT);
+            y += 61;
         }
         y
     }
+}
+fn short_priority(p: Priority) -> &'static str {
+    match p {
+        Priority::First => "P1",
+        Priority::Second => "P2",
+        _ => p.label(),
+    }
+}
+fn tag(c: &mut Canvas, x: i32, y: i32, s: &str) {
+    let (bg, fg) = match s {
+        "Terminé" => (0xe2efdc, 0x16755d),
+        "En cours" => (0xe3effb, PINE),
+        "Urgent" | "En retard" => (0xffeeeb, RED),
+        "En attente" | "Relance" => (0xfdebd3, 0x90561c),
+        _ => (SOFT, DIM),
+    };
+    c.round(x, y, 96, 24, 12, bg);
+    c.round(x + 8, y + 9, 6, 6, 3, theme::text(fg, c.dark));
+    c.txt(x + 21, y + 1, 74, s, 13, false, INK);
 }

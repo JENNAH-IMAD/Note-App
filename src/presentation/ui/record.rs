@@ -8,58 +8,61 @@ impl Studio {
             .as_ref()
             .is_some_and(|ctrl| !ctrl.started.load(Relaxed));
         let paused = self.rec.as_ref().is_some_and(|c| c.paused.load(Relaxed));
-        c.round(x, y, a, 211, 16, DARK);
+        let capture = rec && !paused && !starting;
+        let status = if starting {
+            "Démarrage des sources…"
+        } else if paused {
+            "En pause"
+        } else if rec {
+            "Enregistrement en cours"
+        } else {
+            "Prêt à enregistrer"
+        };
+        c.round(x, y, a, 157, 8, PAPER);
+        c.round(
+            x + 21,
+            y + 24,
+            8,
+            8,
+            4,
+            if capture { RED } else { 0x999994 },
+        );
+        c.txt(x + 39, y + 16, a - 180, status, 14, true, INK);
         c.txt(
-            x + 24,
-            y + 17,
-            a - 54,
-            if starting {
-                "DÉMARRAGE"
-            } else if paused {
-                "EN PAUSE"
-            } else if rec {
-                "●    EN DIRECT"
-            } else {
-                "CAPTURE LOCALE"
-            },
-            12,
-            true,
-            MINT,
-        );
-        c.mid(
-            [x, y + 44, a, 52],
+            x + 20,
+            y + 55,
+            163,
             &clock(self.elapsed() as f64),
-            36,
+            34,
             true,
-            WHITE,
+            INK,
         );
-        for i in 0..37 {
-            let ht = if rec { 4 + self.meter[i] * 62 / 100 } else { 3 };
+        let step = (a - 205) as f32 / 37.;
+        for (i, level) in self.meter.iter().enumerate() {
+            let height = if capture { 4 + level * 53 / 100 } else { 3 };
             c.round(
-                x + a / 2 - 182 + i as i32 * 10,
-                y + 135 - ht / 2,
-                5,
-                ht,
-                3,
-                if rec { MINT } else { 0x39756e },
-            )
+                x + 177 + (i as f32 * step) as i32,
+                y + 79 - height / 2,
+                4,
+                height,
+                2,
+                if capture { RED } else { 0xbdbdb8 },
+            );
         }
-        c.mid(
-            [x, y + 172, a, 25],
-            if starting {
-                "Initialisation des périphériques…"
-            } else if paused {
-                "Capture en pause"
-            } else if rec {
-                "Capture en cours"
+        c.txt(
+            x + 20,
+            y + 116,
+            a - 42,
+            if self.video {
+                "Audio et vidéo de l’écran principal"
             } else {
-                "En attente de démarrage"
+                "Audio uniquement"
             },
             13,
             false,
-            SKY,
+            DIM,
         );
-        y += 226;
+        y += 174;
         c.panel(x, y, a, 107);
         toggle(
             c,
@@ -101,7 +104,7 @@ impl Studio {
             if rec {
                 "Arrêter et enregistrer"
             } else {
-                "●    Démarrer la capture"
+                "Démarrer la capture"
             },
             if rec { 3 } else { 1 },
         );

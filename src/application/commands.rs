@@ -1,6 +1,11 @@
 use super::*;
 impl Studio {
     pub(crate) fn act(&mut self, id: &str) -> Result<()> {
+        let result = self.route(id);
+        self.track_view();
+        result
+    }
+    fn route(&mut self, id: &str) -> Result<()> {
         let h = self.main;
         let i = self.index;
         let mini = self.mini;
@@ -18,6 +23,7 @@ impl Studio {
                 | "manage"
                 | "add-task"
                 | "status"
+                | "done"
                 | "rename"
                 | "lang"
                 | "speech"
@@ -28,6 +34,20 @@ impl Studio {
                 | "field"
         );
         match cmd {
+            "caption" => host::caption_action(h, param),
+            "guide" => return self.act(&format!("page:{param}")),
+            "memory-shortcut" => return self.act("page:memory"),
+            "desk" => return self.workspace_command(param),
+            "session" => return self.session_command(param),
+            "all-open" => self.act("page:open")?,
+            "template" | "width" | "move-block" => self.documents_command(cmd, param)?,
+            "new-page-directory" => self.documents_command("blank", "")?,
+            "doc" | "fav" | "workspace" | "options" | "search" | "pages" | "trash" | "calendar"
+            | "new-page" | "add-doc" | "blank" | "subpage" | "duplicate" | "untrash"
+            | "archive" | "favorite" | "icon" | "block" | "title" | "lookup" | "append"
+            | "after" | "slash" | "block-menu" | "complete-block" => {
+                self.documents_command(cmd, param)?
+            }
             "exit" => {
                 if self.busy {
                     host::message(
@@ -46,7 +66,14 @@ impl Studio {
                 self.scroll = 0;
             }
             "escape" => {
-                self.page = Page::Home;
+                self.page = if matches!(
+                    self.page,
+                    Page::Document | Page::Pages | Page::Search | Page::Trash
+                ) {
+                    Page::Dashboard
+                } else {
+                    Page::Home
+                };
                 self.scroll = 0;
             }
             "mini" => unsafe { host::switch_view(self, true) },
@@ -55,7 +82,10 @@ impl Studio {
                 host::position(self, false)
             },
             "open" | "hide-mini" => unsafe { host::switch_view(self, false) },
-            "record" => self.record()?,
+            "record" => self.record(false)?,
+            "doc-record" if self.page == Page::Document && self.rec.is_none() => {
+                self.record(true)?
+            }
             "pause" => {
                 if let Some(c) = &self.rec {
                     c.paused.fetch_xor(true, Relaxed);
@@ -93,7 +123,7 @@ impl Studio {
             "folder" => host::folder(h, &self.root.join("medias")),
             "page" => {
                 self.detail = None;
-                if matches!(param, "open" | "urgent") {
+                if matches!(param, "open" | "urgent" | "tasks") {
                     self.planner = Planner::List;
                 }
                 self.task_filter = match param {
@@ -145,6 +175,7 @@ impl Studio {
             "video" => self.video = !self.video,
             "clean" => self.clean = !self.clean,
             "select" => {
+                self.detail = None;
                 self.select(n);
                 self.page = Page::Home
             }
@@ -153,9 +184,21 @@ impl Studio {
                 self.scroll = 0
             }
             "theme" => self.store.prefs.dark = !self.store.prefs.dark,
-            "compact" => {
+            "compact" | "expand-side" => {
                 self.compact = !self.compact;
                 self.scroll = 0;
+            }
+            "order" => {
+                self.task_sort = n;
+                self.scroll = 0;
+            }
+            "priority" => {
+                let (m, j) = param.split_once(':').context("Tâche introuvable")?;
+                let old = self.detail;
+                self.detail = Some((m.parse()?, j.parse()?));
+                let result = self.planning_command("plan", "priority");
+                self.detail = old;
+                result?;
             }
             "filter" => {
                 self.task_filter = n;
@@ -223,11 +266,13 @@ self.tab=0; self.scroll=0;
                     self.show_exchange(self.exchanges[k].clone());
                 }
             }
-            "find" | "ask" => {
+            "find" | "ask" | "ask-session" => {
                 let memory = self.page == Page::Memory;
                 if let Some(q) = host::input(
                     h,
-                    if memory {
+                    if cmd == "ask-session" {
+                        "Question sur les notes et la transcription de cette page"
+                    } else if memory {
                         "Question ou mots-clés"
                     } else {
                         "Rechercher dans les titres et transcriptions"
@@ -240,9 +285,19 @@ self.tab=0; self.scroll=0;
                     self.scroll = 0;
                     self.answer.clear();
                     self.passages.clear();
-                    if cmd == "ask" && !self.query.trim().is_empty() {
+                    if cmd != "find" && !self.query.trim().is_empty() {
                         let t = self.query.clone();
-                        let sources = data::sources(&self.store, &t);
+                        let sources = if cmd == "ask-session" {
+                            let text = self.session_sources(&t)?;
+                            ensure!(
+                                !text.is_empty(),
+                                "Ajoute d’abord des notes ou une transcription sur cette page."
+                            );
+                            self.page = Page::Memory;
+                            text
+                        } else {
+                            data::sources(&self.store, &t)
+                        };
                         ensure!(!sources.trim().is_empty(), "Aucun extrait trouvé.");
                         let lang = self.store.prefs.lang.clone();
                         self.job(move |tx, c| {
@@ -444,7 +499,7 @@ self.tab=0; self.scroll=0;
                 }
                 self.status = "Montage enregistré · génère à nouveau le brief.".into();
             }
-            "add-task" | "manage" | "status" => self.task_command(cmd, param)?,
+            "add-task" | "manage" | "status" | "done" => self.task_command(cmd, param)?,
             "export" => {
                 let ext = match param {
                     "week" | "agenda" | "direction" => "docx",

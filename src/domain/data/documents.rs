@@ -1,0 +1,293 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Kind {
+    #[default]
+    Text,
+    Heading,
+    Subheading,
+    Bullet,
+    Todo,
+    Quote,
+    Rule,
+}
+impl Kind {
+    pub const ALL: [Self; 7] = [
+        Self::Text,
+        Self::Heading,
+        Self::Subheading,
+        Self::Bullet,
+        Self::Todo,
+        Self::Quote,
+        Self::Rule,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Text => "Texte",
+            Self::Heading => "Titre 1",
+            Self::Subheading => "Titre 2",
+            Self::Bullet => "Liste à puces",
+            Self::Todo => "Liste de tâches",
+            Self::Quote => "Citation",
+            Self::Rule => "Séparateur",
+        }
+    }
+    pub fn size(self) -> i32 {
+        match self {
+            Self::Heading => 26,
+            Self::Subheading => 21,
+            _ => 16,
+        }
+    }
+    pub fn following(self) -> Self {
+        match self {
+            Self::Todo | Self::Bullet => self,
+            _ => Self::Text,
+        }
+    }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Block {
+    pub kind: Kind,
+    pub text: String,
+    pub checked: bool,
+}
+impl Block {
+    pub fn new(kind: Kind, text: &str) -> Self {
+        Self {
+            kind,
+            text: text.into(),
+            checked: false,
+        }
+    }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SessionNote {
+    pub when: chrono::NaiveDateTime,
+    pub notes: String,
+    pub name: String,
+    pub participants: String,
+}
+impl SessionNote {
+    pub fn date(&self) -> String {
+        use chrono::Datelike;
+        let months = [
+            "janvier",
+            "février",
+            "mars",
+            "avril",
+            "mai",
+            "juin",
+            "juillet",
+            "août",
+            "septembre",
+            "octobre",
+            "novembre",
+            "décembre",
+        ];
+        format!(
+            "{} {} {}",
+            self.when.day(),
+            months[self.when.month0() as usize],
+            self.when.year()
+        )
+    }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Document {
+    pub session: Option<SessionNote>,
+    pub title: String,
+    pub blocks: Vec<Block>,
+    pub parent: Option<usize>,
+    pub favorite: bool,
+    pub full_width: bool,
+    pub meetings: Vec<String>,
+    pub trashed: bool,
+    pub icon: usize,
+    pub edited: i64,
+}
+impl Document {
+    pub fn name(&self) -> &str {
+        if self.title.trim().is_empty() {
+            "Sans titre"
+        } else {
+            &self.title
+        }
+    }
+    pub fn matches(&self, query: &str) -> bool {
+        self.name().to_lowercase().contains(query)
+            || self.session.as_ref().is_some_and(|s| {
+                [&s.name, &s.notes, &s.participants]
+                    .iter()
+                    .any(|v| v.to_lowercase().contains(query))
+            })
+            || self
+                .blocks
+                .iter()
+                .any(|b| b.text.to_lowercase().contains(query))
+    }
+    pub fn apply_template(&mut self, template: usize) {
+        let (icon, title, sections) = match template {
+            0 => (
+                4,
+                "Notes de réunion",
+                ["Ordre du jour", "Décisions", "Actions à mener"],
+            ),
+            1 => (
+                6,
+                "Plan de projet",
+                ["Objectif", "Livrables", "Prochaines étapes"],
+            ),
+            _ => (2, "Ma semaine", ["Priorités", "À suivre", "À terminer"]),
+        };
+        self.icon = icon;
+        if self.title.trim().is_empty() {
+            self.title = title.into();
+        }
+        self.blocks.clear();
+        for (i, section) in sections.into_iter().enumerate() {
+            self.blocks.push(Block::new(Kind::Subheading, section));
+            self.blocks.push(Block::new(
+                if template == 2 || i == 2 {
+                    Kind::Todo
+                } else {
+                    Kind::Text
+                },
+                "",
+            ));
+        }
+        self.touch();
+    }
+    pub fn touch(&mut self) {
+        self.edited = Local::now().timestamp_millis();
+    }
+}
+pub fn welcome() -> Vec<Document> {
+    vec![Document {
+        title: "Premiers pas".into(), icon:1, blocks:vec![
+            Block::new(Kind::Text,"Bienvenue dans ton espace de travail. Clique sur ce texte pour le modifier ou crée une page avec Ctrl + N."),
+            Block::new(Kind::Subheading,"Prendre ses marques"),
+            Block::new(Kind::Todo,"Créer une première page"),
+            Block::new(Kind::Todo,"Taper / sur une ligne vide pour choisir un bloc"),
+            Block::new(Kind::Todo,"Ajouter la page aux favoris avec l’étoile"),
+            Block::new(Kind::Subheading,"Pendant une réunion"),
+            Block::new(Kind::Text,"Clique sur Enregistrer en haut de la page. Confirme la capture, prends tes notes et retrouve ici le lien vers la réunion."),
+            Block::new(Kind::Quote,"Utilise Ctrl + K pour retrouver une page, une tâche ou une réunion."),
+        ], ..Default::default()
+    }]
+}
+impl Store {
+    // Slots are stable. Moving to the trash never reindexes pages or their children.
+    pub fn session_page(&mut self) -> usize {
+        let i = self.new_page(None);
+        self.pages[i].title = "Notes de réunion".into();
+        self.pages[i].blocks.clear();
+        self.pages[i].session = Some(SessionNote {
+            when: Local::now().naive_local(),
+            ..Default::default()
+        });
+        i
+    }
+    pub fn new_page(&mut self, parent: Option<usize>) -> usize {
+        let index = self.pages.len();
+        let mut d = Document {
+            parent,
+            blocks: vec![Block::default()],
+            ..Default::default()
+        };
+        d.touch();
+        self.pages.push(d);
+        index
+    }
+    pub fn depth(&self, id: usize) -> Option<usize> {
+        let mut next = Some(id);
+        let mut depth = 0;
+        while let Some(i) = next {
+            let doc = self.pages.get(i)?;
+            if doc.trashed || depth >= self.pages.len() {
+                return None;
+            }
+            next = doc.parent;
+            depth += 1;
+        }
+        Some(depth - 1)
+    }
+    pub fn tree(&self) -> Vec<(usize, usize)> {
+        let mut children = vec![vec![]; self.pages.len() + 1];
+        let mut todo = vec![];
+        for (i, d) in self.pages.iter().enumerate() {
+            if d.trashed {
+                continue;
+            }
+            if let Some(parent) = d.parent {
+                if parent < i {
+                    children[parent].push(i);
+                }
+            } else {
+                todo.push((i, 0));
+            }
+        }
+        let mut result = vec![];
+        while let Some((i, depth)) = todo.pop() {
+            result.push((i, depth));
+            todo.extend(children[i].iter().map(|&id| (id, depth + 1)));
+        }
+        result
+    }
+    pub fn recent_pages(&self) -> Vec<usize> {
+        let mut ids: Vec<_> = (0..self.pages.len())
+            .filter(|i| self.depth(*i).is_some())
+            .collect();
+        ids.sort_by_key(|&i| std::cmp::Reverse((self.pages[i].edited, i)));
+        ids
+    }
+}
+#[test]
+fn archive_tree_and_restore_local_pages() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let mut s = Store::default();
+    let top = s.new_page(None);
+    let child = s.new_page(Some(top));
+    let p = &mut s.pages[child];
+    p.favorite = true;
+    p.blocks[0] = Block::new(Kind::Todo, "Réserver un créneau");
+    p.blocks[0].checked = true;
+    assert_eq!(s.depth(child), Some(1));
+    s.pages[top].trashed = true;
+    assert!(!s.recent_pages().contains(&child));
+    s.save(root.path())?;
+    let mut s = Store::load(root.path())?;
+    s.pages[top].trashed = false;
+    assert!(s.pages[child].favorite && s.pages[child].blocks[0].checked);
+    assert!(s.pages[child].matches("créneau"));
+    s.pages[top].parent = Some(child);
+    assert_eq!(s.depth(child), None);
+    Ok(())
+}
+
+#[test]
+fn previous_library_opens_with_editable_guide() -> Result<()> {
+    let mut old = serde_json::to_value(Store::default())?;
+    old.as_object_mut().unwrap().remove("pages");
+    let old: Store = serde_json::from_value(old)?;
+    assert_eq!(old.pages.len(), 1);
+    assert!(old.pages[0].matches("ctrl"));
+    Ok(())
+}
+
+#[test]
+fn templates_keep_title_and_use_editable_blocks() {
+    for i in 0..3 {
+        let mut d = Document {
+            title: "Client".into(),
+            ..Default::default()
+        };
+        d.apply_template(i);
+        assert_eq!(d.title, "Client");
+        assert_eq!(d.blocks.len(), 6);
+        assert_eq!(d.blocks[5].kind, Kind::Todo);
+    }
+}

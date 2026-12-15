@@ -4,10 +4,15 @@ pub fn surface(c: u32, dark: bool) -> u32 {
         return c;
     }
     match c {
-        PAPER => 0x10121b,
-        WHITE => 0x1c2030,
-        FAINT => 0x393d52,
-        SOFT | 0xf4f3ff | 0xe1dfff => 0x302e54,
+        INK => 0xf0eeeb,
+        PAPER => 0x202020,
+        WHITE => 0x191919,
+        FAINT => 0x333333,
+        SOFT | 0xf4f3ff => 0x2c2c2c,
+        0xe7e7e4 | 0xbdbdb8 => 0x393939,
+        0xe2efdc => 0x244333,
+        0xfdebd3 => 0x503823,
+        0xe3effb => 0x203c57,
         0xffeeeb | 0xffe2df | 0xfff0ed | 0xffddd6 => 0x502d38,
         _ => c,
     }
@@ -17,9 +22,9 @@ pub fn text(c: u32, dark: bool) -> u32 {
         return c;
     }
     match c {
-        INK => 0xf5f6ff,
-        DIM | 0x52576a => 0xc0c5dc,
-        PINE => 0xbcb5ff,
+        INK => 0xf0eeeb,
+        DIM | 0x52576a => 0xaaa9a6,
+        PINE => 0x85c0fa,
         RED => 0xffa49e,
         0x16755d => 0x67e4c0,
         0x90561c => 0xffc982,

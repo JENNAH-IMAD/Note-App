@@ -1,0 +1,346 @@
+use super::*;
+use sidebar::ICONS;
+
+pub(super) fn item(
+    c: &mut Canvas,
+    [x, y, w]: [i32; 3],
+    id: &str,
+    icon: &'static str,
+    title: &str,
+    meta: &str,
+) {
+    if c.hit(id, [x - 7, y, w + 14, 39]) {
+        c.round(x - 7, y, w + 14, 39, 5, SOFT);
+    }
+    c.symbol(icon, [x + 11, y + 19], 18, DIM);
+    c.txt(
+        x + 32,
+        y + 7,
+        w - if meta.is_empty() { 34 } else { 188 },
+        title,
+        15,
+        false,
+        INK,
+    );
+    c.txt(x + w - 150, y + 8, 148, meta, 13, false, DIM);
+}
+pub(super) fn section(c: &mut Canvas, [x, y, w]: [i32; 3], icon: &'static str, title: &str) {
+    c.symbol(icon, [x + 9, y + 13], 16, DIM);
+    c.txt(x + 25, y + 1, w - 26, title, 14, true, DIM);
+}
+
+impl Studio {
+    pub(super) fn directory(&self, c: &mut Canvas, x: i32, mut y: i32, w: i32, title: &str) -> i32 {
+        c.txt(x, y, w - 160, title, 34, true, INK);
+        if self.page == Page::Pages {
+            c.button(
+                "new-page-directory",
+                [x + w - 142, y + 5, 142, 32],
+                "+ Nouvelle page",
+                1,
+            );
+        }
+        y += 62;
+        let searching = self.page == Page::Search;
+        if searching {
+            let focus = c.hit("lookup", [x + 44, y + 8, w - 65, 28]);
+            c.round(x, y, w, 44, 7, if focus { PINE } else { FAINT });
+            c.round(x + 1, y + 1, w - 2, 42, 6, WHITE);
+            c.symbol("search", [x + 21, y + 22], 19, DIM);
+            let q = &self.search;
+            c.txt(
+                x + 44,
+                y + 9,
+                w - 65,
+                if q.is_empty() {
+                    "Pages, tâches et réunions…"
+                } else {
+                    q
+                },
+                16,
+                false,
+                if q.is_empty() { DIM } else { INK },
+            );
+            y += 68;
+        }
+        let query = if searching {
+            self.search.trim().to_lowercase()
+        } else {
+            String::new()
+        };
+        let mut count = 0;
+        if self.page == Page::Trash {
+            for (i, p) in self
+                .store
+                .pages
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.trashed)
+            {
+                item(
+                    c,
+                    [x, y, w],
+                    &format!("untrash:{i}"),
+                    "trash",
+                    p.name(),
+                    "Restaurer",
+                );
+                y += 40;
+                count += 1;
+            }
+        } else {
+            for (i, depth) in self.store.tree() {
+                let p = &self.store.pages[i];
+                if !p.matches(&query) {
+                    continue;
+                }
+                let dx = if searching {
+                    0
+                } else {
+                    depth.min(6) as i32 * 20
+                };
+                item(
+                    c,
+                    [x + dx, y, w - dx],
+                    &format!("doc:{i}"),
+                    ICONS[p.icon % ICONS.len()],
+                    p.name(),
+                    if p.favorite { "Favori" } else { "Page" },
+                );
+                count += 1;
+                y += 40;
+            }
+        }
+        if searching {
+            for (i, m) in self
+                .store
+                .meetings
+                .iter()
+                .chain([&self.store.personal])
+                .enumerate()
+            {
+                if i < self.store.meetings.len()
+                    && (m.title.to_lowercase().contains(&query)
+                        || m.transcript.to_lowercase().contains(&query))
+                {
+                    item(
+                        c,
+                        [x, y, w],
+                        &format!("select:{i}"),
+                        "audio",
+                        &m.title,
+                        "Réunion",
+                    );
+                    y += 40;
+                    count += 1;
+                }
+                if m.demo {
+                    continue;
+                }
+                for (j, a) in m.actions().enumerate() {
+                    let p = m.plan(a);
+                    if [
+                        &a.title,
+                        &a.owner,
+                        &p.category,
+                        &p.notes.requirements,
+                        &p.notes.log,
+                    ]
+                    .iter()
+                    .any(|s| s.to_lowercase().contains(&query))
+                    {
+                        item(
+                            c,
+                            [x, y, w],
+                            &format!("task:{i}:{j}"),
+                            "tasks",
+                            &a.title,
+                            "Tâche",
+                        );
+                        y += 40;
+                        count += 1;
+                    }
+                }
+            }
+        }
+        if count == 0 {
+            let msg = if searching {
+                "Aucun résultat. Essaie un autre mot."
+            } else if self.page == Page::Trash {
+                "La corbeille est vide."
+            } else {
+                "Crée ta première page avec Ctrl + N."
+            };
+            c.txt(x, y, w, msg, 15, false, DIM);
+            y += 39;
+        }
+        y
+    }
+    pub(super) fn document(&mut self, c: &mut Canvas, x: i32, mut y: i32, w: i32) -> i32 {
+        let page = &self.store.pages[self.doc];
+        let ic = ICONS[page.icon % ICONS.len()];
+        if c.hit("icon", [x - 6, y, 55, 55]) {
+            c.round(x - 6, y, 55, 55, 6, SOFT);
+        }
+        c.symbol(ic, [x + 21, y + 27], 45, INK);
+        y += 64;
+        if c.hit("title", [x, y, w, 53]) {
+            c.round(x - 4, y, w + 8, 52, 4, PAPER);
+        }
+        c.txt(
+            x,
+            y,
+            w,
+            page.name(),
+            38,
+            true,
+            if page.title.trim().is_empty() {
+                DIM
+            } else {
+                INK
+            },
+        );
+        y += 70;
+        for id in &page.meetings {
+            if let Some((i, meeting)) = self
+                .store
+                .meetings
+                .iter()
+                .enumerate()
+                .find(|(_, m)| &m.id == id)
+            {
+                item(
+                    c,
+                    [x, y, w],
+                    &format!("select:{i}"),
+                    "audio",
+                    &meeting.title,
+                    "Ouvrir la réunion",
+                );
+                y += 43;
+            }
+        }
+        for (i, b) in page.blocks.iter().enumerate() {
+            let id = format!("block:{i}");
+            let offset = match b.kind {
+                Kind::Bullet | Kind::Todo => 30,
+                Kind::Quote => 18,
+                _ => 0,
+            };
+            let size = b.kind.size();
+            if size > 16 {
+                y += 12;
+            }
+            let tx = x + offset;
+            let ww = w - offset;
+            let placeholder = if i == 0 && page.blocks.len() == 1 {
+                "Écris ici ou tape / pour choisir un bloc…"
+            } else {
+                ""
+            };
+            let body = if b.text.is_empty() {
+                if placeholder.is_empty() && page.blocks.len() > 1 {
+                    "Écrire…"
+                } else {
+                    placeholder
+                }
+            } else {
+                &b.text
+            };
+            let height = if b.kind == Kind::Rule {
+                c.round(x, y + 11, w, 1, 0, FAINT);
+                22
+            } else if size > 16 && !b.text.is_empty() {
+                c.heading(tx, y, ww, body, size)
+            } else {
+                c.wrap(
+                    tx,
+                    y,
+                    ww,
+                    body,
+                    size,
+                    if b.checked && b.kind == Kind::Todo || b.text.is_empty() {
+                        DIM
+                    } else {
+                        INK
+                    },
+                )
+            };
+            let r = [tx, y - 2, ww, height + 5];
+            if self.pending_edit.as_deref() == Some(&id) {
+                self.pending_y = Some(y);
+            }
+            let hot = b.kind != Kind::Rule && c.hit(&id, r);
+            let menu = c.hit(&format!("block-menu:{i}"), [x - 25, y - 2, 24, 26]);
+            if let Some(from) = self
+                .down
+                .strip_prefix("block-menu:")
+                .and_then(|v| v.parse::<usize>().ok())
+            {
+                if (menu || hot) && from != i {
+                    c.round(x, y + if from < i { height + 4 } else { -5 }, w, 2, 0, PINE);
+                }
+            }
+            if menu || hot {
+                c.symbol("handle", [x - 13, y + 11], 18, DIM);
+            }
+            match b.kind {
+                Kind::Todo => {
+                    let check = c.hit(&format!("complete-block:{i}"), [x - 1, y - 1, 26, 24]);
+                    if b.checked {
+                        c.round(x + 2, y + 3, 17, 17, 3, PINE);
+                        c.symbol("tick", [x + 10, y + 11], 16, WHITE);
+                    } else {
+                        c.symbol("box", [x + 11, y + 11], 21, if check { PINE } else { DIM });
+                    }
+                }
+                Kind::Bullet => c.round(x + 7, y + 8, 6, 6, 3, INK),
+                Kind::Quote => c.round(x, y, 3, height, 0, INK),
+                Kind::Rule if !menu => {
+                    c.symbol("handle", [x - 13, y + 11], 16, DIM);
+                }
+                _ => (),
+            }
+            y += height + 9;
+        }
+        y += 10;
+        for (i, p) in self
+            .store
+            .pages
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.parent == Some(self.doc) && !d.trashed)
+        {
+            item(
+                c,
+                [x, y, w],
+                &format!("doc:{i}"),
+                ICONS[p.icon % ICONS.len()],
+                p.name(),
+                "Sous-page",
+            );
+            y += 39;
+        }
+        for (dx, id, label, icon) in [
+            (0, "append", "Ajouter un bloc", "add"),
+            (169, "subpage", "Sous-page", "file"),
+        ] {
+            if c.hit(id, [x + dx - 5, y, 153, 33]) {
+                c.round(x + dx - 5, y, 153, 33, 4, SOFT);
+            }
+            c.symbol(icon, [x + dx + 9, y + 16], 16, DIM);
+            c.txt(x + dx + 26, y + 4, 121, label, 14, false, DIM);
+        }
+        if page.blocks.len() == 1
+            && page.blocks[0].text.is_empty()
+            && page.blocks[0].kind == Kind::Text
+        {
+            if c.hit("template", [x + 321, y, 165, 33]) {
+                c.round(x + 321, y, 165, 33, 4, SOFT);
+            }
+            c.symbol("tray", [x + 337, y + 16], 16, DIM);
+            c.txt(x + 354, y + 4, 129, "Utiliser un modèle", 14, false, DIM);
+        }
+        y + 54
+    }
+}

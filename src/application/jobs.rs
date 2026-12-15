@@ -81,15 +81,30 @@ impl Studio {
     pub(crate) fn finish(&mut self, res: Result<Done>) -> Result<()> {
         self.busy = false;
         self.rec = None;
+        let recorded_for = self.record_doc.take();
         self.playing = false;
         self.ff = engines::local_ffmpeg();
         self.installed = engines::available();
         let i = self.job_index;
+        let session = recorded_for.or(self.processing_doc).filter(|&id| {
+            self.store
+                .pages
+                .get(id)
+                .is_some_and(|p| p.session.is_some())
+        });
+        let stay = session == Some(self.doc) && self.page == Page::Document;
+        self.processing_doc = None;
         match res? {
             Done::Recorded(path) => {
-                let title = Local::now().format("Réunion du %d/%m à %Hh%M").to_string();
-                self.add(&title, "", Some(path))?;
+                let title = session
+                    .and_then(|id| self.store.pages[id].session.as_ref())
+                    .map(|note| note.name.trim())
+                    .filter(|n| !n.is_empty())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| Local::now().format("Réunion du %d/%m à %Hh%M").to_string());
+                self.add_to_page(&title, "", Some(path), recorded_for)?;
                 if engines::local_audio().is_some() {
+                    self.processing_doc = session;
                     self.transcribe(self.file.clone(), true)
                 } else {
                     self.tab = 1;
@@ -109,6 +124,7 @@ impl Studio {
                 self.status = "Transcription enregistrée".into();
                 self.save()?;
                 if t.starts_with('\u{1}') {
+                    self.processing_doc = session;
                     self.analyze()
                 }
             }
@@ -131,6 +147,10 @@ impl Studio {
             }
             Done::Ok(t) => self.status = t,
         }
+        if stay {
+            self.page = Page::Document;
+        }
+        self.track_view();
         Ok(())
     }
     pub(crate) fn elapsed(&self) -> u64 {
@@ -237,7 +257,7 @@ impl Studio {
             host::redraw(self.mini)
         }
     }
-    pub(crate) fn record(&mut self) -> Result<()> {
+    pub(crate) fn record(&mut self, from_page: bool) -> Result<()> {
         if let Some(ctrl) = &self.rec {
             ctrl.stop.store(true, Relaxed);
             self.status = "Finalisation du fichier…".into();
@@ -280,7 +300,12 @@ impl Studio {
         } else {
             ""
         };
-        let prompt = format!("{warnings}Enregistrer {audio}{screen} ?\n\nPréviens les participants avant de démarrer.");
+        let link = if from_page {
+            "Un lien vers la réunion sera ajouté à cette page.\n\n"
+        } else {
+            ""
+        };
+        let prompt = format!("{warnings}{link}Enregistrer {audio}{screen} ?\n\nPréviens les participants avant de démarrer.");
         if !host::confirm_recording(owner, &prompt) {
             return Ok(());
         }
@@ -295,7 +320,11 @@ impl Studio {
         self.meter.fill(0);
         self.file = self.root.join("medias").join(format!("{}.wav", stamp()));
         let path = self.file.clone();
-        self.page = Page::Record;
+        self.record_doc = from_page.then_some(self.doc);
+        if !from_page {
+            self.page = Page::Record;
+            self.scroll = 0;
+        }
         self.job(move |_, _| {
             if let Some(ffmpeg) = encoder {
                 capture::record_video(&path, mic, pc, &ctrl, &ffmpeg)?;

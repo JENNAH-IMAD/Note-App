@@ -35,9 +35,9 @@ pub fn pixel(x: u32, y: u32, size: u32) -> [u8; 4] {
     let ink = coverage(arch.min(levels));
     let tint = |base: u8| (base as f32 + (255 - base) as f32 * ink).round() as u8;
     [
-        tint(0x51),
-        tint(0x45),
-        tint(0xd9),
+        tint(0x28),
+        tint(0x28),
+        tint(0x26),
         (255.0 * alpha).round() as u8,
     ]
 }

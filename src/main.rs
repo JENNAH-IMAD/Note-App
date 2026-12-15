@@ -30,6 +30,10 @@ use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
     Dashboard,
+    Document,
+    Pages,
+    Trash,
+    Search,
     Home,
     Record,
     Edit,
@@ -65,6 +69,17 @@ enum Planner {
     Notes,
 }
 struct Studio {
+    desktop: application::desktop::Workspace,
+    transcript_view: bool,
+    expanded_note: bool,
+    processing_doc: Option<usize>,
+    doc: usize,
+    side_scroll: i32,
+    side_max: i32,
+    side_width: i32,
+    pending_edit: Option<String>,
+    pending_y: Option<i32>,
+    search: String,
     planner: Planner,
     detail: Option<(usize, usize)>,
     calendar_day: chrono::NaiveDate,
@@ -73,6 +88,7 @@ struct Studio {
     compact: bool,
 
     task_filter: usize,
+    task_sort: usize,
     main: HWND,
     mini: HWND,
     hits: Vec<Hit>,
@@ -105,6 +121,7 @@ struct Studio {
     busy: bool,
     cancel: Arc<AtomicBool>,
     rec: Option<Arc<capture::Control>>,
+    record_doc: Option<usize>,
     mic: bool,
     pc: bool,
     video: bool,
@@ -159,6 +176,17 @@ fn run() -> Result<()> {
     }
     let (tx, rx) = channel();
     let mut s = Studio {
+        desktop: Default::default(),
+        transcript_view: false,
+        expanded_note: false,
+        processing_doc: None,
+        doc: 0,
+        side_scroll: 0,
+        side_max: 0,
+        side_width: 0,
+        pending_edit: None,
+        pending_y: None,
+        search: String::new(),
         main: null_mut(),
         mini: null_mut(),
         hits: vec![],
@@ -184,6 +212,7 @@ fn run() -> Result<()> {
         calendar_day: Local::now().date_naive(),
         alarm_check: 0,
         task_filter: 0,
+        task_sort: 0,
         index: 0,
         tab: 0,
         clip: 0,
@@ -199,6 +228,7 @@ fn run() -> Result<()> {
         busy: false,
         cancel: Arc::default(),
         rec: None,
+        record_doc: None,
         mic: true,
         pc: true,
         video: false,
@@ -220,13 +250,39 @@ fn run() -> Result<()> {
         s.add("Ma première réunion", "", None)?;
         s.page = Page::Dashboard;
     }
+    if !s.store.desktop_layout {
+        s.store.desktop_layout = true;
+        s.store.prefs.dark = true;
+    }
+    let doc = s
+        .store
+        .recent_pages()
+        .into_iter()
+        .find(|&i| s.store.pages[i].session.is_some());
+    s.doc = doc.unwrap_or_else(|| s.store.session_page());
+    s.page = Page::Document;
     if let Some(d) = preview {
         let p = Path::new(&d);
         fs::create_dir_all(p)?;
         host::check_window_icons()?;
         host::previews(p)?;
+        for (w, h) in [(1315, 851), (930, 610), (1536, 900)] {
+            let mut canvas = Canvas::new(w, h, 1.);
+            s.draw(&mut canvas);
+            canvas.png(&p.join(format!("Bureau-{w}.png")))?;
+        }
+        s.transcript_view = true;
+        s.store.prefs.dark = false;
+        let mut transcript = Canvas::new(1315, 851, 1.);
+        s.draw(&mut transcript);
+        transcript.png(&p.join("Bureau-clair.png"))?;
+        s.transcript_view = false;
+        s.doc = 0;
         for (id, page) in [
             ("Accueil", Page::Dashboard),
+            ("Page", Page::Document),
+            ("Recherche", Page::Search),
+            ("Pages", Page::Pages),
             ("Reunions", Page::Home),
             ("Capture", Page::Record),
             ("Montage", Page::Edit),
@@ -301,6 +357,37 @@ fn run() -> Result<()> {
             }
         }
         s.detail = None;
+        s.store.pages[0].favorite = true;
+        s.page = Page::Document;
+        s.store.prefs.dark = true;
+        let mut night = Canvas::new(1260, 805, 1.);
+        s.draw(&mut night);
+        night.png(&p.join("Page-sombre.png"))?;
+        let mut table_dark = Canvas::new(1260, 805, 1.);
+        s.page = Page::Tasks;
+        s.planner = Planner::List;
+        s.draw(&mut table_dark);
+        table_dark.png(&p.join("Table-sombre.png"))?;
+        s.store.prefs.dark = false;
+        let page_id = s.store.new_page(None);
+        s.doc = page_id;
+        s.store.pages[page_id].apply_template(0);
+        s.store.pages[page_id].blocks[1].text =
+            "Valider le calendrier et les responsabilités.".into();
+        s.store.pages[page_id].blocks[3].text =
+            "Envoyer le devis avant la prochaine réunion.".into();
+        s.store.pages[page_id].blocks[5].text = "Confirmer les dates avec le client".into();
+        s.store.pages[page_id]
+            .meetings
+            .push(s.store.meetings[0].id.clone());
+        s.page = Page::Document;
+        let mut linked = Canvas::new(1260, 805, 1.);
+        s.draw(&mut linked);
+        linked.png(&p.join("Page-reunion.png"))?;
+        let mut scaled = Canvas::new(1395, 915, 1.5);
+        s.draw(&mut scaled);
+        scaled.png(&p.join("Page-150.png"))?;
+        s.doc = 0;
         s.store.personal = Default::default();
         s.store.prefs.dark = true;
         s.page = Page::Dashboard;
@@ -344,6 +431,7 @@ fn run() -> Result<()> {
                 ..Default::default()
             });
         }
+        s.status.clear();
         let mut desk = Canvas::new(1284, 816, 1.);
         s.draw(&mut desk);
         desk.png(&p.join("Studio-100.png"))?;
@@ -375,6 +463,15 @@ impl Studio {
         self.peaks.clear()
     }
     fn add(&mut self, title: &str, txt: &str, media: Option<PathBuf>) -> Result<()> {
+        self.add_to_page(title, txt, media, None)
+    }
+    fn add_to_page(
+        &mut self,
+        title: &str,
+        txt: &str,
+        media: Option<PathBuf>,
+        page: Option<usize>,
+    ) -> Result<()> {
         self.store.meetings.insert(
             0,
             Meeting {
@@ -387,6 +484,11 @@ impl Studio {
                 ..Default::default()
             },
         );
+        if let Some(doc) = page.and_then(|i| self.store.pages.get_mut(i)) {
+            doc.meetings.push(self.store.meetings[0].id.clone());
+            doc.touch();
+        }
+        self.detail = None;
         self.select(0);
         self.page = Page::Home;
         self.list_scroll = 0;

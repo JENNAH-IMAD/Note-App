@@ -40,6 +40,9 @@ impl Store {
         if store.meetings.is_empty() {
             store.meetings.push(demo());
         }
+        if store.pages.is_empty() {
+            store.pages = welcome();
+        }
         store.save(root)?;
         Ok(store)
     }

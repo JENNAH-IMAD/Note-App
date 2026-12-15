@@ -309,7 +309,7 @@ impl Studio {
                     26,
                     22,
                     8,
-                    if selected { 0x392fb6 } else { SOFT },
+                    if selected { 0x13518c } else { SOFT },
                 );
                 c.mid(
                     [xx + step - 33, yy + row / 2 - 11, 26, 22],

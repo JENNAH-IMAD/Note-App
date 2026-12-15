@@ -19,6 +19,10 @@ use zip::{write::SimpleFileOptions, ZipWriter};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Store {
     #[serde(default)]
+    pub desktop_layout: bool,
+    #[serde(default = "welcome")]
+    pub pages: Vec<Document>,
+    #[serde(default)]
     pub notebook: Notes,
     #[serde(default)]
     pub personal: Meeting,
@@ -133,7 +137,9 @@ pub fn status(m: &Meeting, a: &Action) -> String {
 
 mod history;
 pub use history::Revision;
+mod documents;
 mod exports;
+pub use documents::*;
 mod planning;
 mod retrieval;
 mod tasks;

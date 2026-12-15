@@ -56,7 +56,7 @@ impl Studio {
                 self.status =
                     "Tâche ajoutée · Précise le créneau et le rappel si nécessaire.".into();
             }
-            "manage" | "status" => {
+            "manage" | "status" | "done" => {
                 let (a, b) = param.split_once(':').context("Sélection invalide")?;
                 let mi: usize = a.parse()?;
                 let ai: usize = b.parse()?;
@@ -155,11 +155,20 @@ impl Studio {
                     "À vérifier",
                     "En retard",
                 ];
-                let Some(idx) = host::choose(h, &labels, labels.iter().position(|s| *s == status))
-                else {
-                    return Ok(());
+                let next = if cmd == "done" {
+                    if status == "Terminé" {
+                        "À suivre"
+                    } else {
+                        "Terminé"
+                    }
+                } else {
+                    let Some(idx) =
+                        host::choose(h, &labels, labels.iter().position(|s| *s == status))
+                    else {
+                        return Ok(());
+                    };
+                    labels[idx]
                 };
-                let next = labels[idx];
                 let k = key(action);
                 if next == "Terminé" {
                     if let Some(p) = m.plans.get_mut(&k) {

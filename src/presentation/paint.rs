@@ -1,19 +1,18 @@
 use std::{collections::HashMap, mem::zeroed, path::Path, ptr::null_mut};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*};
 
-pub const INK: u32 = 0x171e34;
-pub const PINE: u32 = 0x5145d9;
-pub const MINT: u32 = 0xc6c2ff;
-pub const SOFT: u32 = 0xefeeff;
-pub const DIM: u32 = 0x55637a;
-pub const FAINT: u32 = 0xdfe3ed;
-pub const PAPER: u32 = 0xf6f7fb;
+pub const INK: u32 = 0x252522;
+pub const PINE: u32 = 0x1669b2;
+pub const MINT: u32 = 0xcfe6fe;
+pub const SOFT: u32 = 0xefefed;
+pub const DIM: u32 = 0x696963;
+pub const FAINT: u32 = 0xe9e9e7;
+pub const PAPER: u32 = 0xf8f8f7;
 pub const ON_ACCENT: u32 = 0xfefeff;
 pub const WHITE: u32 = 0xffffff;
 pub const RED: u32 = 0xb33a32;
-pub const DARK: u32 = 0x18233f;
-pub const SKY: u32 = 0xbfc1db;
-pub const TILE: u32 = 0x30334f;
+pub const DARK: u32 = 0x242423;
+pub const TILE: u32 = 0x383837;
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
@@ -162,8 +161,8 @@ impl Canvas {
         }
     }
     pub fn panel(&mut self, x: i32, y: i32, w: i32, h: i32) {
-        self.round(x, y, w, h, 13, FAINT);
-        self.round(x + 1, y + 1, w - 2, h - 2, 12, WHITE)
+        self.round(x, y, w, h, 7, FAINT);
+        self.round(x + 1, y + 1, w - 2, h - 2, 6, WHITE)
     }
     #[allow(
         clippy::too_many_arguments,
@@ -192,7 +191,13 @@ impl Canvas {
                 flags |= DT_RIGHT
             }
         }
-        let weight = if bold { 600 } else { 400 };
+        let weight = if bold && size >= 20 {
+            700
+        } else if bold {
+            600
+        } else {
+            400
+        };
         unsafe {
             let font = *self
                 .fonts
@@ -214,6 +219,8 @@ impl Canvas {
                         0,
                         wide(if symbol {
                             "Segoe MDL2 Assets"
+                        } else if weight == 700 {
+                            "Segoe UI"
                         } else if bold {
                             "Segoe UI Semibold"
                         } else {
@@ -315,29 +322,25 @@ impl Canvas {
         let [x, y, w, h] = r;
         let hot = self.hit(id, r);
         let (bg, fg, border) = match kind {
-            1 => (if hot { 0x4237ac } else { PINE }, WHITE, PINE),
-            2 => (if hot { 0xe1dfff } else { SOFT }, PINE, SOFT),
+            1 => (if hot { 0x145892 } else { PINE }, WHITE, PINE),
+            2 => (if hot { 0xe7e7e4 } else { SOFT }, INK, SOFT),
             3 => (if hot { 0xffe2df } else { 0xfff0ed }, RED, 0xffddd6),
             4 => (if hot { 0x424667 } else { TILE }, WHITE, 0x454863),
             5 => (if hot { 0xa9a3fa } else { MINT }, DARK, MINT),
             _ => (
                 if hot { PAPER } else { WHITE },
                 INK,
-                if hot { 0x938ce0 } else { FAINT },
+                if hot { 0xbdbdb8 } else { FAINT },
             ),
         };
-        let corner = if kind >= 4 && self.w <= 400 {
-            h / 2
-        } else {
-            10
-        };
+        let corner = if kind >= 4 && self.w <= 400 { h / 2 } else { 5 };
         self.round(
             x,
             y,
             w,
             h,
             corner,
-            if id == self.focus { 0xf9ae52 } else { border },
+            if id == self.focus { PINE } else { border },
         );
         self.round(x + 1, y + 1, w - 2, h - 2, corner - 1, bg);
         let size = if h >= 35 && w >= 100 && s.chars().count() as i32 * 8 + 14 <= w {
@@ -348,8 +351,11 @@ impl Canvas {
         self.mid(r, s, size, kind != 0 || h >= 35, fg);
     }
     pub fn logo(&mut self, x: i32, y: i32) {
+        self.mark(x, y, 34);
+    }
+    pub fn mark(&mut self, x: i32, y: i32, side: i32) {
         thread_local! {static MARK:std::cell::RefCell<(i32,Vec<[u8;4]>)>=const{std::cell::RefCell::new((0,Vec::new()))};}
-        let d = self.px(34);
+        let d = self.px(side);
         let x = self.px(x);
         let y = self.px(y);
         if x < 0 || y < 0 || x + d > self.sw || y + d > self.sh {
@@ -379,66 +385,65 @@ impl Canvas {
             }
         });
     }
-    /// Cache the static audio illustration so hovering does not recalculate its curves.
-    pub fn ribbon(&mut self, x: i32, y: i32, w: i32, h: i32) {
-        type Art = (i32, i32, Vec<u32>);
-        thread_local! {static ART:std::cell::RefCell<Art>=const{std::cell::RefCell::new((0,0,Vec::new()))};}
-        let (x, y, w, h) = (self.px(x), self.px(y), self.px(w), self.px(h));
-        if w < 2 || h < 2 || x < 0 || x + w > self.sw {
-            return;
+    pub fn tool(&mut self, id: &str, icon: &'static str, x: i32, y: i32, color: u32) {
+        if self.hit(id, [x, y, 30, 30]) {
+            self.round(x, y, 30, 30, 5, SOFT);
         }
-        if self.dirty {
-            unsafe {
-                GdiFlush();
-            }
-            self.dirty = false
+        self.symbol(icon, [x + 15, y + 15], 18, color);
+    }
+    pub fn width_of(&mut self, text: &str, size: i32, bold: bool) -> i32 {
+        if text.is_empty() {
+            return 0;
         }
-        ART.with_borrow_mut(|cache| {
-            if (cache.0, cache.1) != (w, h) {
-                let mut data = vec![DARK; (w * h) as usize];
-                for i in 0..w {
-                    let u = i as f32 / w as f32;
-                    let fade = (u * 5.).min(1.) * ((1. - u) * 7.).min(1.);
-                    for n in 0..33 {
-                        let t = n as f32 / 32.;
-                        let phase = u * 11. + t * 2.4;
-                        let center = 0.5
-                            + 0.28 * (phase.sin() * (u * std::f32::consts::PI).sin())
-                            + 0.15 * (t - 0.5) * (u * 17.).cos()
-                            + 0.07 * (u * 8. - t * 4.).cos();
-                        let v = center * h as f32;
-                        let color = if n < 16 {
-                            [147., 136., 255.]
-                        } else {
-                            [94., 223., 235.]
-                        };
-                        for j in (v as i32 - 2).max(0)..=(v as i32 + 2).min(h - 1) {
-                            let a =
-                                (1. - (j as f32 - v).abs() / (1.25 * self.k)).max(0.) * fade * 0.72;
-                            let p = &mut data[(j * w + i) as usize];
-                            let blend = |shift: u32, c: f32| {
-                                (((*p >> shift) & 255) as f32 * (1. - a) + c * a) as u32
-                            };
-                            *p = blend(16, color[0]) << 16
-                                | blend(8, color[1]) << 8
-                                | blend(0, color[2]);
-                        }
-                    }
-                }
-                *cache = (w, h, data);
-            }
-            for j in y.max(self.clip.0)..(y + h).min(self.clip.1) {
-                let start = ((j - y) * w) as usize;
-                // Row bounds are clipped to the DIB above.
-                unsafe {
-                    std::ptr::copy_nonoverlapping(
-                        cache.2.as_ptr().add(start),
-                        self.ptr.add((j * self.sw + x) as usize),
-                        w as usize,
-                    );
-                }
-            }
-        });
+        // Use the same font selection as glyphs, including the DPI-scaled GDI weight.
+        self.glyphs(
+            [0, 0, 16000, 200],
+            text,
+            size,
+            bold,
+            INK,
+            DT_SINGLELINE | DT_CALCRECT,
+            false,
+        );
+        let weight = if bold && size >= 20 {
+            700
+        } else if bold {
+            600
+        } else {
+            400
+        };
+        let key = (
+            self.px(size + if arabic(text) { 1 } else { 0 }),
+            weight,
+            false,
+        );
+        let Some(font) = self.fonts.get(&key) else {
+            return 0;
+        };
+        let mut sz = SIZE::default();
+        let chars = wide(text);
+        unsafe {
+            let old = SelectObject(self.dc, *font);
+            GetTextExtentPoint32W(self.dc, chars.as_ptr(), (chars.len() - 1) as i32, &mut sz);
+            SelectObject(self.dc, old);
+        }
+        (sz.cx as f32 / self.k).ceil() as i32
+    }
+    pub fn heading(&mut self, x: i32, y: i32, w: i32, s: &str, size: i32) -> i32 {
+        let flags = DT_WORDBREAK | DT_EDITCONTROL;
+        let h = self
+            .glyphs(
+                [x, y, w, 8000],
+                s,
+                size,
+                true,
+                INK,
+                flags | DT_CALCRECT,
+                false,
+            )
+            .max(size + 5);
+        self.glyphs([x, y, w, h + 3], s, size, true, INK, flags, false);
+        h
     }
     pub fn png(&self, path: &Path) -> anyhow::Result<()> {
         unsafe {

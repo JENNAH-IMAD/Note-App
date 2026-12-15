@@ -14,11 +14,27 @@ L’application Windows x64 est livrée sous la forme d’un exécutable Rust. L
 | src/media | Capture micro et son système, vidéo, lecture et montage |
 | src/services | Gestion des moteurs, transcription Whisper et requêtes au modèle local |
 
+## Bureau et notes de réunion
+
+- `application/desktop.rs` gère les onglets, leur historique en mémoire, les commandes de réunion et les extraits fournis au moteur de questions. `application/jobs.rs` conserve la référence de la page qui a lancé la capture jusqu’à la fin du traitement.
+- `domain/data/documents.rs` distingue la page de blocs et la page de réunion par le champ optionnel `session`. Les enregistrements sont liés par identifiant. Le texte de transcription reste dans la réunion.
+- `presentation/ui/desktop.rs`, `sidebar.rs` et `session.rs` définissent le cadre, la navigation et la zone de réunion. `platform/host/frame.rs` assure le déplacement, le redimensionnement et les commandes Windows. `platform/host/inline.rs` place le champ de saisie natif sur le texte sélectionné.
+- Le mode `--preview` utilise un dossier temporaire distinct des données utilisateur. Les rendus `Bureau-*.png` vérifient les deux thèmes et plusieurs tailles de fenêtre.
+
 ## Chemin d’une opération
 
 Un écran associe un identifiant de commande à une zone interactive. La fenêtre Windows place la commande dans une file. Studio::act la traite sur le fil de l’interface. Les traitements longs lancés par Studio::job communiquent par canal avec Studio::tick. Studio::finish applique les résultats au modèle et enregistre les changements.
 
 Les écrans partagent encore Studio. Les modules Rust permettent de localiser les changements, sans imposer une isolation complète des dépendances. Les modèles Action et Brief sont définis dans services/ai.rs et Clip dans media/edit.rs.
+
+## Pages et édition directe
+
+- `src/domain/data/documents.rs` définit les pages, les types de blocs, les modèles et les relations parent-enfant. Une page garde sa position dans `Store.pages` pendant toute sa vie. Les pages dans la corbeille restent dans le fichier. Leurs descendants sont masqués tant que le parent reste archivé.
+- `src/application/documents.rs` traite les créations de pages, les modèles, le déplacement de blocs, les favoris et la restauration. Les pages stockent les identifiants des réunions liées. Une nouvelle insertion dans la bibliothèque ne décale aucun lien.
+- `src/platform/host/inline.rs` place un champ Windows natif sur la zone de saisie calculée par le rendu. Les notifications de changement synchronisent le modèle. Le minuteur enregistre les saisies après 650 ms d’inactivité et la sortie du champ déclenche une sauvegarde immédiate des changements restants.
+- `src/presentation/ui/documents.rs` affiche les pages, les résultats de recherche et la corbeille. Les couleurs des deux thèmes se trouvent dans `src/presentation/paint.rs` et `src/presentation/paint/theme.rs`. Les pictogrammes vectoriels utilisent une grille commune dans `src/presentation/paint/icons.rs`.
+
+Le scénario de test dans `host/inline.rs` utilise une fenêtre masquée et un dossier temporaire. Il contrôle la saisie, le découpage des blocs, leur déplacement, la recherche et la conservation d’un lien de réunion sans utiliser de périphérique de capture.
 
 ## Planification et rappels
 

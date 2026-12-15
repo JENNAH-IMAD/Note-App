@@ -8,6 +8,9 @@ mod settings;
 mod tasks;
 use crate::*;
 mod dashboard;
+mod desktop;
+mod documents;
+mod session;
 fn lang(s: &str) -> &'static str {
     match s {
         "ary" => "الدارجة المغربية",
@@ -52,93 +55,92 @@ impl Studio {
     pub fn draw(&mut self, c: &mut Canvas) {
         let (w, h) = (c.w, c.h);
         c.dark = self.store.prefs.dark;
-        let compact = self.compact;
-        let side = if compact {
-            76
+        let side = if self.compact {
+            54
         } else if w < 1030 {
-            198
+            206
         } else {
-            224
+            262
         };
-        let x = side + 25;
-        let width = w - x - 25;
-        let end = h - 58;
-        c.round(0, 0, w, h, 0, PAPER);
-        let title = self.sidebar(c, side);
-        c.round(side, 0, w - side, 82, 0, WHITE);
-        c.round(side, 81, w - side, 1, 0, FAINT);
-        c.txt(x, 20, width - 312, title, 29, true, INK);
-        let subtitle = match self.page {
-            Page::Dashboard => "Vue d’ensemble de ton espace de travail",
-            Page::Home => "Transcriptions et comptes rendus",
-            Page::Record => "Son et vidéo de l’écran principal",
-            Page::Settings => "Préférences enregistrées automatiquement",
-            Page::Tasks => "Priorités, échéances et rappels locaux",
-            Page::Memory => "Recherche dans tes réunions personnelles",
-            _ => &self.m().title,
+        let avail = w - side;
+        let max_width = match self.page {
+            Page::Home => 1250,
+            Page::Tasks | Page::Edit => 1100,
+            Page::Dashboard => 858,
+            Page::Document if self.expanded_note || self.store.pages[self.doc].full_width => avail,
+            Page::Document if self.in_session() => 704,
+            Page::Document => 740,
+            _ => 820,
         };
-        c.txt(x, 58, width - 278, subtitle, 14, false, DIM);
-        if self.page == Page::Record {
-            c.button("import", [w - 145, 28, 120, 39], "Importer", 0)
+        let pad = if avail < 810 {
+            26
+        } else if matches!(self.page, Page::Tasks | Page::Home | Page::Edit) {
+            38
         } else {
-            c.button("import", [w - 280, 28, 106, 39], "Importer", 0);
-            c.button(
-                "page:record",
-                [w - 165, 28, 140, 39],
-                if self.rec.is_some() {
-                    "●   En direct"
-                } else {
-                    "●   Enregistrer"
-                },
-                1,
-            )
+            64
+        };
+        let width = (avail - pad * 2).min(max_width);
+        let x = side + (avail - width) / 2;
+        let show_status =
+            self.busy || (!self.status.starts_with("Prêt  ·") && !self.status.is_empty());
+        let end = h - if show_status { 42 } else { 10 };
+        c.round(0, 0, w, h, 0, WHITE);
+        let title = self.sidebar(c, side).to_owned();
+        self.title_strip(c, side);
+        if self.in_session() {
+            self.draw_session(c, x, width, end);
+            if !show_status {
+                return;
+            }
         }
-        c.round(x, h - 45, width, 1, 0, FAINT);
-        c.hit("details", [x, h - 43, width - 112, 39]);
-        c.round(x, h - 26, 8, 8, 4, if self.busy { PINE } else { 0x159a79 });
-        let hint = match if c.hover.is_empty() {
-            c.focus.as_str()
-        } else {
-            c.hover.as_str()
-        } {
-            "mini" => "Afficher Mini Studio en fenêtre flottante    Ctrl + M",
-            "compact" if self.compact => "Développer le menu",
-            "page:rec" => "Configurer le son et démarrer une capture",
-            "page:dashboard" => "Accueil",
-            "page:home" => "Réunions",
-            "page:edit" => "Montage",
-            "page:tasks" => "Mes tâches",
-            "page:memory" => "Mémoire IA",
-            "page:export" => "Exports",
-            "page:prefs" => "Réglages",
-            _ => &self.status,
-        };
-        c.txt(
-            x + 17,
-            h - 36,
-            width - 131,
-            if self.busy { &self.status } else { hint },
-            13,
-            false,
-            DIM,
-        );
-        if self.busy {
-            c.button(
-                if self.rec.is_some() {
-                    "record"
-                } else {
-                    "cancel"
-                },
-                [w - 128, h - 39, 103, 31],
-                if self.rec.is_some() {
-                    "Arrêter"
-                } else {
-                    "Annuler"
-                },
-                3,
-            )
+        if show_status {
+            c.round(side, end + 3, avail, 1, 0, FAINT);
+            c.hit("details", [side + 16, end + 3, avail - 150, 37]);
+            c.txt(
+                side + 20,
+                end + 11,
+                avail - if self.rec.is_some() { 300 } else { 165 },
+                &self.status,
+                13,
+                false,
+                DIM,
+            );
+            if self.busy {
+                if let Some(ctrl) = &self.rec {
+                    c.txt(
+                        w - 260,
+                        end + 10,
+                        65,
+                        &clock(self.elapsed() as f64),
+                        14,
+                        true,
+                        RED,
+                    );
+                    c.tool(
+                        "pause",
+                        if ctrl.paused.load(Relaxed) {
+                            "play"
+                        } else {
+                            "pause"
+                        },
+                        w - 172,
+                        end + 6,
+                        INK,
+                    );
+                }
+                let recording = self.rec.is_some();
+                c.button(
+                    if recording { "record" } else { "cancel" },
+                    [w - 128, end + 7, 108, 29],
+                    if recording { "Arrêter" } else { "Annuler" },
+                    3,
+                );
+            }
         }
-        let mut top = 94;
+        if self.in_session() {
+            return;
+        }
+        let mut top = if h < 690 { 72 } else { 88 };
         let mut left = x;
         let mut size = width;
         if self.page == Page::Home {
@@ -315,7 +317,17 @@ impl Studio {
         }
         c.clip(top, end - 4);
         let mut y = top - self.scroll;
+        if matches!(
+            self.page,
+            Page::Settings | Page::Tasks | Page::Record | Page::Memory | Page::Export | Page::Edit
+        ) && self.detail.is_none()
+        {
+            c.txt(x, y, size, &title, if h < 690 { 29 } else { 35 }, true, INK);
+            y += if h < 690 { 52 } else { 66 };
+        }
         match self.page {
+            Page::Document => y = self.document(c, x, y, size),
+            Page::Search | Page::Trash | Page::Pages => y = self.directory(c, x, y, size, &title),
             Page::Dashboard => y = self.dashboard(c, x, y, size),
             Page::Home => y = self.meeting(c, left, y, size),
             Page::Record => y = self.draw_record(c, x, y, size),
@@ -331,12 +343,12 @@ impl Studio {
         if self.max_scroll > 0 {
             let bar = ((end - top) * (end - top) / (end - top + self.max_scroll)).max(18);
             c.round(
-                w - 18,
+                w - 8,
                 top + (end - top - bar) * self.scroll.min(self.max_scroll) / self.max_scroll,
                 5,
                 bar,
                 2,
-                0xaabfc3,
+                0xbcbcb8,
             )
         }
     }

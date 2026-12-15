@@ -26,7 +26,7 @@ impl Studio {
         let paused = self.rec.as_ref().is_some_and(|r| r.paused.load(Relaxed));
         let muted = !self.mic || self.rec.as_ref().is_some_and(|r| r.muted.load(Relaxed));
         c.dark = self.store.prefs.dark;
-        c.round(0, 0, c.w, c.h, 0, if c.dark { 0x596178 } else { 0xbac2d3 });
+        c.round(0, 0, c.w, c.h, 0, if c.dark { 0x494949 } else { 0xd5d5d2 });
         c.round(1, 1, c.w - 2, c.h - 2, 13, WHITE);
         c.logo(12, 13);
         let hint = match if c.hover.is_empty() {
@@ -99,7 +99,7 @@ impl Studio {
             match (rec, hot) {
                 (true, true) => 0xa22337,
                 (true, false) => 0xc52a40,
-                (false, true) => 0x4036b5,
+                (false, true) => 0x145892,
                 _ => PINE,
             },
         );
