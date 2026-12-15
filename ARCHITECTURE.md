@@ -1,5 +1,7 @@
 # Appel Studio 1.2.1
 
+L’[audit de la phase 0](docs/AUDIT.md) détaille le schéma JSON, le parcours d’une capture, les risques et les critères de validation de la migration envisagée.
+
 L’application Windows x64 est livrée sous la forme d’un exécutable Rust. Le découpage reste interne au même paquet Cargo. Le fichier Cargo.lock fixe les versions des dépendances.
 
 ## Où intervenir

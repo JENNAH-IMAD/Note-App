@@ -1,5 +1,7 @@
 # Appel Studio 1.2.1 • Windows x64
 
+L’[audit technique et le plan de réalisation](docs/AUDIT.md) distinguent les fonctions disponibles des évolutions proposées.
+
 Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions et la planification des tâches sur Windows. Les notes et les rappels fonctionnent sans modèle d’IA.
 
 ## Notes de réunion
