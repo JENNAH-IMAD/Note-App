@@ -157,6 +157,35 @@ impl Studio {
                 INK,
             );
             y += 36;
+            if v.kind == "capture" {
+                if !v.thumbnail.is_empty() {
+                    c.thumbnail(x, y, 208, &v.thumbnail);
+                }
+                for (k, (cmd, label)) in [
+                    ("view-image", "Ouvrir l’image"),
+                    ("image-task", "Créer une tâche"),
+                    ("remove-image", "Supprimer"),
+                ]
+                .iter()
+                .enumerate()
+                {
+                    c.button(
+                        &format!("{cmd}:{i}"),
+                        [x + 218, y + k as i32 * 40, w - 218, 32],
+                        label,
+                        if k == 1 { 2 } else { 0 },
+                    );
+                }
+                y += 130;
+            } else if v.kind == "segment" {
+                c.button(
+                    &format!("correct:{i}"),
+                    [x + w - 96, y - 37, 96, 29],
+                    "Corriger",
+                    0,
+                );
+            }
+
             y += c.wrap(x, y, w, v.corrected.as_ref().unwrap_or(&v.text), 15, INK) + 14;
             c.round(x, y, w, 1, 0, FAINT);
             y += 12;

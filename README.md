@@ -124,3 +124,7 @@ Mes tâches → À valider permet d’accepter, corriger, rejeter, fusionner ou 
 ### Historique et projets
 
 Mes réunions → Projet regroupe les réunions par nom de projet. Utilise la même série pour retrouver les décisions et les tâches ouvertes de la séance précédente. Chrono classe les segments, captures et repères par temps audio.
+
+### Accueil et consultation des preuves
+
+Le tableau de bord donne accès aux propositions et aux tâches du jour. Captures affiche les vignettes et le texte OCR. Chrono permet de corriger un segment avant de régénérer le brief. La croix du Mini revient au Studio pendant une capture.

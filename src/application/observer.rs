@@ -35,14 +35,16 @@ pub(super) fn observe(
             if p.snapshots == 2 { p.distance } else { 0 },
             &p.exclusions,
         ) {
-            Ok(Some((key, text))) => {
+            Ok(Some(image)) => {
+                let key = image.key;
                 previous = Some(key);
                 let _ = tx.send(Event::Image(Evidence {
                     id: uid(),
                     start: time,
                     kind: "capture".into(),
                     caption: if manual { "Manuelle" } else { "Automatique" }.into(),
-                    text,
+                    text: image.text,
+                    thumbnail: image.pixels,
                     fingerprint: format!("{key:x}"),
                     file: Some(file),
                     ..Default::default()

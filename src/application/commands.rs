@@ -48,6 +48,7 @@ impl Studio {
             | "after" | "slash" | "block-menu" | "complete-block" => {
                 self.documents_command(cmd, param)?
             }
+            "return-studio" => unsafe { host::switch_view(self, false) },
             "exit" => {
                 if self.busy {
                     host::message(
@@ -288,6 +289,8 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
             "pc" => self.pc = !self.pc,
             "video" => self.video = !self.video,
             "clean" => self.clean = !self.clean,
+            "dayhome" => return self.act(&format!("day:{}", Local::now().date_naive())),
+            "decision" => return self.act(&format!("select:{n}")),
             "select" => {
                 self.detail = None;
                 self.select(n);
@@ -382,6 +385,51 @@ self.tab=0; self.scroll=0;
                     self.passages.clear();
                     self.save()?;
                 }
+            }
+            "related" => {
+                let (mi, j) = param.split_once(':').context("Capture")?;
+                self.select(mi.parse()?);
+                return self.act(&format!("view-image:{j}"));
+            }
+            "minimum" => {
+                if let Some(t) = host::input(
+                    h,
+                    "Nombre minimum de mots pour le brief · 3 à 200",
+                    &self.store.prefs.minimum.to_string(),
+                    false,
+                ) {
+                    self.store.prefs.minimum = t.parse::<usize>()?.clamp(3, 200);
+                    self.save()?;
+                }
+            }
+            "correct" => {
+                let m = &mut self.store.meetings[i];
+                let v = m.items.get_mut(n).context("Segment absent")?;
+                ensure!(v.kind == "segment", "Aucun segment");
+                if let Some(text) = host::input(
+                    h,
+                    "Corriger le passage et réinitialiser le montage et le brief",
+                    v.corrected.as_ref().unwrap_or(&v.text),
+                    true,
+                ) {
+                    if host::confirm(h,"Recréer le montage depuis les segments corrigés ? Les coupes seront réinitialisées."){v.corrected=Some(text);m.transcript=m.segment_text();m.clips=edit::clips(&m.transcript);m.preserve_accepted();m.replace_brief(None);self.save()?;}
+                }
+            }
+            "image-task" | "remove-image" | "view-image" => {
+                let m = &mut self.store.meetings[i];
+                let image = m.items.get(n).context("Image absente")?.clone();
+                let path = image.file.context("PNG absent")?;
+                ensure!(
+                    image.kind == "capture"
+                        && path.extension().is_some_and(|e| e == "png")
+                        && path.canonicalize()?.parent()
+                            == Some(self.root.join("medias").canonicalize()?.as_path()),
+                    "Image hors de la bibliothèque."
+                );
+                match cmd{
+"view-image"=>host::folder(h,&path),
+"image-task"=>{if let Some(title)=host::input(h,"Nouvelle tâche depuis la capture","",false){m.add_task(&title,"","")?;let task=m.manual.last_mut().unwrap();task.evidence=format!("Capture {} · {}",clock(image.start as f64/1000.),image.text);m.items[n].links.push(task.id.clone());self.save()?;}},
+_=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà copiés dans les tâches et archives seront conservés."){fs::remove_file(path)?;m.items.remove(n);self.save()?;}}}
             }
             "metadata" => {
                 let m = &mut self.store.meetings[i];

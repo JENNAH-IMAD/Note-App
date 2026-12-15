@@ -170,6 +170,13 @@ impl Studio {
         {
             c.button(cmd, [x + i as i32 * 197, y, 187, 35], label, 0);
         }
+        y += 48;
+        c.button(
+            "minimum",
+            [x, y, size, 34],
+            &format!("Compte rendu · minimum {} mots", p.minimum),
+            0,
+        );
         y + 56
     }
 }

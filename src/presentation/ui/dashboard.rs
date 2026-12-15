@@ -108,7 +108,9 @@ impl Studio {
                 format!("select:{i}"),
                 "audio",
                 &m.title,
-                &m.transcript,
+                m.brief
+                    .as_ref()
+                    .map_or(m.transcript.as_str(), |b| b.summary.as_str()),
                 "Réunion",
             ));
         }
@@ -160,22 +162,94 @@ impl Studio {
             c.round(xx + 1, y + 47, cw - 2, 14, 0, SOFT);
             c.round(xx + 18, y + 12, cw - 36, 46, 4, WHITE);
             c.round(xx + 18, y + 50, cw - 36, 11, 0, WHITE);
-            c.txt(xx + 28, y + 13, cw - 56, title, 12, true, INK);
-            // A tiny visual preview leaves space for the page icon below.
-            let cols = (cw - 58) / 7;
-            let bars = snippet.chars().take(96).count() as i32;
-            for j in 0..2 {
-                let len = (bars - j * cols).clamp(0, cols) * 7;
-                if len > 0 {
-                    c.round(xx + 28, y + 35 + 6 * j, len, 2, 1, FAINT);
-                }
+            let meeting = id
+                .strip_prefix("select:")
+                .and_then(|i| i.parse::<usize>().ok())
+                .and_then(|i| self.store.meetings.get(i));
+            let room = id
+                .strip_prefix("doc:")
+                .and_then(|i| i.parse::<usize>().ok())
+                .and_then(|i| self.store.pages.get(i))
+                .and_then(|p| p.session.as_ref());
+            let description = if let Some(m) = meeting {
+                format!("{} · {}", m.date, clock(m.duration_ms as f64 / 1000.))
+            } else if let Some(r) = room {
+                r.when.format("%d/%m/%Y · %H:%M").to_string()
+            } else {
+                kind.to_string()
+            };
+            let preview = room.map(|r| r.notes.as_str()).unwrap_or(snippet);
+            c.txt(
+                xx + 25,
+                y + 15,
+                cw - 50,
+                if preview.is_empty() {
+                    &description
+                } else {
+                    preview.lines().next().unwrap_or_default()
+                },
+                13,
+                false,
+                DIM,
+            );
+            if let Some(image) =
+                meeting.and_then(|m| m.items.iter().find(|v| !v.thumbnail.is_empty()))
+            {
+                c.thumbnail(xx + cw - 106, y + 5, 94, &image.thumbnail);
             }
             c.round(xx + 10, y + 44, 33, 33, 7, if hot { PAPER } else { WHITE });
             c.symbol(ic, [xx + 26, y + 60], 24, INK);
             c.txt(xx + 15, y + 77, cw - 27, title, 16, true, INK);
-            c.txt(xx + 15, y + 103, cw - 27, kind, 13, false, DIM);
+            c.txt(xx + 15, y + 103, cw - 27, &description, 13, false, DIM);
         }
         y += 164;
+        let count = self
+            .store
+            .meetings
+            .iter()
+            .map(|m| m.proposals.len())
+            .sum::<usize>();
+        let mut late = 0;
+        let mut due = 0;
+        for m in self
+            .store
+            .meetings
+            .iter()
+            .chain([&self.store.personal])
+            .filter(|m| !m.demo)
+        {
+            for a in m.actions() {
+                let state = status(m, a);
+                late += usize::from(
+                    state == "En retard"
+                        || (state != "Terminé" && m.plan(a).priority == Priority::Urgent),
+                );
+                due += usize::from(
+                    state != "Terminé"
+                        && m.plan(a).contains(
+                            a.due.as_deref().and_then(|d| d.parse().ok()),
+                            now.date_naive(),
+                        ),
+                );
+            }
+        }
+        let bw = (w - 20) / 3;
+        for (k, (cmd, label, num)) in [
+            ("planner:review", "À valider", count),
+            ("page:urgent", "Urgentes ou en retard", late),
+            ("dayhome", "Aujourd’hui", due),
+        ]
+        .iter()
+        .enumerate()
+        {
+            c.button(
+                cmd,
+                [x + k as i32 * (bw + 10), y, bw, 36],
+                &format!("{label}    {num}"),
+                2,
+            );
+        }
+        y += 61;
         section(c, [x, y, w], "tasks", "Mes tâches");
         if c.hit("all-open", [x + w - 112, y - 3, 112, 31]) {
             c.round(x + w - 112, y - 3, 112, 31, 5, SOFT);
@@ -261,6 +335,31 @@ impl Studio {
                 if m.demo { "Exemple" } else { &m.date },
             );
             y += 39;
+        }
+        let mut first = true;
+        for (i, m) in self
+            .store
+            .meetings
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| !m.demo && m.brief.as_ref().is_some_and(|b| !b.decisions.is_empty()))
+            .take(4)
+        {
+            if first {
+                y += 25;
+                section(c, [x, y, w], "book", "Dernières décisions");
+                first = false;
+                y += 36;
+            }
+            item(
+                c,
+                [x, y, w],
+                &format!("decision:{i}"),
+                "file",
+                &m.brief.as_ref().unwrap().decisions[0],
+                &m.date,
+            );
+            y += 40;
         }
         if !self.installed.0 || !self.installed.1 {
             item(

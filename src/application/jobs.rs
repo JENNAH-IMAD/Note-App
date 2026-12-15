@@ -40,7 +40,7 @@ impl Studio {
                         && w.chars().any(char::is_alphabetic)
                         && !["Moi", "Interlocuteurs"].contains(w))
                     .count()
-                    >= 8,
+                    >= p.minimum,
                 "Enregistrement trop court pour un compte rendu. Texte conservé."
             );
             if let Some(b) = ai::isolated_promo(&t, &p.lang) {
@@ -148,6 +148,18 @@ impl Studio {
                 let elapsed = self.elapsed() * 1000;
                 let m = &mut self.store.meetings[0];
                 m.duration_ms = elapsed;
+                m.language = self.store.prefs.speech.clone();
+                if let Some(id) = session {
+                    if let Some(room) = &self.store.pages[id].session {
+                        m.participants = room
+                            .participants
+                            .split(',')
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string)
+                            .collect();
+                    }
+                }
                 m.items = std::mem::take(&mut self.pending_items);
                 for (ext, speaker) in [("micro.wav", "Moi"), ("pc.wav", "Interlocuteurs")] {
                     let f = self.file.with_extension(ext);
@@ -189,6 +201,25 @@ impl Studio {
                 }
                 m.items.extend(rows);
                 m.transcript = m.segment_text();
+                if m.title.starts_with("Réunion du ") && m.items.iter().any(|v| v.kind == "segment")
+                {
+                    let original = m.title.clone();
+                    if let Some(v) = m
+                        .items
+                        .iter()
+                        .find(|v| v.kind == "segment" && v.text.split_whitespace().count() >= 4)
+                    {
+                        m.title = format!(
+                            "{} · {}",
+                            v.text
+                                .split_whitespace()
+                                .take(7)
+                                .collect::<Vec<_>>()
+                                .join(" "),
+                            original.trim_start_matches("Réunion du ")
+                        );
+                    }
+                }
                 m.clips = edit::clips(&m.transcript);
                 m.preserve_accepted();
                 m.replace_brief(None);

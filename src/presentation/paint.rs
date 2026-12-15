@@ -480,3 +480,33 @@ impl Drop for Canvas {
 
 mod icons;
 pub(crate) mod theme;
+impl Canvas {
+    pub fn thumbnail(&self, x: i32, y: i32, w: i32, pixels: &[u32]) {
+        if pixels.len() != 160 * 90 || y > self.h || y + w * 9 / 16 < 0 {
+            return;
+        }
+        unsafe {
+            let mut bi: BITMAPINFO = zeroed();
+            bi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+            bi.bmiHeader.biWidth = 160;
+            bi.bmiHeader.biHeight = -90;
+            bi.bmiHeader.biPlanes = 1;
+            bi.bmiHeader.biBitCount = 32;
+            StretchDIBits(
+                self.dc,
+                self.px(x),
+                self.px(y),
+                self.px(w),
+                self.px(w * 9 / 16),
+                0,
+                0,
+                160,
+                90,
+                pixels.as_ptr().cast(),
+                &bi,
+                DIB_RGB_COLORS,
+                SRCCOPY,
+            );
+        }
+    }
+}

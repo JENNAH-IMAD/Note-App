@@ -481,6 +481,32 @@ fn run() -> Result<()> {
         let mut view = Canvas::new(930, 610, 1.);
         s.draw(&mut view);
         view.png(&p.join("Chronologie.png"))?;
+        s.tab = 3;
+        s.store.meetings[0].items.push(Evidence {
+            id: uid(),
+            kind: "capture".into(),
+            start: 142000,
+            caption: "Manuelle".into(),
+            text: "Budget validé · 12 450 MAD".into(),
+            thumbnail: (0..14400)
+                .map(|i| {
+                    if i % 160 < 6 {
+                        0x2383df
+                    } else if (12..26).contains(&(i / 160)) && (15..109).contains(&(i % 160)) {
+                        0x263147
+                    } else if i / 160 > 36 && i / 160 < 70 && i % 160 > 15 && i % 160 < 140 {
+                        0x97bddf
+                    } else {
+                        0xf2f6fa
+                    }
+                })
+                .collect(),
+            ..Default::default()
+        });
+        let mut gallery = Canvas::new(930, 610, 1.);
+        s.draw(&mut gallery);
+        gallery.png(&p.join("Captures.png"))?;
+        s.tab = 0;
         s.page = Page::Dashboard;
         let mut desk = Canvas::new(1284, 816, 1.);
         s.draw(&mut desk);

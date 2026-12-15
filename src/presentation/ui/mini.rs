@@ -38,6 +38,7 @@ impl Studio {
             "more" if self.expanded => Some("Replier"),
             "more" => Some("Développer"),
             "exit" => Some("Quitter"),
+            "return-studio" => Some("Studio"),
             "mic" if muted => Some("Micro coupé"),
             "mic" => Some("Micro actif"),
             "pause" if paused => Some("Reprendre"),
@@ -54,6 +55,8 @@ impl Studio {
             c.txt(55, 29, 84, text, 12, false, PINE);
         } else if starting {
             c.txt(55, 29, 84, "Démarrage…", 12, false, PINE);
+        } else if rec && !paused && self.store.prefs.snapshots > 0 {
+            c.txt(55, 29, 84, "Images · actif", 12, true, RED);
         } else if rec && !paused {
             for (i, level) in self.meter.iter().step_by(2).take(18).enumerate() {
                 let ht = 3 + level / 10;
@@ -119,7 +122,13 @@ impl Studio {
             if self.expanded { "up" } else { "down" },
             false,
         );
-        tool(c, "exit", 345, "exit", false);
+        tool(
+            c,
+            if rec { "return-studio" } else { "exit" },
+            345,
+            "exit",
+            false,
+        );
         if !self.expanded {
             return;
         }

@@ -176,12 +176,17 @@ pub fn screenshot(path: &Path) -> Result<()> {
     write_png(path, screen.w as u32, screen.h as u32, screen.frame()?)
 }
 
+pub struct Snapshot {
+    pub key: u64,
+    pub text: String,
+    pub pixels: Vec<u32>,
+}
 pub fn observe(
     path: &Path,
     previous: Option<u64>,
     threshold: u32,
     excluded: &str,
-) -> Result<Option<(u64, String)>> {
+) -> Result<Option<Snapshot>> {
     if blocked(excluded) {
         return Ok(None);
     }
@@ -203,7 +208,19 @@ pub fn observe(
     }
     write_png(path, w as u32, h as u32, frame)?;
     let text = ocr(frame, w as i32, h as i32).unwrap_or_default();
-    Ok(Some((key, text)))
+    let mut pixels = Vec::with_capacity(160 * 90);
+    for y in 0..90 {
+        for x in 0..160 {
+            let i = 4 * ((y * h / 90) * w + x * w / 160);
+            pixels.push(u32::from_le_bytes([
+                frame[i],
+                frame[i + 1],
+                frame[i + 2],
+                0,
+            ]));
+        }
+    }
+    Ok(Some(Snapshot { key, text, pixels }))
 }
 pub fn blocked(excluded: &str) -> bool {
     use windows_sys::Win32::{Foundation::*, UI::WindowsAndMessaging::*};

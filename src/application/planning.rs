@@ -96,6 +96,8 @@ impl Studio {
                 };
             }
             "day" => {
+                self.page = Page::Tasks;
+                self.planner = Planner::Calendar;
                 self.calendar_day = param.parse()?;
                 self.scroll = 0;
             }

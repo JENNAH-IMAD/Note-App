@@ -347,7 +347,10 @@ impl Studio {
                 y + 31,
                 cols[1] - x - 44,
                 &format!(
-                    "{}{}{}",
+                    "{}{}{}{}",
+                    m.source(a)
+                        .map(|v| format!("{} · ", clock(v.start as f64 / 1000.)))
+                        .unwrap_or_default(),
                     if a.owner.is_empty() { "" } else { &a.owner },
                     if a.owner.is_empty() { "" } else { " · " },
                     if flag.is_empty() { &m.title } else { flag }

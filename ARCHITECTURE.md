@@ -75,3 +75,7 @@ Les actions extraites sont transférées dans proposals et deviennent indépenda
 ### Phase 5 — Historique et projets
 
 Les dix échanges locaux sont conservés dans la ligne messages. Le moteur lexical intègre les captures OCR. Les liens proposés utilisent le texte et les titres disponibles, sans résolution sémantique. La page Projet trie par date puis position.
+
+### Phase 6 — Accueil et consultation des preuves
+
+Rendu des vignettes 160 × 90 via StretchDIBits. Les images s’ouvrent dans la visionneuse du poste. Suppression individuelle du fichier dans le dossier médias. Vérification visuelle sur données fictives en thèmes clair et sombre.

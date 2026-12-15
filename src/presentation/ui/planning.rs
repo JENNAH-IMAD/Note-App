@@ -179,6 +179,20 @@ impl Studio {
         y += stride * 2;
         y += c.wrap(x, y, w, "Les rappels suivent l’heure locale. Garde le Studio ou Mini Studio ouvert pour les recevoir à l’heure.", 13, DIM) + 11;
         y = notes(c, [x, y, w], &p.notes, "plan");
+        for (j, _) in m
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.kind == "capture" && v.links.contains(&a.id))
+        {
+            c.button(
+                &format!("related:{mi}:{j}"),
+                [x, y, w, 32],
+                "Ouvrir la capture source",
+                2,
+            );
+            y += 42;
+        }
         if !a.evidence.is_empty() {
             y += 15;
             y += c.wrap(x, y, w, &format!("Source · {}", a.evidence), 14, DIM) + 10;

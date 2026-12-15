@@ -76,6 +76,7 @@ pub struct Prefs {
     pub interval: u64,
     pub exclusions: String,
     pub distance: u32,
+    pub minimum: usize,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -91,6 +92,7 @@ impl Default for Prefs {
             snapshots: 0,
             interval: 30,
             distance: 6,
+            minimum: 8,
             exclusions: "KeePass,Bitwarden,1Password,Banque,Password Manager".into(),
         }
     }
@@ -107,6 +109,7 @@ pub fn uid() -> String {
 #[derive(Default, Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Evidence {
+    pub thumbnail: Vec<u32>,
     #[serde(default = "uid")]
     pub id: String,
     pub start: u64,
