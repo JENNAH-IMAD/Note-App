@@ -131,6 +131,18 @@ impl Studio {
             }
         }
         match res? {
+            Done::Recovered(list) => {
+                let count = list.len();
+                for path in list {
+                    let title = format!(
+                        "Audio récupéré · {}",
+                        path.file_stem().unwrap_or_default().to_string_lossy()
+                    );
+                    self.add(&title, "", Some(path))?;
+                }
+                self.status =
+                    format!("{count} capture(s) retrouvée(s). Vérifie le son avant transcription.");
+            }
             Done::Recorded(path) => {
                 let title = session
                     .and_then(|id| self.store.pages[id].session.as_ref())
@@ -186,21 +198,7 @@ impl Studio {
             Done::Text(rows, chain) => {
                 let m = &mut self.store.meetings[i];
                 m.state.clear();
-                m.items.retain(|v| v.kind != "segment");
-                for shot in m
-                    .items
-                    .iter_mut()
-                    .filter(|e| e.kind == "capture" || e.kind == "repère")
-                {
-                    shot.links = rows
-                        .iter()
-                        .min_by_key(|v| v.start.abs_diff(shot.start))
-                        .filter(|v| v.start.abs_diff(shot.start) < 15000)
-                        .map(|v| vec![v.id.clone()])
-                        .unwrap_or_default();
-                }
-                m.items.extend(rows);
-                m.transcript = m.segment_text();
+                m.replace_segments(rows);
                 if m.title.starts_with("Réunion du ") && m.items.iter().any(|v| v.kind == "segment")
                 {
                     let original = m.title.clone();
@@ -396,6 +394,10 @@ impl Studio {
         } else {
             self.mini
         };
+        ensure!(
+            host::free_space(&self.root) != Some(0),
+            "Moins de 1 Go disponible. Libère de l’espace avant la capture."
+        );
         fs::create_dir_all(self.root.join("medias")).context("Dossier médias inaccessible")?;
         let [mic_err, pc_err] = capture::diagnose(self.mic, self.pc)?;
         let mic = self.mic && mic_err.is_none();

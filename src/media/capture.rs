@@ -526,6 +526,7 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
         }
     }
     control.started.store(true, Ordering::Release);
+    let mut last_space = 0;
     let mut was_muted = false;
     loop {
         let stop = control.stop.load(Ordering::Acquire);
@@ -534,6 +535,12 @@ fn run(path: &Path, mic: bool, pc: bool, control: &Control, video: &AtomicU64) -
         let now = clock.now()?;
         let was_paused = timeline.pause.is_some();
         let current = timeline.position(now, paused);
+        if current > last_space + RATE * 15 {
+            last_space = current;
+            if path.parent().and_then(crate::host::free_space) == Some(0) {
+                control.stop.store(true, Ordering::Release);
+            }
+        }
         for (k, t) in taps.iter_mut().enumerate() {
             // Drain the driver on resume so the tail of a muted packet
             // cannot leak into the first packet heard after unmuting.

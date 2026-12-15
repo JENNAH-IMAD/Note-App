@@ -268,6 +268,41 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
                 self.save()?;
                 self.status = format!("{count} réunion(s) en file");
             }
+            "tray" => {
+                ensure!(host::tray(h, true), "Zone de notification indisponible.");
+                unsafe {
+                    host::show(h, false);
+                    host::show(mini, false);
+                }
+            }
+            "orphans" => {
+                let root = self.root.clone();
+                let paths: Vec<_> = self
+                    .store
+                    .meetings
+                    .iter()
+                    .filter_map(|m| m.media.clone())
+                    .collect();
+                self.job(move |_, _| {
+                    let mut list = vec![];
+                    for entry in fs::read_dir(root.join("medias"))? {
+                        let f = entry?.path();
+                        if f.extension().is_some_and(|e| e == "wav")
+                            && f.file_stem().is_some_and(|s| {
+                                s.to_string_lossy()
+                                    .chars()
+                                    .all(|c| c.is_ascii_digit() || c == '-')
+                            })
+                            && !paths.contains(&f)
+                            && !paths.contains(&f.with_extension("mp4"))
+                            && f.metadata()?.len() > 44
+                        {
+                            list.push(f);
+                        }
+                    }
+                    Ok(Done::Recovered(list))
+                });
+            }
             "diagnose" => {
                 let [mic, pc] = capture::diagnose(true, true)?;
                 let storage = capture::check_storage(&self.root.join("medias"))
@@ -545,7 +580,20 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                         .unwrap_or_default()
                         .to_string_lossy()
                         .to_lowercase();
-                    if ["txt", "vtt", "srt", "md"].contains(&ext.as_str()) {
+                    if ext == "ics" {
+                        ensure!(path.metadata()?.len() < 10_000_000, "Calendrier volumineux");
+                        let mut count = 0;
+                        for m in calendar::parse(&fs::read_to_string(path)?)? {
+                            if !self.store.meetings.iter().any(|v| v.id == m.id) {
+                                self.store.meetings.insert(0, m);
+                                count += 1;
+                            }
+                        }
+                        self.save()?;
+                        self.select(0);
+                        self.page = Page::Home;
+                        self.status = format!("{count} réunion(s) importée(s)");
+                    } else if ["txt", "vtt", "srt", "md"].contains(&ext.as_str()) {
                         ensure!(
                             path.metadata()?.len() < 10_000_000,
                             "Fichier texte trop volumineux."
@@ -752,8 +800,12 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                             Ok(Done::Ok(format!("Exporté · {}", path.display())))
                         })
                     } else {
-                        data::export(&self.store, i, &path, param)?;
-                        self.status = format!("Exporté · {}", path.display());
+                        let snapshot = self.store.clone();
+                        let kind = param.to_string();
+                        self.job(move |_, _| {
+                            data::export(&snapshot, i, &path, &kind)?;
+                            Ok(Done::Ok(format!("Exporté · {}", path.display())))
+                        });
                     }
                 }
             }

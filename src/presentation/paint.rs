@@ -445,16 +445,18 @@ impl Canvas {
         self.glyphs([x, y, w, h + 3], s, size, true, INK, flags, false);
         h
     }
-    pub fn png(&self, path: &Path) -> anyhow::Result<()> {
+    pub(crate) fn pixels(&self) -> Vec<u8> {
         unsafe {
             GdiFlush();
         }
         let buf =
             unsafe { std::slice::from_raw_parts(self.ptr, self.sw as usize * self.sh as usize) };
-        let rgb: Vec<_> = buf
-            .iter()
+        buf.iter()
             .flat_map(|v| [(v >> 16) as u8, (v >> 8) as u8, *v as u8])
-            .collect();
+            .collect()
+    }
+    pub fn png(&self, path: &Path) -> anyhow::Result<()> {
+        let rgb = self.pixels();
         let mut enc = png::Encoder::new(
             std::io::BufWriter::new(std::fs::File::create(path)?),
             self.sw as u32,

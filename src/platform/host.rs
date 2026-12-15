@@ -38,6 +38,22 @@ pub fn free_space(root: &std::path::Path) -> Option<u64> {
     let ok = unsafe { GetDiskFreeSpaceExW(path.as_ptr(), &mut available, null_mut(), null_mut()) };
     (ok != 0).then_some(available / 1_000_000_000)
 }
+const TRAY_MESSAGE: u32 = WM_APP + 19;
+pub fn tray(h: HWND, add: bool) -> bool {
+    use windows_sys::Win32::UI::Shell::*;
+    unsafe {
+        let mut data: NOTIFYICONDATAW = zeroed();
+        data.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+        data.hWnd = h;
+        data.uID = 1;
+        data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        data.uCallbackMessage = TRAY_MESSAGE;
+        data.hIcon = LoadIconW(GetModuleHandleW(null()), IDI_APPLICATION);
+        let tip = wide("Appel Studio · Rappels actifs");
+        data.szTip[..tip.len()].copy_from_slice(&tip);
+        Shell_NotifyIconW(if add { NIM_ADD } else { NIM_DELETE }, &data) != 0
+    }
+}
 pub fn queue(id: String) {
     COMMANDS.with(|q| q.borrow_mut().push_back(id));
 }
@@ -381,6 +397,13 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             });
             0
         }
+        TRAY_MESSAGE => {
+            if matches!(l as u32, WM_LBUTTONUP | WM_RBUTTONUP) {
+                tray(h, false);
+                queue("open".into());
+            }
+            0
+        }
         WM_HOTKEY => {
             with(|s| {
                 if s.rec.is_some() {
@@ -568,24 +591,30 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         _ => DefWindowProcW(h, m, w, l),
     }
 }
+pub struct Instance(HANDLE);
+impl Drop for Instance {
+    fn drop(&mut self) {
+        unsafe {
+            CloseHandle(self.0);
+        }
+    }
+}
+pub fn acquire_instance() -> anyhow::Result<Instance> {
+    unsafe {
+        let handle = CreateMutexW(null(), 0, wide("Local\\AppelStudio.Rust.v1").as_ptr());
+        if handle.is_null() {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        let exists = GetLastError() == ERROR_ALREADY_EXISTS;
+        let instance = Instance(handle);
+        anyhow::ensure!(!exists, "Appel Studio est déjà ouvert.");
+        Ok(instance)
+    }
+}
 pub fn run(mut s: Studio) -> anyhow::Result<()> {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let inst = GetModuleHandleW(null());
-        let guard = CreateMutexW(
-            null(),
-            0,
-            wide(if cfg!(test) {
-                "AppelStudio.Test"
-            } else {
-                "Local\\AppelStudio.Rust.v1"
-            })
-            .as_ptr(),
-        );
-        if guard.is_null() || GetLastError() == ERROR_ALREADY_EXISTS {
-            message(null_mut(), "Appel Studio est déjà ouvert.");
-            return Ok(());
-        }
         let icon = LoadIconW(inst, IDI_APPLICATION);
         for editor in [false, true] {
             let class = if editor {
@@ -770,11 +799,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
         } else if !cfg!(test) {
             show(main, true)
         }
-        if !cfg!(test) {
-            for (id, key) in [(97, 77), (98, 80)] {
-                RegisterHotKey(main, id, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, key);
-            }
-        }
+        let mut shortcuts = false;
         let mut msg = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
             if !inline::key(&msg) {
@@ -798,16 +823,37 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     if dialog::DARK_MODE.replace(s.store.prefs.dark) != s.store.prefs.dark {
                         frame(main);
                     }
+                    if !cfg!(test) && shortcuts != s.rec.is_some() {
+                        shortcuts = s.rec.is_some();
+                        for (id, key) in [(97, 77), (98, 80)] {
+                            if shortcuts {
+                                if RegisterHotKey(
+                                    main,
+                                    id,
+                                    MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
+                                    key,
+                                ) == 0
+                                {
+                                    s.status =
+                                        "Raccourci indisponible. Utilisez les boutons de capture."
+                                            .into();
+                                }
+                            } else {
+                                UnregisterHotKey(main, id);
+                            }
+                        }
+                    }
                     s.key_focus.clear();
                     redraw(main);
                     redraw(mini);
                 });
             }
         }
+        tray(main, false);
         KillTimer(main, 1);
         DestroyWindow(mini);
         DestroyWindow(main);
-        CloseHandle(guard);
+
         Ok(())
     }
 }

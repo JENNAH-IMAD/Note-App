@@ -79,3 +79,7 @@ Les dix échanges locaux sont conservés dans la ligne messages. Le moteur lexic
 ### Phase 6 — Accueil et consultation des preuves
 
 Rendu des vignettes 160 × 90 via StretchDIBits. Les images s’ouvrent dans la visionneuse du poste. Suppression individuelle du fichier dans le dossier médias. Vérification visuelle sur données fictives en thèmes clair et sombre.
+
+### Phase 7 — Fiabilité, exports et installation Windows
+
+Le mutex Windows précède le chargement de la bibliothèque réelle. Le mode de démonstration utilise un dossier temporaire. Les raccourcis globaux suivent l’état de capture. calendar.rs lit les VEVENT simples et écrit les VTODO. pdf.rs encode les pages GDI en images compressées. Le workflow Windows produit des artefacts et empreintes SHA-256. Le script Inno Setup cible le profil utilisateur. Consulter [le bilan des tests et limites](docs/LIVRAISON.md).

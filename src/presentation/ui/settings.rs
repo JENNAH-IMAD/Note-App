@@ -177,6 +177,20 @@ impl Studio {
             &format!("Compte rendu · minimum {} mots", p.minimum),
             0,
         );
+        y += 48;
+        c.button(
+            "orphans",
+            [x, y, size, 34],
+            "Retrouver les WAV sans réunion après une interruption",
+            0,
+        );
+        y += 48;
+        c.button(
+            "tray",
+            [x, y, size, 34],
+            "Masquer dans la zone de notification et garder les rappels actifs",
+            2,
+        );
         y + 56
     }
 }

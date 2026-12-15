@@ -50,6 +50,7 @@ enum Event {
     Partial(String),
 }
 enum Done {
+    Recovered(Vec<PathBuf>),
     Text(Vec<Evidence>, bool),
     Brief(ai::Brief),
     Answer(Exchange),
@@ -164,7 +165,10 @@ fn run() -> Result<()> {
         .filter(|s| s == "--preview")
         .and_then(|_| std::env::args().nth(2));
     let tmp = tempfile::tempdir()?;
-    let root = if cfg!(test) || preview.is_some() {
+    // Acquire before touching the real library, including its first migration.
+    let isolated = cfg!(test) || preview.is_some();
+    let _instance = (!isolated).then(host::acquire_instance).transpose()?;
+    let root = if isolated {
         tmp.path().join("test")
     } else {
         let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Dossier local absent")?)

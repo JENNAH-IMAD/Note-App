@@ -1,0 +1,27 @@
+# Bilan local · Appel Studio 1.2.1
+
+Le 15 décembre 2026. Les sept phases ont donné lieu à des modifications vérifiées. La recette complète sur matériel reste ouverte. Voir aussi [l’audit préalable](AUDIT.md).
+
+| Phase | Livré et contrôlé | Limite et prochaine vérification |
+| --- | --- | --- |
+| 1 · Bibliothèque | SQLite WAL et FTS5, sauvegarde et restauration séparée. Migration de 500 réunions fictives, vérification des liens, corruption détectée et ZIP relu. | Certaines lignes restent des documents JSON. Mesurer la latence des sauvegardes et recherches synchrones sur une grosse bibliothèque. Chiffrement et rétention automatique restent à ajouter. |
+| 2 · Audio | Mixage, pistes séparées, file de transcription, segments, seuil avant synthèse. Tests locaux des médias et des citations. | Les noms de canaux ne distinguent pas les personnes sur une même piste. Tester le décalage réel, les changements de langue et les performances Whisper. Le titre reprend les premiers mots. Chapitres automatiques, résumé détaillé et confiance par élément restent incomplets. |
+| 3 · Écran | Capture manuelle ou automatique, repères, détection de changements, OCR Windows. Le test local a lu 48200 sur une image générée en mémoire. | Les exclusions par titre ne garantissent pas la confidentialité des fenêtres superposées. Tester le partage réel, les langues OCR, le masquage et les autres moteurs. Pas de modèle de vision. |
+| 4 · Tâches | Validation, fusion, refus, correction, dates relatives et statuts. Tests trilingues, conflits et régénération. | Vérifier les reformulations proches et les cas ambigus à la main. Compléter les sous-tâches et le rapprochement des responsables. |
+| 5 · Historique | Projet et série par nom, recherche lexicale, dix échanges conservés. Relecture après redémarrage simulé et recherche du montant OCR. | Pas de recherche sémantique. Vérifier les homonymes et la navigation depuis les citations sur plusieurs projets réels. |
+| 6 · Interface | Accueil, validation, chronologie, captures, écoute par extrait, Mini Studio. Rendus Windows examinés sur données fictives, y compris l’arabe. | Le brief affiche au plus six extraits par catégorie. Les risques sont repérés par mots-clés. Compléter la lecture synchronisée à vitesse variable, les filtres, le clavier et UI Automation. |
+| 7 · Distribution | Calendrier, PDF, ZIP, JSON, mode notification, récupération manuelle des WAV, installateur Inno Setup compilé. Tests de calendrier et de structure PDF. | Tester installation et désinstallation sur une machine vierge, panne en capture et récurrences ICS. Pas de signature, de mise à jour automatique ni de release distante. La licence de redistribution reste à choisir par le propriétaire. |
+
+## Recette reproductible
+
+- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 47 tests réussis et 54 images produites.
+- Le test OCR facultatif a été exécuté séparément avec succès. Voir [le guide](../CONTRIBUTING.md).
+- `synthetic_meeting_review_and_reload` injecte trois segments en français, anglais et darija sur une durée logique de dix minutes. Il utilise une réponse de modèle simulée. Il vérifie le rattachement du repère et de la capture, la validation, le vendredi 18 décembre depuis le lundi 14, une échéance vide, le lendemain en darija, les statuts après régénération, la recherche et la persistance.
+- Ce test ne fait pas tourner Whisper ni Ollama. Il ne remplace pas un corpus audio de référence, une mesure de taux d’erreur ou une réunion de dix minutes avec micro, sortie PC et écran. La bibliothèque personnelle n’a pas servi aux tests.
+
+## Installation et retour arrière
+
+1. Quitter Appel Studio, y compris dans la zone de notification. Copier le dossier `%LOCALAPPDATA%\AppelStudio` dans un emplacement privé.
+2. Vérifier le SHA-256 du fichier téléchargé avec `Get-FileHash` et le comparer au manifeste fourni séparément. Installer ou utiliser l’exécutable portable.
+3. Contrôler les pages, les réunions, les statuts et les médias. Créer une sauvegarde ZIP dans Paramètres. Les sauvegardes et exports peuvent contenir des chemins locaux et des informations sensibles.
+4. En cas de problème, quitter l’application et conserver le nouveau dossier séparément avant de remettre la copie antérieure et l’ancien exécutable. Les modifications faites après la migration ne seront pas présentes dans l’ancien JSON.

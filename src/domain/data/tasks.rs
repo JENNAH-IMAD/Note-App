@@ -46,15 +46,14 @@ fn manual_tasks_survive_regeneration() {
 }
 impl Meeting {
     pub fn source(&self, a: &Action) -> Option<&Evidence> {
-        if a.evidence.is_empty() {
+        self.quoted_segment(&a.evidence)
+    }
+    pub fn quoted_segment(&self, quote: &str) -> Option<&Evidence> {
+        if quote.trim().is_empty() {
             return None;
         }
         let mut matches = self.items.iter().filter(|v| {
-            v.kind == "segment"
-                && v.corrected
-                    .as_ref()
-                    .unwrap_or(&v.text)
-                    .contains(&a.evidence)
+            v.kind == "segment" && v.corrected.as_ref().unwrap_or(&v.text).contains(quote)
         });
         let first = matches.next()?;
         matches.next().is_none().then_some(first)

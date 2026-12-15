@@ -184,7 +184,7 @@ impl Studio {
                 y + 15,
                 cw - 50,
                 if preview.is_empty() {
-                    &description
+                    "Notes de réunion"
                 } else {
                     preview.lines().next().unwrap_or_default()
                 },

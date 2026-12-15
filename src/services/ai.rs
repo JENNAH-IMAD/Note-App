@@ -1054,3 +1054,88 @@ fn isolated_subscribe_is_not_an_assignment() {
     assert!(b.actions.is_empty() && b.decisions.is_empty() && !mismatch(&b.summary, "fr"));
     assert!(isolated_promo("اشتركوا في القناة\nSara confirme le devis.", "fr").is_none());
 }
+#[test]
+fn synthetic_meeting_review_and_reload() -> Result<()> {
+    use crate::data::{self, uid, Evidence, Meeting, Store};
+    let tmp = tempfile::tempdir()?;
+    let mut store = Store::load(tmp.path())?;
+    let mut m = Meeting {
+        id: uid(),
+        uuid: uid(),
+        title: "Budget Atlas".into(),
+        project: "Atlas".into(),
+        date: "2026-12-14".into(),
+        duration_ms: 600000,
+        ..Default::default()
+    };
+    let quotes = [
+        "Je livrerai le devis vendredi prochain",
+        "I will send the report",
+        "غادي نوجد العرض غدا",
+    ];
+    let rows: Vec<_> = quotes
+        .iter()
+        .enumerate()
+        .map(|(i, q)| Evidence {
+            id: uid(),
+            kind: "segment".into(),
+            text: q.to_string(),
+            start: 60000 + i as u64 * 120000,
+            speaker: if i == 0 { "Moi" } else { "Interlocuteurs" }.into(),
+            ..Default::default()
+        })
+        .collect();
+    m.items.push(Evidence {
+        id: uid(),
+        kind: "capture".into(),
+        start: 62000,
+        text: "Budget 48200 EUR".into(),
+        links: vec!["task".into()],
+        ..Default::default()
+    });
+    m.items.push(Evidence {
+        id: uid(),
+        kind: "repère".into(),
+        start: 181000,
+        ..Default::default()
+    });
+    m.replace_segments(rows.clone());
+    m.replace_segments(rows);
+    assert_eq!(m.items[0].links, ["task", &m.items[2].id]);
+    assert_eq!(m.items[1].links, [m.items[3].id.as_str()]);
+    let actions: Vec<_> = quotes
+        .iter()
+        .map(|q| json!({"title":q,"evidence":q}))
+        .collect();
+    let raw = json!({"summary":"Point budget","actions":actions});
+    let mut b = validate(&raw, &m.transcript, &m.date, "mix", "")?;
+    let mut second = b.clone();
+    m.propose(&mut b);
+    assert_eq!(m.proposals.len(), 3);
+    assert_eq!(m.proposals[0].due.as_deref(), Some("2026-12-18"));
+    assert_eq!(m.proposals[1].due, None);
+    assert_eq!(m.proposals[2].due.as_deref(), Some("2026-12-15"));
+    for i in 0..3 {
+        assert_eq!(m.source(&m.proposals[0]).unwrap().start, 60000 + i * 120000);
+        m.decide(0, true)?;
+    }
+    m.statuses.insert(data::key(&m.manual[0]), "Terminé".into());
+    m.propose(&mut second);
+    assert!(m.proposals.is_empty());
+    m.brief = Some(b);
+    store.messages.push(crate::Exchange {
+        question: "Budget ?".into(),
+        answer: "48200 EUR".into(),
+        passages: "Budget Atlas".into(),
+    });
+    store.meetings.insert(0, m);
+    store.save(tmp.path())?;
+    let loaded = Store::load(tmp.path())?;
+    let m = &loaded.meetings[0];
+    assert_eq!(data::search(tmp.path(), "48200")?, vec![0]);
+    assert_eq!(data::status(m, &m.manual[0]), "Terminé");
+    assert_eq!(data::status(m, &m.manual[1]), "À suivre");
+    assert_eq!(loaded.messages[0].answer, "48200 EUR");
+    assert_eq!(m.project, "Atlas");
+    Ok(())
+}

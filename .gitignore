@@ -19,3 +19,11 @@ medias/
 *.mkv
 *.srt
 audio-result.txt
+*.db
+*.db-shm
+*.db-wal
+/avant-sqlite/
+*.pfx
+*.p12
+*.pem
+*.key

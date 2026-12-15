@@ -488,6 +488,43 @@ pub fn export(store: &Store, selected: usize, dest: &Path, kind: &str) -> Result
         .unwrap_or("")
         .to_lowercase();
     match kind {
+        "ics" => f.write_all(super::calendar::export(store).as_bytes())?,
+        "pdf" => crate::presentation::pdf::render(
+            f.as_file_mut(),
+            &plain(&report(store, selected, "docx")?, false),
+        )?,
+        "json" => serde_json::to_writer_pretty(f.as_file_mut(), &store.meetings[selected])?,
+        "zip" => {
+            let m = &store.meetings[selected];
+            let mut zip = ZipWriter::new(f.as_file_mut());
+            let options = SimpleFileOptions::default().large_file(true);
+            zip.start_file("reunion.json", options)?;
+            serde_json::to_writer_pretty(&mut zip, m)?;
+            zip.start_file("transcription.txt", options)?;
+            zip.write_all(m.transcript.as_bytes())?;
+            if m.brief.is_some() {
+                zip.start_file("brief.md", options)?;
+                zip.write_all(plain(&report(store, selected, "md")?, true).as_bytes())?;
+            }
+            for (i, path) in m
+                .media
+                .iter()
+                .chain(m.items.iter().filter_map(|v| v.file.as_ref()))
+                .enumerate()
+            {
+                let ext = path.extension().and_then(|v| v.to_str()).unwrap_or("bin");
+                ensure!(
+                    ext.bytes().all(|v| v.is_ascii_alphanumeric()),
+                    "Extension invalide"
+                );
+                zip.start_file(
+                    format!("medias/{i}.{ext}"),
+                    options.compression_method(zip::CompressionMethod::Stored),
+                )?;
+                std::io::copy(&mut File::open(path)?, &mut zip)?;
+            }
+            zip.finish()?;
+        }
         "xlsx" => excel(f.as_file_mut(), &action_rows(store), l)?,
         "csv" => {
             f.write_all(b"\xef\xbb\xbf")?;

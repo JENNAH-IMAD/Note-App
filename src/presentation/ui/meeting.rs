@@ -14,6 +14,9 @@ impl Studio {
             );
             y += 44;
         }
+        if self.tab == 0 && m.brief.is_some() && !m.demo {
+            y+=c.wrap(left,y,size,"Synthèse IA à vérifier · consulte les citations avant de confirmer les actions et les chiffres.",13,DIM)+12;
+        }
         if self.tab >= 3 {
             return self.journal(c, left, y, size);
         }
@@ -44,6 +47,24 @@ impl Studio {
             } else {
                 &b.language
             });
+            let link = |c: &mut Canvas, row: &data::Evidence, y: i32| {
+                let t = clock(row.start as f64 / 1000.);
+                if let Some(i) = m
+                    .items
+                    .iter()
+                    .position(|r| std::ptr::eq(r, row))
+                    .filter(|_| m.media.is_some())
+                {
+                    c.button(
+                        &format!("evidence:{}:{i}", self.index),
+                        [left, y, 92, 28],
+                        &t,
+                        2,
+                    );
+                } else {
+                    c.txt(left, y + 3, 92, &t, 13, true, DIM);
+                }
+            };
             if self.tab == 0 {
                 let ht = c.measure(size - 36, &b.summary, 16) + 32;
                 c.round(left, y + 4, size, ht, 10, PAPER);
@@ -64,14 +85,96 @@ impl Studio {
                         c.txt(left, y, size, label, 17, true, INK);
                         y += 35;
                         for item in items {
-                            let item = item
-                                .split_once(" — «")
-                                .map_or(item.as_str(), |(title, _)| title);
-                            y += c.wrap(left + 4, y, size - 10, &format!("•   {item}"), 15, INK) + 9
+                            let (title, src) = item.split_once(" — «").map_or(
+                                (item.as_str(), None),
+                                |(title, q)| {
+                                    (title, m.quoted_segment(q.trim_end_matches('»').trim()))
+                                },
+                            );
+                            let pad = if let Some(row) = src {
+                                link(c, row, y);
+                                100
+                            } else {
+                                0
+                            };
+                            y += (c.wrap(
+                                left + pad + 4,
+                                y,
+                                size - pad - 10,
+                                &format!("•   {title}"),
+                                15,
+                                INK,
+                            ) + 9)
+                                .max(36);
                         }
                         y += 5;
                         c.round(left, y, size, 1, 0, FAINT);
                         y += 13;
+                    }
+                }
+                for (label, kind) in [
+                    (l.pick("Repères", "علامات", "Markers"), 0),
+                    (
+                        l.pick("Risques à vérifier", "مخاطر للمراجعة", "Possible risks"),
+                        1,
+                    ),
+                    (
+                        l.pick(
+                            "Chiffres et dates cités",
+                            "الأرقام والتواريخ",
+                            "Numbers and dates",
+                        ),
+                        2,
+                    ),
+                    (l.pick("À l’écran · OCR", "نص الشاشة", "On screen · OCR"), 3),
+                ] {
+                    let mut count = 0;
+                    for row in &m.items {
+                        let text = row.corrected.as_ref().unwrap_or(&row.text);
+                        let include = match kind {
+                            0 => row.kind == "repère",
+                            1 => {
+                                row.kind == "segment"
+                                    && [
+                                        "risque",
+                                        "bloqu",
+                                        "retard",
+                                        "risk",
+                                        "blocked",
+                                        "delay",
+                                        "خطر",
+                                        "تأخير",
+                                    ]
+                                    .iter()
+                                    .any(|w| text.to_lowercase().contains(w))
+                            }
+                            2 => row.kind == "segment" && text.chars().any(char::is_numeric),
+                            _ => row.kind == "capture" && !text.trim().is_empty(),
+                        };
+                        if !include {
+                            continue;
+                        }
+                        if count == 0 {
+                            c.txt(left, y, size, label, 17, true, INK);
+                            y += 35;
+                        }
+                        link(c, row, y);
+                        let mut excerpt: String = text.chars().take(180).collect();
+                        if text.chars().nth(180).is_some() {
+                            excerpt.push('…');
+                        }
+                        if excerpt.is_empty() {
+                            excerpt = row.caption.clone();
+                        }
+                        y +=
+                            (c.wrap(left + 102, y + 3, size - 108, &excerpt, 14, INK) + 16).max(39);
+                        count += 1;
+                        if count == 6 {
+                            break;
+                        }
+                    }
+                    if count > 0 {
+                        y += 10;
                     }
                 }
             }
@@ -155,6 +258,10 @@ impl Studio {
                     15,
                     INK,
                 ) + 10;
+                if let Some(row) = m.source(a) {
+                    link(c, row, y);
+                    y += (c.wrap(left + 102, y + 3, size - 108, &a.evidence, 13, DIM) + 14).max(38);
+                }
             }
             if b.actions.is_empty() && m.proposals.is_empty() && m.manual.is_empty() {
                 c.txt(

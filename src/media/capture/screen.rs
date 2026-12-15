@@ -465,3 +465,29 @@ mod tests {
         assert_eq!(frames(RATE * 60 * 60), 43200);
     }
 }
+#[test]
+#[ignore = "Nécessite une langue OCR installée dans Windows"]
+fn local_slide() -> Result<()> {
+    let mut c = crate::Canvas::new(900, 220, 1.);
+    c.round(0, 0, 900, 220, 0, crate::WHITE);
+    c.txt(
+        30,
+        55,
+        840,
+        "Studio Atlas   Budget 48200 EUR",
+        36,
+        true,
+        crate::INK,
+    );
+    let frame: Vec<_> = c
+        .pixels()
+        .chunks_exact(3)
+        .flat_map(|v| [v[2], v[1], v[0], 255])
+        .collect();
+    let text = ocr(&frame, 900, 220)?;
+    assert!(
+        text.replace(' ', "").contains("48200"),
+        "Lecture de la diapositive fictive incorrecte"
+    );
+    Ok(())
+}

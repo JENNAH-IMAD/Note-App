@@ -1,0 +1,11 @@
+# Journal des modifications
+
+## 1.2.1 · Révision locale du 15 décembre 2026
+
+- Migration de la bibliothèque JSON vers SQLite, index de recherche et sauvegardes avec médias.
+- Pistes audio séparées, file de transcription, captures avec OCR Windows et repères.
+- Validation des engagements, échéances relatives, historique par projet et conservation des échanges locaux.
+- Navigation dans la chronologie, extraits horodatés et tâches issues des captures.
+- Import de réunions ICS, export de tâches ICS, PDF, JSON et ZIP. Icône de notification, installation par utilisateur et contrôles Windows automatisés.
+
+Ferme l’ancienne instance et sauvegarde le dossier de données avant le premier démarrage. Les anciens exécutables 1.2.1 ne lisent pas les changements enregistrés dans SQLite. Voir le [bilan de recette](docs/LIVRAISON.md).

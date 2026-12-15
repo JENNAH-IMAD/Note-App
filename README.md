@@ -1,6 +1,10 @@
 # Appel Studio 1.2.1 • Windows x64
 
-L’[audit technique et le plan de réalisation](docs/AUDIT.md) distinguent les fonctions disponibles des évolutions proposées.
+Consulte le [bilan des sept phases](docs/LIVRAISON.md) et l’[audit initial](docs/AUDIT.md). Ferme l’ancienne instance avant le premier lancement et conserve une copie de ton dossier de données.
+
+![Accueil sur données fictives](docs/images/accueil.png)
+
+![Validation des engagements sur données fictives](docs/images/validation.png)
 
 Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions et la planification des tâches sur Windows. Les notes et les rappels fonctionnent sans modèle d’IA.
 
@@ -79,7 +83,7 @@ Historique des briefs conserve jusqu’à dix versions précédentes par réunio
 3. Choisir Préparer les modèles sur l’accueil ou dans Paramètres. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
 4. Garder Auto • mixte pour des échanges multilingues ou essayer Darija pour une conversation essentiellement marocaine. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
 5. Dans Enregistrer, vérifier micro et son du PC. Utiliser de préférence un casque pour limiter l’écho. La vidéo de l’écran principal est optionnelle. Prévenir les participants et obtenir leur accord. Enregistrer, puis arrêter. Attendre la fin de la transcription et du compte rendu avant de quitter.
-6. Vérifier les citations, les noms et les dates. Montage permet de corriger et de couper des passages. Générer à nouveau le brief après correction. Exporter vers un nouveau fichier. Pour un PDF, ouvrir le DOCX dans un traitement de texte et utiliser Imprimer en PDF.
+6. Vérifier les citations, les noms et les dates. Montage permet de corriger et de couper des passages. Générer à nouveau le brief après correction. Exporter vers un nouveau fichier. Pour un PDF, choisis l’export direct. Le texte est rendu sous forme d’images. Utilise le DOCX pour modifier ou copier le texte.
 
 ## Ce qui reste sur le poste
 
@@ -128,3 +132,7 @@ Mes réunions → Projet regroupe les réunions par nom de projet. Utilise la m�
 ### Accueil et consultation des preuves
 
 Le tableau de bord donne accès aux propositions et aux tâches du jour. Captures affiche les vignettes et le texte OCR. Chrono permet de corriger un segment avant de régénérer le brief. La croix du Mini revient au Studio pendant une capture.
+
+### Fiabilité, exports et installation Windows
+
+Dans Paramètres, masque le Studio dans la zone de notification pour garder les rappels actifs. Quitter le processus arrête les alarmes. Le lancement à l’ouverture de session est facultatif dans l’installateur. Importe un fichier ICS via l’import de média. Les exports proposent les tâches ICS et les réunions en PDF, JSON ou ZIP. Vérifie le contenu avant tout partage. [Guide de contribution](CONTRIBUTING.md) · [Journal des modifications](CHANGELOG.md).

@@ -99,6 +99,7 @@ impl Default for Prefs {
 }
 
 pub mod archive;
+pub mod calendar;
 mod database;
 mod migration;
 mod storage;
@@ -196,6 +197,31 @@ pub(crate) use exports::{export, Lang};
 pub use planning::*;
 pub use retrieval::sources;
 impl Meeting {
+    pub fn replace_segments(&mut self, rows: Vec<Evidence>) {
+        let old: BTreeSet<_> = self
+            .items
+            .iter()
+            .filter(|r| r.kind == "segment")
+            .map(|r| r.id.clone())
+            .collect();
+        self.items.retain(|v| v.kind != "segment");
+        for shot in self
+            .items
+            .iter_mut()
+            .filter(|e| matches!(e.kind.as_str(), "capture" | "repère"))
+        {
+            shot.links.retain(|id| !old.contains(id));
+            if let Some(v) = rows
+                .iter()
+                .min_by_key(|v| v.start.abs_diff(shot.start))
+                .filter(|v| v.start.abs_diff(shot.start) < 15000)
+            {
+                shot.links.push(v.id.clone());
+            }
+        }
+        self.items.extend(rows);
+        self.transcript = self.segment_text();
+    }
     pub fn segment_text(&self) -> String {
         self.items
             .iter()

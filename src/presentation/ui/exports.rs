@@ -3,6 +3,15 @@ impl Studio {
     pub(super) fn exports(&mut self, c: &mut Canvas, x: i32, mut y: i32, size: i32) -> i32 {
         for (title, options) in [
             (
+                "Réunion sélectionnée et calendrier",
+                vec![
+                    ("pdf", "PDF"),
+                    ("json", "JSON"),
+                    ("zip", "Réunion ZIP"),
+                    ("ics", "Tâches ICS"),
+                ],
+            ),
+            (
                 "Compte rendu",
                 vec![
                     ("docx", "Word"),
