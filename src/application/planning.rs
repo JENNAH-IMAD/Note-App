@@ -83,9 +83,11 @@ impl Studio {
         let h = self.main;
         match cmd {
             "planner" | "kanban" => {
+                self.page = Page::Tasks;
                 self.detail = None;
                 self.scroll = 0;
                 self.planner = match param {
+                    "review" => Planner::Review,
                     "calendar" => Planner::Calendar,
                     "notes" => Planner::Notes,
                     "board" => Planner::Board,

@@ -181,7 +181,37 @@ impl Studio {
         y = notes(c, [x, y, w], &p.notes, "plan");
         if !a.evidence.is_empty() {
             y += 15;
-            y += c.wrap(x, y, w, &format!("Source · {}", a.evidence), 14, DIM);
+            y += c.wrap(x, y, w, &format!("Source · {}", a.evidence), 14, DIM) + 10;
+            if let Some(v) = m.source(a) {
+                let idx = m.items.iter().position(|item| item.id == v.id).unwrap();
+                c.button(
+                    &format!("evidence:{mi}:{idx}"),
+                    [x, y, 160, 32],
+                    &format!("Écouter · {}", clock(v.start as f64 / 1000.)),
+                    2,
+                );
+                y += 44;
+                for image in m
+                    .items
+                    .iter()
+                    .filter(|e| e.kind == "capture" && e.links.contains(&v.id))
+                {
+                    c.txt(
+                        x,
+                        y,
+                        w,
+                        &format!(
+                            "Capture · {} · {}",
+                            clock(image.start as f64 / 1000.),
+                            image.text
+                        ),
+                        14,
+                        false,
+                        DIM,
+                    );
+                    y += 28;
+                }
+            }
         }
         y
     }

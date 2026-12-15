@@ -64,6 +64,7 @@ struct Exchange {
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Planner {
+    Review,
     List,
     Board,
     Calendar,
@@ -320,6 +321,18 @@ fn run() -> Result<()> {
                 c.png(&p.join(format!("{id}-{w}.png")))?
             }
         }
+        s.page = Page::Tasks;
+        s.planner = Planner::Review;
+        let mut m = Meeting {
+            title: "Point hebdomadaire".into(),
+            ..Default::default()
+        };
+        m.propose(&mut example("fr"));
+        s.store.meetings.push(m);
+        let mut sample = Canvas::new(930, 610, 1.);
+        s.draw(&mut sample);
+        sample.png(&p.join("Validation.png"))?;
+        s.store.meetings.pop();
         s.planner = Planner::Board;
         s.page = Page::Tasks;
         s.compact = true;

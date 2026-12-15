@@ -134,7 +134,26 @@ impl Studio {
                     }
                 }
             }
-            if b.actions.is_empty() {
+            if !m.proposals.is_empty() {
+                c.button(
+                    "planner:review",
+                    [left, y, size, 34],
+                    &format!("{} proposition(s) à valider", m.proposals.len()),
+                    1,
+                );
+                y += 46;
+            }
+            for a in &m.manual {
+                y += c.wrap(
+                    left,
+                    y,
+                    size,
+                    &format!("{} · {}", a.title, status(m, a)),
+                    15,
+                    INK,
+                ) + 10;
+            }
+            if b.actions.is_empty() && m.proposals.is_empty() && m.manual.is_empty() {
                 c.txt(
                     left,
                     y,

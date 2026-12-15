@@ -5,6 +5,17 @@ pub struct Revision {
     pub brief: Brief,
 }
 impl Meeting {
+    pub fn preserve_accepted(&mut self) {
+        if let Some(brief) = &self.brief {
+            if !self.demo {
+                for a in &brief.actions {
+                    if !self.manual.iter().any(|v| key(v) == key(a)) {
+                        self.manual.push(a.clone());
+                    }
+                }
+            }
+        }
+    }
     pub fn replace_brief(&mut self, next: Option<Brief>) {
         if let Some(brief) = self.brief.take() {
             self.history.insert(
@@ -21,7 +32,12 @@ impl Meeting {
     pub fn restore(&mut self, index: usize) -> Result<()> {
         ensure!(index < self.history.len(), "Version introuvable");
         let revision = self.history.remove(index);
-        self.replace_brief(Some(revision.brief));
+        let mut b = revision.brief;
+        if !self.demo {
+            self.preserve_accepted();
+            b.actions.clear();
+        }
+        self.replace_brief(Some(b));
         Ok(())
     }
 }

@@ -159,11 +159,9 @@ pub fn key(a: &Action) -> String {
     format!("{}:{}:{}", owner.len(), owner, canonical(&a.title))
 }
 pub fn status(m: &Meeting, a: &Action) -> String {
-    if let Some(s) = m.statuses.get(&key(a)) {
-        return s.clone();
-    }
-    if crate::ai::waiting(&a.evidence) {
-        return "En attente".into();
+    let state = m.statuses.get(&key(a)).map(String::as_str).unwrap_or("");
+    if state == "Terminé" {
+        return state.into();
     }
     let late = a
         .due
@@ -172,6 +170,10 @@ pub fn status(m: &Meeting, a: &Action) -> String {
         .is_some_and(|d| d < Local::now().date_naive());
     if late {
         "En retard".into()
+    } else if !state.is_empty() && state != "En retard" {
+        state.into()
+    } else if crate::ai::waiting(&a.evidence) {
+        "En attente".into()
     } else {
         "À suivre".into()
     }

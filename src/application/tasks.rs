@@ -3,6 +3,91 @@ impl Studio {
     pub(super) fn task_command(&mut self, cmd: &str, param: &str) -> Result<()> {
         let h = self.main;
         match cmd {
+            "review" => {
+                let (mi, j) = param.split_once(':').context("Proposition")?;
+                let m = self
+                    .store
+                    .meetings
+                    .get_mut(mi.parse::<usize>()?)
+                    .context("Réunion")?;
+                if j == "all" {
+                    if host::confirm(
+                        h,
+                        "Accepter les propositions sans doublon de cette réunion ?",
+                    ) {
+                        for k in (0..m.proposals.len()).rev() {
+                            if !m.duplicate(&m.proposals[k]) {
+                                m.decide(k, true)?;
+                            }
+                        }
+                    }
+                } else {
+                    let j: usize = j.parse()?;
+                    let mut a = m.proposals.get(j).context("Proposition")?.clone();
+                    match host::choose(
+                        h,
+                        &[
+                            "Accepter",
+                            "Modifier avant validation",
+                            "Rejeter",
+                            "Fusionner avec une tâche",
+                        ],
+                        None,
+                    ) {
+                        Some(0) => m.decide(j, true)?,
+                        Some(1) => {
+                            let Some(title) = host::input(h, "Titre", &a.title, false) else {
+                                return Ok(());
+                            };
+                            ensure!(!title.trim().is_empty(), "Titre requis");
+                            let Some(owner) = host::input(h, "Responsable", &a.owner, false) else {
+                                return Ok(());
+                            };
+                            let Some(date) = host::input(
+                                h,
+                                "Échéance facultative · AAAA-MM-JJ",
+                                a.due.as_deref().unwrap_or(""),
+                                false,
+                            ) else {
+                                return Ok(());
+                            };
+                            a.title = title;
+                            a.owner = owner;
+                            a.due = if date.trim().is_empty() {
+                                None
+                            } else {
+                                Some(date.trim().parse::<chrono::NaiveDate>()?.to_string())
+                            };
+                            m.proposals[j] = a;
+                        }
+                        Some(2) => m.decide(j, false)?,
+                        Some(3) => {
+                            ensure!(
+                                !m.manual.is_empty(),
+                                "Aucune tâche acceptée dans cette réunion."
+                            );
+                            let labels: Vec<_> =
+                                m.manual.iter().map(|v| v.title.as_str()).collect();
+                            if let Some(k) = host::choose(h, &labels, None) {
+                                let target = &mut m.manual[k];
+                                if target.evidence.is_empty() {
+                                    target.evidence.clone_from(&a.evidence);
+                                } else if target.evidence != a.evidence {
+                                    m.plans
+                                        .entry(key(target))
+                                        .or_default()
+                                        .notes
+                                        .log
+                                        .push_str(&format!("\n{}", a.evidence));
+                                }
+                                m.decide(j, false)?;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                self.save()?;
+            }
             "add-task" => {
                 let meetings: Vec<_> = self
                     .store
@@ -153,7 +238,6 @@ impl Studio {
                     "Relance",
                     "Terminé",
                     "À vérifier",
-                    "En retard",
                 ];
                 let next = if cmd == "done" {
                     if status == "Terminé" {

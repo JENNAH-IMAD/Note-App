@@ -496,6 +496,7 @@ self.tab=0; self.scroll=0;
                             m.items.retain(|v| v.kind != "segment");
                             m.transcript = t;
                             m.clips = edit::clips(&m.transcript);
+                            m.preserve_accepted();
                             m.replace_brief(None);
                             self.select(i)
                         }
@@ -537,6 +538,22 @@ self.tab=0; self.scroll=0;
                         .unwrap_or(0);
                     self.scroll = (self.clip as i32 * 78).min(self.max_scroll)
                 }
+            }
+            "evidence" => {
+                let (mi, j) = param.split_once(':').context("Source")?;
+                let m = &self.store.meetings[mi.parse::<usize>()?];
+                let v = m
+                    .items
+                    .get(j.parse::<usize>()?)
+                    .context("Source indisponible")?;
+                let start = v.start as f64 / 1000.;
+                let end = v.end.map_or(start + 10., |ms| ms as f64 / 1000.);
+                let media = m.media.clone().context("Média absent")?;
+                let ff = self.ff.clone();
+                self.job(move |_, _| {
+                    edit::play(&media, start, end, ff.as_deref())?;
+                    Ok(Done::Ok("Extrait lu".into()))
+                });
             }
             "play" | "listen" | "full" => {
                 let m = self.m();
@@ -610,11 +627,14 @@ self.tab=0; self.scroll=0;
                         self.history.remove(0);
                     }
                     self.redo.clear();
+                    m.preserve_accepted();
                     m.replace_brief(None);
                 }
                 self.status = "Montage enregistré · génère à nouveau le brief.".into();
             }
-            "add-task" | "manage" | "status" | "done" => self.task_command(cmd, param)?,
+            "review" | "add-task" | "manage" | "status" | "done" => {
+                self.task_command(cmd, param)?
+            }
             "export" => {
                 let ext = match param {
                     "week" | "agenda" | "direction" => "docx",

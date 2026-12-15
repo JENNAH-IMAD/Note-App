@@ -190,6 +190,7 @@ impl Studio {
                 m.items.extend(rows);
                 m.transcript = m.segment_text();
                 m.clips = edit::clips(&m.transcript);
+                m.preserve_accepted();
                 m.replace_brief(None);
                 self.select(i);
                 self.page = Page::Home;
@@ -202,7 +203,9 @@ impl Studio {
                     self.analyze()
                 }
             }
-            Done::Brief(b) => {
+            Done::Brief(mut b) => {
+                self.store.meetings[i].preserve_accepted();
+                self.store.meetings[i].propose(&mut b);
                 self.store.meetings[i].replace_brief(Some(b));
                 self.index = i;
                 self.page = Page::Home;

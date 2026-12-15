@@ -9,11 +9,12 @@ impl Studio {
             ("board", "Kanban", Planner::Board),
             ("calendar", "Calendrier", Planner::Calendar),
             ("notes", "Notes", Planner::Notes),
+            ("review", "À valider", Planner::Review),
         ];
         let mut offset = x;
         c.round(x, y + 39, size, 1, 0, FAINT);
         for (i, (id, label, mode)) in tabs.into_iter().enumerate() {
-            let tw = [87, 100, 117, 87][i];
+            let tw = [79, 94, 111, 80, 103][i];
             let selected = self.planner == mode;
             let hot = c.hit(&format!("planner:{id}"), [offset, y, tw, 38]);
             if hot {
@@ -21,7 +22,7 @@ impl Studio {
             }
             let fg = if selected || hot { INK } else { DIM };
             c.symbol(
-                ["table", "board", "home", "book"][i],
+                ["table", "board", "calendar", "book", "tasks"][i],
                 [offset + 14, y + 17],
                 16,
                 fg,
@@ -39,6 +40,74 @@ impl Studio {
             1,
         );
         y += 50;
+        if self.planner == Planner::Review {
+            let mut empty = true;
+            for (i, m) in self
+                .store
+                .meetings
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| !m.proposals.is_empty())
+            {
+                empty = false;
+                c.txt(x, y + 4, size - 165, &m.title, 18, true, INK);
+                c.button(
+                    &format!("review:{i}:all"),
+                    [x + size - 155, y, 155, 32],
+                    "Accepter le lot",
+                    2,
+                );
+                y += 46;
+                for (j, a) in m.proposals.iter().enumerate() {
+                    c.txt(x, y, size - 140, &a.title, 16, true, INK);
+                    c.button(
+                        &format!("review:{i}:{j}"),
+                        [x + size - 130, y, 130, 32],
+                        "Examiner",
+                        1,
+                    );
+                    y += 27;
+                    c.txt(
+                        x,
+                        y,
+                        size - 144,
+                        &format!(
+                            "{} · {}{}",
+                            a.owner,
+                            a.due.as_deref().unwrap_or("Sans date"),
+                            if m.duplicate(a) {
+                                " · Doublon possible"
+                            } else {
+                                ""
+                            }
+                        ),
+                        14,
+                        false,
+                        DIM,
+                    );
+                    y += 28;
+                    y += c.wrap(x, y, size, &format!("« {} »", a.evidence), 14, DIM) + 10;
+                    if let Some(v) = m.source(a) {
+                        c.button(
+                            &format!(
+                                "evidence:{i}:{}",
+                                m.items.iter().position(|e| e.id == v.id).unwrap()
+                            ),
+                            [x, y, 142, 30],
+                            &format!("Écouter · {}", clock(v.start as f64 / 1000.)),
+                            2,
+                        );
+                        y += 37;
+                    }
+                    c.round(x, y, size, 1, 0, FAINT);
+                    y += 18;
+                }
+            }
+            if empty {
+                y+=c.wrap(x,y,size,"Aucune proposition en attente. Les engagements extraits des prochains briefs apparaîtront ici.",15,DIM);
+            }
+            return y + 25;
+        }
         if self.planner == Planner::Notes {
             return super::planning::notes(c, [x, y, size], &self.store.notebook, "notebook");
         }

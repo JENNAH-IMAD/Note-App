@@ -116,3 +116,7 @@ Avec les deux sources actives, deux WAV supplémentaires conservent séparément
 ### Captures et repères
 
 Dans Enregistrer, Images propose quatre modes. Par défaut le mode manuel demande confirmation. Ctrl+Maj+M crée un repère et Ctrl+Maj+P demande une image pendant une capture. Les exclusions détectent des titres de fenêtres pour les PNG de réunion, sans garantie de masquage des notifications ou de la vidéo. L’OCR utilise les langues installées dans Windows.
+
+### Validation des engagements
+
+Mes tâches → À valider permet d’accepter, corriger, rejeter, fusionner ou accepter un lot sans doublon détecté. La date absente reste vide. Un conflit de date est à relire. Les tâches terminées ne sont jamais en retard.

@@ -118,7 +118,7 @@ fn report(store: &Store, selected: usize, kind: &str) -> Result<Vec<Block>> {
             list.push(Section(format!("{} · {}", m.date, m.title)));
             if let Some(b) = &m.brief {
                 list.push(Line(b.summary.clone()));
-                for a in &b.actions {
+                for a in m.actions() {
                     list.push(Line(task(m, a)))
                 }
             } else {
@@ -155,11 +155,7 @@ fn report(store: &Store, selected: usize, kind: &str) -> Result<Vec<Block>> {
             .filter(|m| !m.demo)
         {
             if let Some(b) = &m.brief {
-                let open: Vec<_> = b
-                    .actions
-                    .iter()
-                    .filter(|a| status(m, a) != "Terminé")
-                    .collect();
+                let open: Vec<_> = m.actions().filter(|a| status(m, a) != "Terminé").collect();
                 if open.is_empty() && b.questions.is_empty() {
                     continue;
                 }
@@ -224,9 +220,9 @@ fn report(store: &Store, selected: usize, kind: &str) -> Result<Vec<Block>> {
             list.extend(items.iter().cloned().map(Line));
         }
     }
-    if !b.actions.is_empty() && kind != "direction" {
+    if m.actions().next().is_some() && kind != "direction" {
         list.push(Section(actions.into()));
-        for a in &b.actions {
+        for a in m.actions() {
             list.push(Line(task(m, a)));
             if kind != "mail" && !a.evidence.is_empty() {
                 list.push(Quote(a.evidence.clone()))

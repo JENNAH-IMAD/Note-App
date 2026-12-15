@@ -320,6 +320,56 @@ fn date(s: &str) -> Option<NaiveDate> {
 
 // Never let the model invent a deadline. A machine date must match a phrase
 // in the actual quote (including a relative date resolved against the meeting).
+fn relative_date(quote: &str, meeting_date: &str) -> Option<String> {
+    let base = date(meeting_date)?;
+    let s = canonical(quote);
+    let has = |words: &[&str]| words.iter().any(|v| contains_term(&s, v));
+    let mut dates = vec![];
+    if has(&[
+        "fin du mois",
+        "end of the month",
+        "آخر الشهر",
+        "نهاية الشهر",
+    ]) {
+        dates.push(
+            base.with_day(1)?
+                .checked_add_months(chrono::Months::new(1))?
+                .pred_opt()?,
+        );
+    }
+    if has(&[
+        "vendredi prochain",
+        "next friday",
+        "الجمعة الجاية",
+        "الجمعة الجاي",
+    ]) {
+        dates.push(base.checked_add_days(Days::new(
+            1 + (10 - base.weekday().num_days_from_monday() as u64) % 7,
+        ))?);
+    }
+    if has(&[
+        "après demain",
+        "apres demain",
+        "بعد غدا",
+        "day after tomorrow",
+    ]) {
+        dates.push(base.succ_opt()?.succ_opt()?);
+    } else if has(&["demain", "غدا", "ghdda", "ghda", "tomorrow"]) {
+        dates.push(base.succ_opt()?);
+    }
+    (dates.len() == 1).then(|| dates[0].to_string())
+}
+#[test]
+fn relative_deadlines() {
+    for (q, d) in [
+        ("vendredi prochain", "2026-12-18"),
+        ("غدا", "2026-12-15"),
+        ("fin du mois", "2026-12-31"),
+    ] {
+        assert_eq!(relative_date(q, "2026-12-14").as_deref(), Some(d));
+    }
+    assert_eq!(relative_date("sans date", "2026-12-14"), None);
+}
 fn supported_date(iso: &str, evidence: &str, meeting_date: &str) -> Option<String> {
     let due = date(iso)?;
     let phrase = canonical(
@@ -622,7 +672,16 @@ fn validate(
         } else {
             a.mine &= aliases.contains(&name);
         }
-        if let Some(iso) = a.due.as_deref() {
+        if let Some(d) = relative_date(quote, meeting_date) {
+            if a.due.as_ref().is_some_and(|iso| iso != &d) {
+                a.due = None;
+                report
+                    .questions
+                    .push(format!("{review} — « {} »", bounded(quote, 460)));
+            } else {
+                a.due = Some(d);
+            }
+        } else if let Some(iso) = a.due.as_deref() {
             a.due = supported_date(iso, quote, meeting_date);
             if a.due.is_none() {
                 report

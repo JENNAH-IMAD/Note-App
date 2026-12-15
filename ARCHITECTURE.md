@@ -67,3 +67,7 @@ Les composants Cue sont conservés en millisecondes dans les éléments de réun
 ### Phase 3 — Captures et repères
 
 observer.rs travaille sur une horloge audio hors du fil de dessin. Une empreinte visuelle limite les répétitions. OCR Windows facultatif et index FTS5. Tesseract absent du poste. Comparaison multilingue, vision et tests de confidentialité réels restent à réaliser.
+
+### Phase 4 — Validation des engagements
+
+Les actions extraites sont transférées dans proposals et deviennent indépendantes du brief après acceptation. La correspondance utilise titre, responsable et citation normalisés. Les doublons ambigus exigent une revue. 44 tests réussis.

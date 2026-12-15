@@ -44,3 +44,71 @@ fn manual_tasks_survive_regeneration() {
     m.replace_brief(None);
     assert_eq!(m.actions().count(), 1);
 }
+impl Meeting {
+    pub fn source(&self, a: &Action) -> Option<&Evidence> {
+        if a.evidence.is_empty() {
+            return None;
+        }
+        let mut matches = self.items.iter().filter(|v| {
+            v.kind == "segment"
+                && v.corrected
+                    .as_ref()
+                    .unwrap_or(&v.text)
+                    .contains(&a.evidence)
+        });
+        let first = matches.next()?;
+        matches.next().is_none().then_some(first)
+    }
+    pub fn propose(&mut self, b: &mut Brief) {
+        for a in std::mem::take(&mut b.actions) {
+            let k = canonical(&a.evidence);
+            if k.is_empty()
+                || self.rejected.contains(&k)
+                || self
+                    .manual
+                    .iter()
+                    .chain(&self.proposals)
+                    .any(|v| canonical(&v.evidence) == k && key(v) == key(&a))
+            {
+                continue;
+            }
+            self.proposals.push(a);
+        }
+    }
+    pub fn duplicate(&self, a: &Action) -> bool {
+        self.actions().any(|v| {
+            key(v) == key(a)
+                || (!v.evidence.is_empty() && canonical(&v.evidence) == canonical(&a.evidence))
+        })
+    }
+    pub fn decide(&mut self, j: usize, accept: bool) -> Result<()> {
+        let a = self.proposals.get(j).context("Proposition absente")?;
+        if accept {
+            ensure!(
+                !self.actions().any(|v| key(v) == key(a)),
+                "Cette tâche existe déjà. Fusionne ou modifie la proposition."
+            );
+            self.manual.push(a.clone());
+        } else {
+            self.rejected.push(canonical(&a.evidence));
+        }
+        self.proposals.remove(j);
+        Ok(())
+    }
+}
+#[test]
+fn validation_and_regeneration() -> Result<()> {
+    let mut m = Meeting::default();
+    let mut b = example("fr");
+    m.propose(&mut b);
+    assert_eq!(m.actions().count(), 0);
+    m.decide(0, true)?;
+    let a = &m.manual[0];
+    m.statuses.insert(key(a), "En retard".into());
+    assert_eq!(status(&m, a), "À suivre");
+    m.statuses.insert(key(a), "Terminé".into());
+    m.propose(&mut example("fr"));
+    assert!(m.proposals.is_empty());
+    assert_eq!(status(&m, &m.manual[0]), "Terminé");
+    Ok(())
+}
