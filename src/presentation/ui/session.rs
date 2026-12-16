@@ -245,7 +245,7 @@ impl Studio {
         );
         c.tool("session:clip", "copy", right - 84, y + 67, DIM);
         c.button("duplicate", [right - 183, y + 68, 91, 30], "Dupliquer", 0);
-        c.button("archive", [right - 280, y + 68, 90, 30], "Corbeille", 0);
+        c.button("archive", [right - 280, y + 68, 90, 30], "Supprimer", 3);
         if !transcript {
             c.hit("session:body", [x + 25, y + 117, width - 50, input_h]);
         }
@@ -266,7 +266,11 @@ impl Studio {
             x + 84,
             foot - 11,
             65,
-            lang(&self.store.prefs.speech),
+            if self.store.prefs.speech == "ary" {
+                "Darija"
+            } else {
+                lang(&self.store.prefs.speech)
+            },
             13,
             true,
             INK,

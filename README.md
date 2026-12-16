@@ -20,6 +20,12 @@ Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions
 4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
 5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.
 
+## Voix simultanées et darija
+
+Active **Microphone** et **Son du PC** pour enregistrer deux pistes. La transcription en direct et le traitement final les lisent séparément. Deux personnes sur la même sortie du PC restent sur une seule piste. Utilise un casque pour limiter l’écho. Dans la note de réunion, le texte provisoire reste disponible pendant la génération du brief. Le traitement final repart des fichiers audio.
+
+**Mix Maroc** conserve la détection automatique de Whisper avec un contexte bilingue et des fenêtres courtes qui se recouvrent. La langue du brief est indépendante. Pour reprendre un ancien enregistrement, ouvre **Mes réunions → Séquences → Transcrire**. Sauvegarde tes corrections avant de confirmer le remplacement.
+
 ## Consulter un enregistrement
 
 ![Lecteur audio et transcription sur données fictives](docs/images/sequences.png)
@@ -53,12 +59,12 @@ Dans **Accueil** ou **Capture audio et vidéo**, les cinq derniers médias sont 
 
 ## Pages et prise de notes
 
-**Accueil** donne accès aux pages et réunions récentes et aux tâches ouvertes. Clique sur **Premiers pas** pour découvrir l’éditeur, ou utilise **Nouvelle page** pour partir de zéro. Dans le menu **…**, **Créer à partir d’un modèle** propose Notes de réunion, Plan de projet, Ma semaine et Réunion avec transcription.
+**Accueil** donne accès aux pages et réunions récentes et aux tâches ouvertes. Clique sur **Premiers pas** pour découvrir l’éditeur, ou utilise **Nouvelle page** pour partir de zéro. Dans **Mes notes**, utilise **Nouvelle note**, **Nouvelle réunion** ou directement un modèle. **Modifier** ouvre la note en édition. **Supprimer** place la page dans la corbeille.
 
 - Clique sur un titre ou un bloc pour écrire directement. Le Studio enregistre les modifications localement après une courte pause et quand tu quittes le champ.
 - **Entrée** sépare le texte en deux blocs, **Maj + Entrée** insère une ligne et **Échap** termine la saisie. Tape **/** dans un bloc vide pour choisir un titre, du texte, une liste, une case à cocher, une citation ou un séparateur.
 - Survole un bloc puis déplace sa poignée à six points vers un autre bloc. Clique sur la poignée pour le transformer, le dupliquer ou le supprimer. Une case à cocher de page reste locale à la page. Pour attribuer un responsable ou une alarme, utilise **Mes tâches**.
-- L’étoile ajoute une page aux favoris. Clique sur l’icône au-dessus du titre pour la modifier. Le menu **…** permet aussi de créer une sous-page, de passer en pleine largeur, de dupliquer la page courante ou de l’envoyer à la corbeille. **Corbeille → Restaurer** réaffiche la page avec ses sous-pages.
+- L’étoile ajoute une page aux favoris. Clique sur l’icône au-dessus du titre pour la modifier. Utilise la barre de la note pour renommer, dupliquer ou supprimer. **Sous-page** se trouve en bas du document. **Corbeille → Restaurer** réaffiche la page avec ses sous-pages.
 - **Ctrl + K** lance la recherche dans les pages, tâches et réunions. **Ctrl + N** crée une page, ou une tâche depuis Mes tâches. **Ctrl + Maj + L** bascule entre les thèmes clair et sombre.
 
 ## Enregistrer depuis une page
@@ -115,7 +121,7 @@ Historique des briefs conserve jusqu’à dix versions précédentes par réunio
 1. Extraire le ZIP dans un dossier local. Ouvrir AppelStudio.exe. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
 2. À la première utilisation, ouvrir Accueil. Si Mini Studio est déjà activé, utiliser le chevron puis Ouvrir Studio. Un exemple fictif permet de découvrir les pages.
 3. Choisir Préparer les modèles sur l’accueil ou dans Paramètres. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
-4. Garder Auto • mixte pour des échanges multilingues ou essayer Darija pour une conversation essentiellement marocaine. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
+4. Dans **Paramètres → Transcription audio**, choisir **Mix Maroc** pour les alternances darija et français, **Darija** si la conversation est principalement marocaine ou **Auto · mixte** pour les autres langues. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
 5. Dans Enregistrer, vérifier micro et son du PC. Utiliser de préférence un casque pour limiter l’écho. La vidéo de l’écran principal est optionnelle. Prévenir les participants et obtenir leur accord. Enregistrer, puis arrêter. Attendre la fin de la transcription et du compte rendu avant de quitter.
 6. Vérifier les citations, les noms et les dates. Montage permet de corriger et de couper des passages. Générer à nouveau le brief après correction. Exporter vers un nouveau fichier. Pour un PDF, choisis l’export direct. Le texte est rendu sous forme d’images. Utilise le DOCX pour modifier ou copier le texte.
 

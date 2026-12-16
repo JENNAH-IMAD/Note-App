@@ -159,9 +159,10 @@ impl Studio {
     }
 
     pub(crate) fn session_text(&self) -> &str {
-        if self.record_doc == Some(self.doc)
-            || (self.processing_doc == Some(self.doc) && !self.live.is_empty())
-        {
+        if self.record_doc == Some(self.doc) {
+            return &self.live_transcript;
+        }
+        if self.processing_doc == Some(self.doc) && !self.live.is_empty() {
             return &self.live;
         }
         self.store.pages[self.doc]
@@ -208,7 +209,7 @@ impl Studio {
     pub(super) fn session_command(&mut self, cmd: &str) -> Result<()> {
         let h = self.main;
         match cmd {
-            "new" => {
+            "new" | "new:directory" => {
                 self.transcript_view = false;
                 self.expanded_note = false;
                 self.doc = self.store.session_page();
@@ -231,10 +232,17 @@ impl Studio {
                 self.scroll = 0;
             }
             "language" => {
-                let codes = ["auto", "fr", "ary", "ar", "en"];
+                let codes = ["auto", "ma", "fr", "ary", "ar", "en"];
                 if let Some(i) = host::choose(
                     h,
-                    &["Auto · mixte", "Français", "Darija", "العربية", "English"],
+                    &[
+                        "Auto · mixte",
+                        "Mix Maroc · darija et français",
+                        "Français",
+                        "Darija",
+                        "العربية",
+                        "English",
+                    ],
                     codes.iter().position(|v| *v == self.store.prefs.speech),
                 ) {
                     self.act(&format!("speech:{}", codes[i]))?;

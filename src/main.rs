@@ -122,6 +122,7 @@ struct Studio {
     passages: String,
     status: String,
     live: String,
+    live_transcript: String,
     live_summary: bool,
     tx: Sender<Event>,
     rx: Receiver<Event>,
@@ -276,6 +277,7 @@ fn run() -> Result<()> {
         passages: String::new(),
         status: "Prêt  ·  Données conservées sur cet ordinateur".into(),
         live: String::new(),
+        live_transcript: String::new(),
         live_summary: false,
         tx,
         rx,
@@ -716,6 +718,18 @@ fn run() -> Result<()> {
         let mut notes = Canvas::new(1150, 750, 1.);
         s.draw(&mut notes);
         notes.png(&p.join("Gestion-notes.png"))?;
+        s.store.prefs.dark = true;
+        for (page, name) in [
+            (Page::Pages, "Notes-actions"),
+            (Page::Settings, "Mix-Maroc"),
+        ] {
+            s.page = page;
+            s.store.prefs.speech = "ma".into();
+            let mut canvas = Canvas::new(930, 650, 1.);
+            s.draw(&mut canvas);
+            canvas.png(&p.join(format!("{name}.png")))?;
+        }
+        s.store.prefs.dark = false;
         s.store = Store::empty_library();
         s.doc = s.store.session_page();
         s.select(0);

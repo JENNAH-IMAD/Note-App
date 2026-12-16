@@ -880,6 +880,53 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                         }
                     }
                 }
+                s.act("pages").unwrap();
+                for width in [914, 1150] {
+                    let mut view = Canvas::new(width, 700, 1.);
+                    s.draw(&mut view);
+                    for id in [
+                        "new-page-directory",
+                        "session:new:directory",
+                        "template:new:0",
+                        "template:new:1",
+                        "template:new:2",
+                        &format!("note-action:edit:{note}"),
+                        &format!("note-action:archive:{note}"),
+                    ] {
+                        let a = view
+                            .hits
+                            .iter()
+                            .find(|v| v.id == id)
+                            .unwrap_or_else(|| panic!("absent {id}"));
+                        let [x, y, w, h] = a.r;
+                        assert_eq!(
+                            view.hits
+                                .iter()
+                                .filter(|v| v.has(x + w / 2, y + h / 2))
+                                .count(),
+                            1,
+                            "{id}"
+                        );
+                    }
+                }
+                s.act(&format!("note-action:edit:{note}")).unwrap();
+                assert_eq!(s.pending_edit.take().as_deref(), Some("session:body"));
+                s.record_doc = Some(note);
+                s.live_transcript = "واخا\nle devis".into();
+                s.live = "Résumé".into();
+                s.live_summary = true;
+                assert_eq!(s.session_text(), "واخا\nle devis");
+                s.record_doc = None;
+                s.act("speech:ma").unwrap();
+                assert_eq!(s.store.prefs.speech, "ma");
+                s.act("template:new:1").unwrap();
+                assert!(!s.in_session());
+                let plan = s.doc;
+                s.act("pages").unwrap();
+                s.act(&format!("note-action:edit:{plan}")).unwrap();
+                assert_eq!(s.pending_edit.take().as_deref(), Some("title"));
+                s.act("session:new:directory").unwrap();
+                assert!(s.in_session());
                 s.act(&format!("note-action:favorite:{note}")).unwrap();
                 assert!(s.store.pages[note].favorite);
                 s.act(&format!("note-action:duplicate:{note}")).unwrap();

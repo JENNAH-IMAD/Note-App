@@ -94,9 +94,9 @@ fn low_energy_cut_preferred_without_compressing_the_clock() -> Result<()> {
     write_clip(&path, &mut raw)?;
     let mut file = File::open(path)?;
     assert_eq!(wav_bytes(&mut file, false)?, Some(1_280_000));
-    let cut = boundary(&mut file, 44, 0, 40_000, true)?;
+    let cut = boundary(&mut file, 44, 0, 40_000, "auto")?;
     assert!((21_000..22_000).contains(&cut));
-    assert_eq!(boundary(&mut file, 44, cut, 40_000, true)?, 40_000);
+    assert_eq!(boundary(&mut file, 44, cut, 40_000, "auto")?, 40_000);
     assert!(audible(&read_block(&mut file, 44, 0, 1000)?));
     assert!(!audible(&read_block(&mut file, 44, 21_000, 22_000)?));
     Ok(())
@@ -144,5 +144,62 @@ fn silence_and_cancel_bypass_external_engines() -> Result<()> {
     )
     .unwrap_err();
     assert!(err.to_string().contains("annulée"));
+    Ok(())
+}
+#[test]
+fn simultaneous_sources_keep_identical_replies_and_languages() {
+    let merged = interleave(&[
+        ("Moi", "[00:00:02] oui\n[00:00:05] غادي".into()),
+        (
+            "Interlocuteurs",
+            "[00:00:02] oui\n[00:00:03] le devis".into(),
+        ),
+    ]);
+    assert_eq!(merged,"[00:00:02] Moi · oui\n[00:00:02] Interlocuteurs · oui\n[00:00:03] Interlocuteurs · le devis\n[00:00:05] Moi · غادي");
+}
+#[test]
+fn moroccan_mix_keeps_automatic_detection_and_contiguous_windows() -> Result<()> {
+    assert_eq!(lang("ma")?, "auto");
+    let lex = Lexicon::parse("Atlas", "ma")?;
+    for term in ["واش", "réunion", "Atlas"] {
+        assert!(lex.prompt.contains(term));
+    }
+    let mut file = tempfile::tempfile()?;
+    file.set_len(100_000 * BYTES_MS)?;
+    let parts = windows(&mut file, 0, 3000, 100_000, "ma", &AtomicBool::new(false))?;
+    assert_eq!(parts.first().unwrap().from, 3000);
+    assert_eq!(parts.last().unwrap().last, 100_000);
+    assert!(parts
+        .windows(2)
+        .all(|p| p[0].last == p[1].first && p[0].to > p[1].from));
+    assert!(parts.iter().all(|p| p.last - p.first <= 19_000));
+    Ok(())
+}
+#[test]
+#[ignore = "Requires synthetic Windows voices and a local multilingual Whisper model"]
+fn synthetic_split_whisper() -> Result<()> {
+    let Some(wav) = std::env::var_os("APPEL_SYNTHETIC_TEST") else {
+        eprintln!("Pour activer les voix Windows, utiliser scripts/test-voix.ps1");
+        return Ok(());
+    };
+    let (exe, model, _) = crate::engines::local_audio().context("Whisper absent")?;
+    let output = live_capture(
+        Path::new(&wav),
+        true,
+        0,
+        15_000,
+        &exe,
+        &model,
+        "ma",
+        "",
+        &AtomicBool::new(false),
+    )?;
+    println!("{output}");
+    assert!(output
+        .lines()
+        .any(|s| s.contains("Moi ·") && s.to_lowercase().contains("mardi")));
+    assert!(output
+        .lines()
+        .any(|s| s.contains("Interlocuteurs ·") && s.to_lowercase().contains("friday")));
     Ok(())
 }

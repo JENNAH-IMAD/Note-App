@@ -151,23 +151,24 @@ impl Studio {
             c.txt(x, y, a, "Images automatiques actives", 14, true, RED);
             y += 26;
         }
-        if rec && !self.live.is_empty() {
+        if rec && !self.live_transcript.is_empty() {
+            if self.live_summary && !self.live.is_empty() {
+                c.txt(x, y, a, "Brief en direct", 14, true, INK);
+                y += 28 + c.wrap(x, y + 28, a, &self.live, 14, DIM) + 15;
+            }
             c.txt(
                 x,
                 y,
                 a,
-                if self.live_summary {
-                    "Brief en direct"
-                } else {
-                    "Transcription originale"
-                },
+                "Transcription en direct · provisoire",
                 14,
                 true,
                 INK,
             );
-            y += 28;
+            y += 28 + c.wrap(x, y + 28, a, &self.live_transcript, 14, INK) + 15;
+        } else {
+            y+=c.wrap(x,y,a,if !self.live.is_empty(){&self.live}else{"Préviens les participants. L’analyse en direct utilise les modèles déjà installés. L’enregistrement reste disponible sans IA."},14,DIM)+15;
         }
-        y+=c.wrap(x,y,a,if !self.live.is_empty(){&self.live}else{"Préviens les participants. L’analyse en direct utilise les modèles déjà installés. L’enregistrement reste disponible sans IA."},14,DIM)+15;
         if !rec {
             y += 10;
             c.txt(x, y + 3, a - 153, "Derniers enregistrements", 17, true, INK);

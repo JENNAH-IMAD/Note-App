@@ -79,6 +79,18 @@ impl Studio {
             "note-action" => {
                 let (action, idx) = param.split_once(':').context("Note inconnue")?;
                 let id = idx.parse::<usize>()?;
+                if action == "edit" {
+                    self.documents_command("doc", idx)?;
+                    self.pending_edit = Some(
+                        if self.in_session() {
+                            "session:body"
+                        } else {
+                            "title"
+                        }
+                        .into(),
+                    );
+                    return Ok(());
+                }
                 ensure!(
                     self.store.depth(id).is_some()
                         && matches!(action, "favorite" | "duplicate" | "archive"),
@@ -93,12 +105,10 @@ impl Studio {
                 result?;
             }
             "new-page-directory" => self.documents_command("blank", "")?,
-            "doc" | "fav" | "workspace" | "options" | "search" | "pages" | "trash" | "calendar"
-            | "new-page" | "add-doc" | "blank" | "subpage" | "duplicate" | "untrash"
-            | "archive" | "favorite" | "icon" | "block" | "title" | "lookup" | "append"
-            | "after" | "slash" | "block-menu" | "complete-block" => {
-                self.documents_command(cmd, param)?
-            }
+            "doc" | "fav" | "search" | "pages" | "trash" | "calendar" | "new-page" | "add-doc"
+            | "blank" | "subpage" | "duplicate" | "untrash" | "archive" | "favorite" | "icon"
+            | "block" | "title" | "lookup" | "append" | "after" | "slash" | "block-menu"
+            | "complete-block" => self.documents_command(cmd, param)?,
             "return-studio" => unsafe { host::switch_view(self, false) },
             "exit" => {
                 if self.busy {

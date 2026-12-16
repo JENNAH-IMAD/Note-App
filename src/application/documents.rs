@@ -18,51 +18,6 @@ impl Studio {
         let h = self.main;
         let idx = || param.parse::<usize>().context("Page ou bloc introuvable");
         match cmd {
-            "workspace" | "options" => {
-                let mut items = vec![
-                    ("Créer une page", "new-page"),
-                    ("Créer à partir d’un modèle", "template:new"),
-                    ("Rechercher dans l’espace", "search"),
-                    ("Toutes les pages", "pages"),
-                ];
-                if self.page == Page::Document {
-                    items.extend([
-                        (
-                            if self.store.pages[self.doc].full_width {
-                                "Largeur normale"
-                            } else {
-                                "Pleine largeur"
-                            },
-                            "width",
-                        ),
-                        ("Ajouter une sous-page", "subpage"),
-                        ("Dupliquer la page", "duplicate"),
-                        ("Déplacer dans la corbeille", "archive"),
-                    ]);
-                }
-                items.extend([
-                    ("Nouvelle réunion", "session:new"),
-                    ("Ajouter une réunion sans capture", "new"),
-                    ("Importer un média", "import"),
-                    ("Mini Studio", "mini"),
-                    (
-                        if self.store.prefs.dark {
-                            "Thème clair"
-                        } else {
-                            "Thème sombre"
-                        },
-                        "theme",
-                    ),
-                    ("Paramètres", "page:prefs"),
-                ]);
-                if let Some(i) = host::choose(
-                    h,
-                    &items.iter().map(|item| item.0).collect::<Vec<_>>(),
-                    None,
-                ) {
-                    self.act(items[i].1)?;
-                }
-            }
             "move-block" => {
                 ensure!(self.page == Page::Document, "Aucune page ouverte");
                 let (a, b) = param.split_once(':').context("Bloc introuvable")?;
@@ -83,22 +38,10 @@ impl Studio {
                 self.save()?;
             }
             "template" => {
-                let Some(choice) = host::choose(
-                    h,
-                    &[
-                        "Notes de réunion",
-                        "Plan de projet",
-                        "Ma semaine",
-                        "Réunion avec transcription",
-                    ],
-                    None,
-                ) else {
-                    return Ok(());
-                };
-                if choice == 3 {
-                    return self.session_command("new");
-                }
-                if param == "new"
+                let (scope, number) = param.split_once(':').context("Modèle inconnu")?;
+                let choice = number.parse::<usize>()?;
+                ensure!(choice < 3, "Modèle inconnu");
+                if scope == "new"
                     || self.in_session()
                     || self.page != Page::Document
                     || self.store.pages[self.doc]

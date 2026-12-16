@@ -87,8 +87,19 @@ impl Studio {
                     &p.speech,
                     &p.glossary,
                     &mut |i, n, s| {
-                        note(&tx, &format!("Transcription {i} / {n}"));
-                        let _ = tx.send(Event::Partial(s.into()));
+                        let label = if speaker.is_empty() {
+                            "Transcription"
+                        } else {
+                            &speaker
+                        };
+                        note(&tx, &format!("{label} · {i} / {n}"));
+                        if !s.is_empty() {
+                            let _ = tx.send(Event::Partial(if speaker.is_empty() {
+                                s.into()
+                            } else {
+                                format!("{speaker} · {s}")
+                            }));
+                        }
                     },
                     &c,
                 );
@@ -298,6 +309,12 @@ impl Studio {
                 }
                 Event::Live(t, summary) => {
                     if self.rec.is_some() {
+                        if !summary {
+                            if !self.live_transcript.is_empty() {
+                                self.live_transcript.push('\n');
+                            }
+                            self.live_transcript.push_str(&t);
+                        }
                         self.live_summary = summary;
                         self.live = t
                     }
@@ -335,8 +352,10 @@ impl Studio {
                 },
             };
             if t >= self.last_live + interval && !self.live_busy.swap(true, Relaxed) {
-                let start = self.last_live.max(t.saturating_sub(100));
+                let start = self.last_live;
+                let t = t.min(start + 100);
                 self.last_live = t;
+                let split = self.mic && self.pc;
                 if let Some((w, m, _)) = engines::local_audio() {
                     let p = self.store.prefs.clone();
                     let file = self.file.clone();
@@ -344,8 +363,9 @@ impl Studio {
                     let flag = self.live_busy.clone();
                     let ctrl = ctrl.clone();
                     thread::spawn(move || {
-                        if let Ok(s) = speech::transcribe_live(
+                        if let Ok(s) = speech::live_capture(
                             &file,
+                            split,
                             start * 1000,
                             t * 1000,
                             &w,
@@ -355,7 +375,7 @@ impl Studio {
                             &ctrl.stop,
                         ) {
                             if !s.is_empty() {
-                                let _ = tx.send(Event::Live(ai::instant(&s), false));
+                                let _ = tx.send(Event::Live(s.clone(), false));
                                 if p.mode != "fast" && !ctrl.stop.load(Relaxed) {
                                     if let Ok(b) = ai::analyze(
                                         &s,
@@ -493,6 +513,7 @@ impl Studio {
         self.rec = Some(ctrl.clone());
         self.last_live = 0;
         self.live_summary = false;
+        self.live_transcript.clear();
         self.live.clear();
         self.meter.fill(0);
         self.file = self.root.join("medias").join(format!("{}.wav", stamp()));

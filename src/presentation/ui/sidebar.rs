@@ -86,7 +86,7 @@ impl Studio {
             return self.view().info(self).1;
         }
         c.mark(10, 7, 16);
-        c.hit("workspace", [4, 0, 27, 29]);
+        c.hit("page:dashboard", [4, 0, 27, 29]);
         c.tool("compact", "open", 35, 0, DIM);
         c.tool("page:home", "inbox", side - 67, 0, DIM);
         c.tool("new-page", "compose", side - 37, 0, DIM);
@@ -261,12 +261,12 @@ impl Studio {
             self.side_scroll = 0;
         }
         c.round(0, h - 42, side, 1, 0, FAINT);
-        if c.hit("workspace:footer", [5, h - 37, side - 89, 33]) {
+        if c.hit("pages:footer", [5, h - 37, side - 89, 33]) {
             c.round(5, h - 37, side - 89, 32, 5, SOFT);
         }
         c.mark(10, h - 31, 22);
         c.txt(38, h - 32, side - 122, "Appel Studio", 13, true, INK);
-        c.symbol("down", [side - 86, h - 20], 13, DIM);
+
         c.tool("mini", "mini", side - 70, h - 35, DIM);
         c.tool("page:prefs", "prefs", side - 37, h - 35, DIM);
         self.view().info(self).1

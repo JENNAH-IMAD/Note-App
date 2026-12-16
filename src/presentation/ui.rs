@@ -21,6 +21,7 @@ fn lang(s: &str) -> &'static str {
         "en" => "English",
         "ar" => "العربية",
         "mix" => "Mixte",
+        "ma" => "Mix Maroc",
         _ => "Auto",
     }
 }

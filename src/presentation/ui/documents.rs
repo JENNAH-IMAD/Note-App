@@ -29,16 +29,39 @@ pub(super) fn section(c: &mut Canvas, [x, y, w]: [i32; 3], icon: &'static str, t
     c.txt(x + 25, y + 1, w - 26, title, 14, true, DIM);
 }
 
+fn templates(c: &mut Canvas, x: i32, y: i32, w: i32, scope: &str) {
+    c.txt(x, y + 6, 78, "Modèles", 14, true, DIM);
+    let cell = ((w - 80) / 3).min(176);
+    for (i, label) in ["Notes de réunion", "Plan de projet", "Ma semaine"]
+        .iter()
+        .enumerate()
+    {
+        c.button(
+            &format!("template:{scope}:{i}"),
+            [x + 80 + i as i32 * cell, y, cell - 7, 34],
+            label,
+            2,
+        );
+    }
+}
 impl Studio {
     pub(super) fn directory(&self, c: &mut Canvas, x: i32, mut y: i32, w: i32, title: &str) -> i32 {
-        c.txt(x, y, w - 160, title, 34, true, INK);
+        c.txt(x, y, w - 310, title, 32, true, INK);
         if self.page == Page::Pages {
             c.button(
+                "session:new:directory",
+                [x + w - 304, y + 5, 154, 36],
+                "+ Nouvelle réunion",
+                0,
+            );
+            c.button(
                 "new-page-directory",
-                [x + w - 142, y + 5, 142, 32],
+                [x + w - 142, y + 5, 142, 36],
                 "+ Nouvelle note",
                 1,
             );
+            templates(c, x, y + 59, w, "new");
+            y += 54;
         }
         y += 62;
         let searching = self.page == Page::Search;
@@ -102,10 +125,10 @@ impl Studio {
                 if !searching {
                     let xx = x + dx;
                     let available = w - dx;
-                    let hot = c.hit(&format!("doc:{i}"), [xx, y, available - 218, 64]);
+                    let hot = c.hit(&format!("doc:{i}"), [xx, y, available - 302, 64]);
                     c.round(xx, y, available, 1, 0, FAINT);
                     if hot {
-                        c.round(xx, y + 1, available - 218, 62, 7, PAPER);
+                        c.round(xx, y + 1, available - 302, 62, 7, PAPER);
                     }
                     c.symbol(
                         if p.session.is_some() {
@@ -120,7 +143,7 @@ impl Studio {
                     c.txt(
                         xx + 38,
                         y + 7,
-                        available - 268,
+                        available - 348,
                         &p.display_name(),
                         15,
                         true,
@@ -146,13 +169,19 @@ impl Studio {
                             "Note personnelle".into()
                         }
                     };
-                    c.txt(xx + 38, y + 33, available - 260, &subtitle, 13, false, DIM);
+                    c.txt(xx + 38, y + 33, available - 348, &subtitle, 13, false, DIM);
                     c.tool(
                         &format!("note-action:favorite:{i}"),
                         "star",
-                        x + w - 215,
+                        x + w - 300,
                         y + 16,
                         if p.favorite { 0xd89c29 } else { DIM },
+                    );
+                    c.button(
+                        &format!("note-action:edit:{i}"),
+                        [x + w - 264, y + 16, 78, 31],
+                        "Modifier",
+                        2,
                     );
                     c.button(
                         &format!("note-action:duplicate:{i}"),
@@ -163,8 +192,8 @@ impl Studio {
                     c.button(
                         &format!("note-action:archive:{i}"),
                         [x + w - 86, y + 16, 84, 31],
-                        "Corbeille",
-                        0,
+                        "Supprimer",
+                        3,
                     );
                     count += 1;
                     y += 66;
@@ -255,6 +284,15 @@ impl Studio {
             c.round(x - 6, y, 55, 55, 6, SOFT);
         }
         c.symbol(ic, [x + 21, y + 27], 45, INK);
+        for (offset, id, label, bw, kind) in [
+            (536, "new-page-directory", "+ Note", 78, 1),
+            (450, "session:new:directory", "+ Réunion", 100, 0),
+            (342, "title:edit", "Renommer", 102, 0),
+            (232, "duplicate", "Dupliquer", 104, 0),
+            (120, "archive", "Supprimer", 120, 3),
+        ] {
+            c.button(id, [x + w - offset, y + 10, bw, 34], label, kind);
+        }
         y += 64;
         if c.hit("title", [x, y, w, 53]) {
             c.round(x - 4, y, w + 8, 52, 4, PAPER);
@@ -407,11 +445,8 @@ impl Studio {
             && page.blocks[0].text.is_empty()
             && page.blocks[0].kind == Kind::Text
         {
-            if c.hit("template", [x + 321, y, 165, 33]) {
-                c.round(x + 321, y, 165, 33, 4, SOFT);
-            }
-            c.symbol("tray", [x + 337, y + 16], 16, DIM);
-            c.txt(x + 354, y + 4, 129, "Utiliser un modèle", 14, false, DIM);
+            y += 42;
+            templates(c, x, y, w, "current");
         }
         y + 54
     }

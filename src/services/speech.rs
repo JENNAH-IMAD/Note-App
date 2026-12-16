@@ -133,12 +133,11 @@ impl Lexicon {
                     .context("Dictionnaire trop complexe. Raccourcis les entrées.")?,
             )
         };
-        let mut prompt = if language == "ary" {
-            "الدارجة المغربية، دابا، شنو، واش، غادي، خاصنا، حيت، هادشي، بزاف، مازال، ديال"
-                .to_string()
-        } else {
-            String::new()
-        };
+        let mut prompt = match language {
+ "ary"=>"الدارجة المغربية، دابا، شنو، واش، غادي، خاصنا، حيت، هادشي، بزاف، مازال، ديال، بغيت، باش، غدا، واخا",
+ "ma"=>"الدارجة المغربية، واش، دابا، خاصنا، غادي، ديال، واخا، شنو، باش، réunion, projet, planning, équipe, feedback",
+ _=>""
+}.to_owned();
         for term in vocab {
             if prompt.len() + term.len() + 2 > 360 {
                 continue;
@@ -185,7 +184,7 @@ impl Lexicon {
 
 fn lang(code: &str) -> Result<&'static str> {
     match code {
-        "auto" => Ok("auto"),
+        "auto" | "ma" => Ok("auto"),
         "ary" | "ar" => Ok("ar"),
         "fr" => Ok("fr"),
         "en" => Ok("en"),
@@ -301,11 +300,11 @@ fn audible(bytes: &[u8]) -> bool {
 
 /// Pick the quietest 160 ms boundary in a short search interval. A minimum
 /// tail prevents tiny end windows, and raw samples are never removed.
-fn boundary(source: &mut File, base: u64, from: u64, total: u64, auto: bool) -> Result<u64> {
-    let (min, max) = if auto {
-        (19_000, 26_000)
-    } else {
-        (42_000, 54_000)
+fn boundary(source: &mut File, base: u64, from: u64, total: u64, language: &str) -> Result<u64> {
+    let (min, max) = match language {
+        "ma" => (11_000, 17_000),
+        "auto" | "ary" => (19_000, 26_000),
+        _ => (42_000, 54_000),
     };
     if total - from <= max + 2_000 {
         return Ok(total);
@@ -659,6 +658,30 @@ impl Recognizer<'_> {
     }
 }
 
+fn windows(
+    source: &mut File,
+    base: u64,
+    begin: u64,
+    total: u64,
+    language: &str,
+    cancel: &AtomicBool,
+) -> Result<Vec<Part>> {
+    let mut first = begin;
+    let mut parts = Vec::new();
+    while first < total {
+        check(cancel)?;
+        let last = boundary(source, base, first, total, language)?;
+        parts.push(Part {
+            from: first.saturating_sub(PAD).max(begin),
+            to: (last + PAD).min(total),
+            first,
+            last,
+        });
+        first = last;
+    }
+    Ok(parts)
+}
+
 /// Offline final pass with a new language decision per part in auto mode.
 /// Progress reports 1-based part number, total, and the current text excerpt.
 #[allow(clippy::too_many_arguments)]
@@ -685,21 +708,7 @@ pub fn transcribe(
     };
     let (mut source, base, total) = pcm(media, ffmpeg, scratch.path(), cancel)?;
     ensure!(total > 0, "Aucune piste audio exploitable.");
-    let mut first = 0;
-    let mut parts = Vec::new();
-    while first < total {
-        check(cancel)?;
-        let last = boundary(&mut source, base, first, total, language == "auto")?;
-        let from = first.saturating_sub(PAD);
-        let to = (last + PAD).min(total);
-        parts.push(Part {
-            from,
-            to,
-            first,
-            last,
-        });
-        first = last;
-    }
+    let parts = windows(&mut source, base, 0, total, language, cancel)?;
     let mut transcript = Transcript::default();
     for (batch, group) in parts.chunks(BATCH).enumerate() {
         recognizer.batch(&mut source, base, group, |index, cues| {
@@ -767,18 +776,56 @@ pub fn transcribe_live(
         live: true,
     };
     let mut transcript = Transcript::default();
-    recognizer.batch(
-        &mut source,
-        44,
-        &[Part {
-            from: begin_ms,
-            to: end_ms,
-            first: begin_ms,
-            last: end_ms,
-        }],
-        |_, cues| {
-            transcript.add(cues);
-        },
-    )?;
+    let parts = windows(&mut source, 44, begin_ms, end_ms, language, cancel)?;
+    recognizer.batch(&mut source, 44, &parts, |_, cues| {
+        transcript.add(cues);
+    })?;
     Ok(transcript.finish())
+}
+
+/// Merge independently recognised tracks by time, never deduplicating across speakers.
+fn interleave(tracks: &[(&str, String)]) -> String {
+    let mut rows = Vec::new();
+    for (speaker, text) in tracks {
+        for line in text.lines() {
+            if let Some((time, body)) = line.split_once("] ") {
+                rows.push((time, format!("{time}] {speaker} · {body}")));
+            }
+        }
+    }
+    rows.sort_by_key(|(time, _)| *time);
+    rows.into_iter()
+        .map(|(_, text)| text)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn live_capture(
+    wav: &Path,
+    split: bool,
+    begin: u64,
+    end: u64,
+    whisper: &Path,
+    model: &Path,
+    language: &str,
+    glossary: &str,
+    cancel: &AtomicBool,
+) -> Result<String> {
+    let read =
+        |path: &Path| transcribe_live(path, begin, end, whisper, model, language, glossary, cancel);
+    if split {
+        let mic = wav.with_extension("micro.wav");
+        let pc = wav.with_extension("pc.wav");
+        if mic.is_file() && pc.is_file() {
+            let mine = read(&mic);
+            check(cancel)?;
+            let others = read(&pc);
+            check(cancel)?;
+            if let (Ok(a), Ok(b)) = (mine, others) {
+                return Ok(interleave(&[("Moi", a), ("Interlocuteurs", b)]));
+            }
+        }
+    }
+    read(wav)
 }

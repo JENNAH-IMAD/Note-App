@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.2.1 · Transcription et notes du 16 décembre 2026
+
+- Direct sur pistes distinctes, transcription provisoire conservée séparément du résumé et mode audio Mix Maroc.
+- Création, modèles, modification, duplication et suppression accessibles directement dans Mes notes.
+
 ## 1.2.1 · Mini Studio et confirmation du 16 décembre 2026
 
 - Un interrupteur par source, icônes distinctes et bouton d’enregistrement en bas de la fenêtre dépliée.

@@ -47,11 +47,12 @@ impl Studio {
                 ],
             ),
             (
-                "Langues parlées pendant la réunion",
+                "Transcription audio  ·  Mix Maroc pour la darija et le français",
                 "speech",
                 &p.speech,
                 vec![
                     ("auto", "Auto · mixte"),
+                    ("ma", "Mix Maroc"),
                     ("ary", "Darija"),
                     ("ar", "العربية"),
                     ("fr", "Français"),

@@ -177,6 +177,10 @@ impl Studio {
                 INK,
             );
         }
-        c.tool("options", "more", w - 42, 36, INK);
+        if doc {
+            c.tool("width", "expand", w - 42, 36, DIM);
+        } else {
+            c.tool("import", "tray", w - 42, 36, DIM);
+        }
     }
 }

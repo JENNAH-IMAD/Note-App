@@ -22,7 +22,7 @@ L’historique regroupe les médias locaux. Une note liée montre ses enregistre
 
 ## Recette reproductible
 
-- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 52 tests réussis et 78 images produites.
+- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 54 tests réussis et 80 images produites.
 - Deux essais supplémentaires de Whisper CLI sur des phrases générées par synthèse vocale ont réussi en anglais (Small) et français (Large v3). Ils ne testent pas les périphériques audio.
 - Le test de lecture facultatif sur Windows a vérifié le WAV et le MP4 temporaires silencieux, la pause, la reprise, la recherche à 1,7 seconde, le changement d’image et la fin du fichier. La résolution de prévisualisation vidéo est de 1 024 × 576 à 15 images par seconde. Le média original est préservé.
 - Le test OCR facultatif a été exécuté séparément avec succès. Voir [le guide](../CONTRIBUTING.md).
@@ -38,7 +38,7 @@ L’historique regroupe les médias locaux. Une note liée montre ses enregistre
 
 ## Vérification du 16 décembre · Mini Studio
 
-Les 52 tests standard et les deux essais locaux supplémentaires ont réussi. Le script de vérification contrôle la présence des rendus clés. Une sélection des 78 images a également été examinée visuellement.
+Les 54 tests standard et les trois essais locaux supplémentaires ont réussi. Le script de vérification contrôle la présence des rendus clés. Une sélection des 80 images a également été examinée visuellement.
 
 | Zone | Contrôle réalisé |
 | --- | --- |
@@ -49,3 +49,10 @@ Les 52 tests standard et les deux essais locaux supplémentaires ont réussi. Le
 | Organisation | Notes indépendantes, historique, restauration, tâches, rappels et calendrier. |
 
 Cette passe ne valide pas les périphériques réels, une réunion longue, la qualité de transcription en direct ni l’installation sur une autre machine.
+
+## Transcription et notes · 16 décembre
+
+- La fenêtre « Mes notes » a été vérifiée avec les boutons directs et les trois modèles. Les tests contrôlent les cibles à 914 et 1150 pixels de large, l’ouverture de l’éditeur, la suppression réversible et la création d’une réunion.
+- Les tests de segmentation vérifient la continuité du signal en mode Mix Maroc, le maintien des mots identiques entre canaux et la séparation entre résumé et transcription.
+- Le test facultatif `scripts/test-voix.ps1` utilise les voix Windows Hortense et David avec Whisper Large v3 local. Les deux phrases fictives alignées à zéro ont été reconnues intégralement en français et en anglais. Le traitement a duré environ 49 secondes, chargement compris.
+- Aucun enregistrement personnel n’a servi au test. La qualité en darija marocaine spontanée reste à mesurer. Les voix déjà mélangées sur une seule piste ne sont pas isolées.
