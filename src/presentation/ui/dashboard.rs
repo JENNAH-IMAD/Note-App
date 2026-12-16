@@ -326,19 +326,29 @@ impl Studio {
         c.symbol("add", [x + 12, y + 21], 16, DIM);
         c.txt(x + 33, y + 9, w - 35, "Nouvelle tâche", 14, false, DIM);
         y += 71;
-        section(c, [x, y, w], "audio", "Notes de réunion");
-        c.tool("new", "add", x + w - 30, y - 2, DIM);
-        y += 37;
-        for (i, m) in self.store.meetings.iter().enumerate().take(5) {
-            item(
-                c,
-                [x, y, w],
-                &format!("select:{i}"),
-                "file",
-                &m.title,
-                if m.demo { "Exemple" } else { &m.date },
+        section(c, [x, y, w], "audio", "Derniers enregistrements");
+        c.button(
+            "page:all",
+            [x + w - 138, y - 3, 138, 30],
+            "Tout afficher",
+            2,
+        );
+        y += 36;
+        let media = self.store.recent_media();
+        if media.is_empty() {
+            c.txt(
+                x,
+                y,
+                w,
+                "Aucun enregistrement pour le moment.",
+                14,
+                false,
+                DIM,
             );
-            y += 39;
+            y += 48;
+        }
+        for (i, m) in media.into_iter().take(5) {
+            y += self.recording_row(c, x, y, w, i, m);
         }
         let mut first = true;
         for (i, m) in self

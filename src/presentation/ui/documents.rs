@@ -36,7 +36,7 @@ impl Studio {
             c.button(
                 "new-page-directory",
                 [x + w - 142, y + 5, 142, 32],
-                "+ Nouvelle page",
+                "+ Nouvelle note",
                 1,
             );
         }
@@ -82,7 +82,7 @@ impl Studio {
                     [x, y, w],
                     &format!("untrash:{i}"),
                     "trash",
-                    p.name(),
+                    &p.display_name(),
                     "Restaurer",
                 );
                 y += 40;
@@ -99,12 +99,83 @@ impl Studio {
                 } else {
                     depth.min(6) as i32 * 20
                 };
+                if !searching {
+                    let xx = x + dx;
+                    let available = w - dx;
+                    let hot = c.hit(&format!("doc:{i}"), [xx, y, available - 218, 64]);
+                    c.round(xx, y, available, 1, 0, FAINT);
+                    if hot {
+                        c.round(xx, y + 1, available - 218, 62, 7, PAPER);
+                    }
+                    c.symbol(
+                        if p.session.is_some() {
+                            "audio"
+                        } else {
+                            ICONS[p.icon % ICONS.len()]
+                        },
+                        [xx + 17, y + 31],
+                        19,
+                        DIM,
+                    );
+                    c.txt(
+                        xx + 38,
+                        y + 7,
+                        available - 268,
+                        &p.display_name(),
+                        15,
+                        true,
+                        INK,
+                    );
+                    let subtitle = if let Some(room) = &p.session {
+                        format!(
+                            "Réunion · {} enregistrement{} · {}",
+                            p.meetings.len(),
+                            if p.meetings.len() > 1 { "s" } else { "" },
+                            room.when.format("%d/%m/%Y")
+                        )
+                    } else {
+                        let tasks = p.blocks.iter().filter(|b| b.kind == Kind::Todo).count();
+                        let done = p
+                            .blocks
+                            .iter()
+                            .filter(|b| b.kind == Kind::Todo && b.checked)
+                            .count();
+                        if tasks > 0 {
+                            format!("Note · Tâches terminées  {done} / {tasks}")
+                        } else {
+                            "Note personnelle".into()
+                        }
+                    };
+                    c.txt(xx + 38, y + 33, available - 260, &subtitle, 13, false, DIM);
+                    c.tool(
+                        &format!("note-action:favorite:{i}"),
+                        "star",
+                        x + w - 215,
+                        y + 16,
+                        if p.favorite { 0xd89c29 } else { DIM },
+                    );
+                    c.button(
+                        &format!("note-action:duplicate:{i}"),
+                        [x + w - 178, y + 16, 86, 31],
+                        "Dupliquer",
+                        0,
+                    );
+                    c.button(
+                        &format!("note-action:archive:{i}"),
+                        [x + w - 86, y + 16, 84, 31],
+                        "Corbeille",
+                        0,
+                    );
+                    count += 1;
+                    y += 66;
+                    continue;
+                }
                 item(
                     c,
                     [x + dx, y, w - dx],
                     &format!("doc:{i}"),
                     ICONS[p.icon % ICONS.len()],
-                    p.name(),
+                    &p.display_name(),
                     if p.favorite { "Favori" } else { "Page" },
                 );
                 count += 1;

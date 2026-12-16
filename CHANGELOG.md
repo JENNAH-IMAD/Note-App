@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.2.1 · Navigation et historique du 16 décembre 2026
+
+- Sources visibles sur la page de réunion, contrôles de capture et accès permanent aux fonctions principales.
+- Historique daté, filtres audio et vidéo, état du traitement et fiche du média.
+- Gestion des favoris, duplication et corbeille depuis Mes notes.
+
 ## 1.2.1 · Consultation des enregistrements
 
 - Lecture audio et vidéo dans Séquences, affichage agrandi du partage d’écran et forme d’onde WAV.

@@ -42,6 +42,8 @@ pub struct Meeting {
     pub series: String,
     pub participants: Vec<String>,
     pub duration_ms: u64,
+    pub capture_source: String,
+    pub recorded_at: Option<chrono::NaiveDateTime>,
     pub language: String,
     pub state: String,
     pub items: Vec<Evidence>,
@@ -189,6 +191,7 @@ mod history;
 pub use history::Revision;
 mod documents;
 mod exports;
+mod recordings;
 pub use documents::*;
 mod planning;
 mod retrieval;

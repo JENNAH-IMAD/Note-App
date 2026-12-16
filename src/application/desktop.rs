@@ -19,7 +19,7 @@ impl View {
                 Page::Search => ("search", "Rechercher"),
                 Page::Settings => ("prefs", "Paramètres"),
                 Page::Record => ("rec", "Enregistrer"),
-                Page::Pages => ("book", "Bibliothèque"),
+                Page::Pages => ("book", "Mes notes"),
                 Page::Memory => ("chat", "Mémoire IA"),
                 Page::Trash => ("trash", "Corbeille"),
                 Page::Edit => ("edit", "Montage"),
@@ -209,6 +209,8 @@ impl Studio {
         let h = self.main;
         match cmd {
             "new" => {
+                self.transcript_view = false;
+                self.expanded_note = false;
                 self.doc = self.store.session_page();
                 self.page = Page::Document;
                 self.detail = None;
@@ -227,29 +229,6 @@ impl Studio {
             "expand" => {
                 self.expanded_note = !self.expanded_note;
                 self.scroll = 0;
-            }
-            "setup" => {
-                let labels = [
-                    "Microphone",
-                    "Son du PC",
-                    "Vidéo de l’écran",
-                    "Tester les sources",
-                    "Ouvrir les réglages de capture",
-                ];
-                let items: Vec<_> = labels
-                    .iter()
-                    .enumerate()
-                    .map(|(i, name)| {
-                        if let Some(on) = [self.mic, self.pc, self.video].get(i) {
-                            format!("{name} · {}", if *on { "Activé" } else { "Désactivé" })
-                        } else {
-                            name.to_string()
-                        }
-                    })
-                    .collect();
-                if let Some(i) = host::choose(h, &items, None) {
-                    self.act(["mic", "pc", "video", "diagnose", "page:rec"][i])?;
-                }
             }
             "language" => {
                 let codes = ["auto", "fr", "ary", "ar", "en"];
@@ -298,25 +277,6 @@ impl Studio {
                     self.record(false)?;
                 } else {
                     self.record(true)?;
-                }
-            }
-            "archive-view" => {
-                let d = &self.store.pages[self.doc];
-                let links: Vec<_> = d
-                    .meetings
-                    .iter()
-                    .rev()
-                    .filter_map(|id| self.store.meetings.iter().position(|m| m.id == *id))
-                    .collect();
-                if let Some(i) = host::choose(
-                    h,
-                    &links
-                        .iter()
-                        .map(|&i| self.store.meetings[i].title.as_str())
-                        .collect::<Vec<_>>(),
-                    None,
-                ) {
-                    self.act(&format!("select:{}", links[i]))?;
                 }
             }
             _ => {

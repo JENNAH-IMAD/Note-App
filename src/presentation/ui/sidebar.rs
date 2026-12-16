@@ -21,12 +21,22 @@ fn row(
         c.round(8, y, side - 23, 30, 5, if active { 0xefefed } else { SOFT });
     }
     let compact = side < 80;
-    let cx = if compact { side / 2 } else { 19 + indent };
+    let cx = if compact { side / 2 } else { 24 + indent };
     c.symbol(
         icon,
         [cx, y + 15],
         18,
-        if active || hot { INK } else { DIM },
+        if active {
+            if c.dark {
+                0x68b6ff
+            } else {
+                PINE
+            }
+        } else if hot {
+            INK
+        } else {
+            DIM
+        },
     );
     if !compact {
         c.txt(
@@ -56,10 +66,11 @@ impl Studio {
                 ("session:new", "rec"),
                 ("pages", "book"),
                 ("page:tasks", "tasks"),
+                ("planner:agenda", "clock"),
                 ("calendar", "calendar"),
                 ("page:home", "audio"),
                 ("page:memory", "chat"),
-                ("page:rec", "prefs"),
+                ("page:rec", "camera"),
                 ("page:edit", "edit"),
                 ("page:export", "export"),
                 ("trash", "trash"),
@@ -67,7 +78,7 @@ impl Studio {
             .into_iter()
             .enumerate()
             {
-                row(c, side, 38 + 32 * i as i32, id, ic, "", false, 0);
+                row(c, side, 34 + 31 * i as i32, id, ic, "", false, 0);
             }
             row(c, side, h - 75, "mini", "mini", "", false, 0);
             row(c, side, h - 38, "page:prefs", "prefs", "", false, 0);
@@ -119,244 +130,142 @@ impl Studio {
             if c.dark { 0x353535 } else { SOFT },
         );
         c.mid([side - 61, 42, 43, 19], "Ctrl K", 12, true, DIM);
-        c.round(3, 79, 85, 32, 8, if c.dark { 0x343434 } else { 0xeaeae8 });
-        c.hit("page:dashboard", [3, 79, 85, 32]);
-        c.symbol("dashboard", [19, 95], 17, INK);
-        c.txt(34, 83, 54, "Accueil", 14, true, INK);
-        for (j, (id, ic)) in [
-            ("page:memory", "chat"),
-            ("calendar", "calendar"),
-            ("page:rec", "rec"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            c.tool(
-                id,
-                ic,
-                93 + j as i32 * 32,
-                80,
-                if id == "page:rec" && self.rec.is_some() {
-                    RED
-                } else {
-                    DIM
-                },
-            );
-        }
-        let has_guide = h >= 755 && self.store.meetings.iter().any(|m| m.demo);
-        let stop = h - if has_guide { 245 } else { 48 };
-        c.clip(120, stop);
-        self.side_scroll = self.side_scroll.clamp(0, self.side_max);
-        let mut y = 123 - self.side_scroll;
+        let mut y = 77;
+        let step = if h < 650 { 30 } else { 33 };
         for (id, ic, label, on) in [
+            (
+                "page:dashboard",
+                "dashboard",
+                "Accueil",
+                self.page == Page::Dashboard,
+            ),
             ("blank", "compose", "Nouvelle note", false),
             ("session:new", "rec", "Nouvelle réunion", false),
+            ("page:all", "audio", "Mes réunions", self.page == Page::Home),
+            (
+                "page:rec",
+                "camera",
+                "Capture audio et vidéo",
+                self.page == Page::Record,
+            ),
             ("pages", "book", "Mes notes", self.page == Page::Pages),
-        ] {
-            row(c, side, y, id, ic, label, on, 0);
-            y += 31;
-        }
-        y += 16;
-        c.txt(8, y, side - 25, "Événements à venir", 12, true, DIM);
-        y += 27;
-        row(
-            c,
-            side,
-            y,
-            "planner:agenda",
-            "calendar",
-            "Mon horaire",
-            self.page == Page::Tasks && self.planner == Planner::Agenda,
-            0,
-        );
-        y += 55;
-        let mut label = false;
-        for (i, p) in self
-            .store
-            .pages
-            .iter()
-            .enumerate()
-            .filter(|(i, d)| d.favorite && self.store.depth(*i).is_some())
-        {
-            if !label {
-                c.txt(8, y, side - 26, "Favoris", 12, true, DIM);
-                y += 26;
-                label = true;
-            }
-            row(
-                c,
-                side,
-                y,
-                &format!("fav:{i}"),
-                ICONS[p.icon % ICONS.len()],
-                p.name(),
-                false,
-                0,
-            );
-            y += 31;
-        }
-        if label {
-            y += 14;
-        } else {
-            c.txt(8, y, side - 25, "Espace de travail", 12, true, DIM);
-            y += 26;
-            row(
-                c,
-                side,
-                y,
+            (
+                "page:tasks",
+                "tasks",
+                "Mes tâches",
+                self.page == Page::Tasks
+                    && !matches!(self.planner, Planner::Agenda | Planner::Calendar),
+            ),
+            (
+                "planner:agenda",
+                "clock",
+                "Mon horaire",
+                self.page == Page::Tasks && self.planner == Planner::Agenda,
+            ),
+            (
+                "calendar",
+                "calendar",
+                "Calendrier",
+                self.page == Page::Tasks && self.planner == Planner::Calendar,
+            ),
+            (
                 "memory-shortcut",
                 "chat",
                 "Mémoire IA",
                 self.page == Page::Memory,
-                0,
-            );
-            y += 52;
-        }
-        c.txt(8, y, side - 60, "Privé", 12, true, DIM);
-        if c.hit("add-doc", [side - 44, y - 4, 28, 25]) {
-            c.symbol("add", [side - 30, y + 8], 16, DIM);
-        }
-        y += 25;
-        let tree = self.store.tree();
-        let mut inserted = false;
-        for (i, depth) in tree {
-            let p = &self.store.pages[i];
-            let name = p
-                .session
-                .as_ref()
-                .map(|a| format!("{} @{}", p.name(), a.date()))
-                .unwrap_or_else(|| p.name().into());
-            row(
-                c,
-                side,
-                y,
-                &format!("doc:{i}"),
-                ICONS[p.icon % ICONS.len()],
-                &name,
-                self.page == Page::Document && self.doc == i,
-                depth.min(4) as i32 * 13,
-            );
-            y += 31;
-            if !inserted {
-                row(
-                    c,
-                    side,
-                    y,
-                    "page:tasks",
-                    "tasks",
-                    "Tableau des tâches",
-                    self.page == Page::Tasks && self.planner != Planner::Agenda,
-                    0,
-                );
-                inserted = true;
-                y += 31;
-            }
-        }
-        if !inserted {
-            row(
-                c,
-                side,
-                y,
-                "page:tasks",
-                "tasks",
-                "Tableau des tâches",
-                self.page == Page::Tasks,
-                0,
-            );
-            y += 31;
-        }
-        for (id, ic, name, page) in [
-            ("page:all", "audio", "Mes réunions", Page::Home),
-            ("page:edit", "edit", "Montage", Page::Edit),
-            ("page:export", "export", "Exports", Page::Export),
-            ("trash", "trash", "Corbeille", Page::Trash),
+            ),
+            ("page:edit", "edit", "Montage", self.page == Page::Edit),
+            (
+                "page:export",
+                "export",
+                "Exports",
+                self.page == Page::Export,
+            ),
+            ("trash", "trash", "Corbeille", self.page == Page::Trash),
         ] {
-            row(c, side, y, id, ic, name, self.page == page, 0);
-            y += 31;
+            if matches!(id, "page:all" | "memory-shortcut") {
+                c.round(14, y + 5, side - 30, 1, 0, FAINT);
+                y += 12;
+            }
+            row(c, side, y, id, ic, label, on, 0);
+            y += step;
         }
-        self.side_max = (y + self.side_scroll - stop + 4).max(0);
-        if self.side_max > 0 {
-            let len = ((stop - 120) * (stop - 120) / (stop - 120 + self.side_max)).max(15);
-            c.round(
-                side - 12,
-                120 + (stop - 120 - len) * self.side_scroll / self.side_max,
-                8,
-                len,
-                4,
-                if c.dark { 0x4c4c4c } else { 0xc3c3c3 },
-            );
-        }
-        c.unclip();
-        if has_guide {
-            let y = h - 235;
-            let border = if c.dark { 0x393939 } else { 0xe2e2df };
-            let tasks = self.store.personal.actions().next().is_some()
-                || self
-                    .store
-                    .meetings
-                    .iter()
-                    .any(|m| !m.demo && m.actions().next().is_some());
-            let checks = [
-                ("guide:dashboard", "Ouvrir le Studio", true),
-                (
-                    "guide:prefs",
-                    "Préparer les modèles",
-                    self.installed.0 && self.installed.1,
-                ),
-                (
-                    "guide:record",
-                    "Enregistrer un appel",
-                    self.store
-                        .meetings
-                        .iter()
-                        .any(|m| !m.demo && m.media.is_some()),
-                ),
-                ("guide:tasks", "Organiser mes tâches", tasks),
-            ];
-            let done = checks.iter().filter(|t| t.2).count() as i32;
-            c.round(8, y, side - 24, 177, 12, border);
-            c.round(9, y + 1, side - 26, 175, 11, PAPER);
-            c.txt(
-                23,
-                y + 11,
-                side - 52,
-                "Configurer mon espace",
-                14,
-                true,
-                DIM,
-            );
-            c.round(23, y + 39, side - 54, 3, 1, FAINT);
-            c.round(23, y + 39, (side - 54) * done / 4, 3, 1, DIM);
-            for (i, (id, name, ok)) in checks.into_iter().enumerate() {
-                let yy = y + 49 + i as i32 * 30;
-                if c.hit(id, [15, yy, side - 40, 29]) {
-                    c.round(15, yy, side - 40, 29, 4, SOFT);
-                }
-                if ok {
-                    c.round(23, yy + 7, 15, 15, 8, if c.dark { 0x818181 } else { DIM });
-                    c.symbol(
-                        "tick",
-                        [30, yy + 14],
-                        11,
-                        if c.dark { 0x222222 } else { WHITE },
+        let stop = h - 46;
+        let start = y + 9;
+        self.side_scroll = self.side_scroll.clamp(0, self.side_max);
+        if stop - start >= 44 {
+            c.clip(start, stop);
+            y = start - self.side_scroll;
+            let recent = self.store.recent_pages();
+            for favorites in [true, false] {
+                let mut label = false;
+                for &i in &recent {
+                    let p = &self.store.pages[i];
+                    if p.favorite != favorites {
+                        continue;
+                    }
+                    if !label {
+                        c.txt(
+                            16,
+                            y,
+                            side - 32,
+                            if favorites {
+                                "Favoris"
+                            } else {
+                                "Notes récentes"
+                            },
+                            12,
+                            true,
+                            DIM,
+                        );
+                        label = true;
+                        y += 25;
+                    }
+                    let name = p.display_name();
+                    row(
+                        c,
+                        side,
+                        y,
+                        &format!("doc:{i}"),
+                        if p.session.is_some() {
+                            "audio"
+                        } else {
+                            ICONS[p.icon % ICONS.len()]
+                        },
+                        &name,
+                        self.page == Page::Document && self.doc == i,
+                        0,
                     );
-                } else {
-                    c.symbol("circle", [31, yy + 14], 17, DIM);
+                    y += 31;
                 }
-                c.txt(44, yy + 3, side - 73, name, 14, false, DIM);
-                if ok {
-                    let width = c.width_of(name, 14, false);
-                    c.round(44, yy + 15, width.min(side - 75), 1, 0, DIM);
+                if label {
+                    y += 8;
                 }
             }
+            self.side_max = (y + self.side_scroll - stop).max(0);
+            if self.side_max > 0 {
+                let view = stop - start;
+                let len = (view * view / (view + self.side_max)).max(15);
+                c.round(
+                    side - 8,
+                    start + (view - len) * self.side_scroll / self.side_max,
+                    4,
+                    len,
+                    2,
+                    if c.dark { 0x555555 } else { 0xbdbdbd },
+                );
+            }
+            c.unclip();
+        } else {
+            self.side_max = 0;
+            self.side_scroll = 0;
         }
         c.round(0, h - 42, side, 1, 0, FAINT);
         if c.hit("workspace:footer", [5, h - 37, side - 89, 33]) {
             c.round(5, h - 37, side - 89, 32, 5, SOFT);
         }
-        c.round(9, h - 29, 20, 20, 5, 0x008c95);
-        c.mid([9, h - 30, 20, 20], "A", 13, true, WHITE);
-        c.txt(37, h - 32, side - 118, "Appel Studio", 14, true, INK);
+        c.mark(10, h - 31, 22);
+        c.txt(38, h - 32, side - 122, "Appel Studio", 13, true, INK);
         c.symbol("down", [side - 86, h - 20], 13, DIM);
         c.tool("mini", "mini", side - 70, h - 35, DIM);
         c.tool("page:prefs", "prefs", side - 37, h - 35, DIM);

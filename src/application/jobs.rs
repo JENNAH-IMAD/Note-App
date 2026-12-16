@@ -172,6 +172,16 @@ impl Studio {
                     .unwrap_or(0);
                 let m = &mut self.store.meetings[0];
                 m.duration_ms = elapsed;
+                m.recorded_at = m.media_time().or_else(|| Some(Local::now().naive_local()));
+                if let Some(at) = m.recorded_at {
+                    m.date = at.date().to_string();
+                }
+                m.capture_source = match (self.mic, self.pc) {
+                    (true, true) => "Micro + PC",
+                    (true, false) => "Micro",
+                    _ => "Son du PC",
+                }
+                .into();
                 m.language = self.store.prefs.speech.clone();
                 if let Some(id) = session {
                     if let Some(room) = &self.store.pages[id].session {

@@ -110,6 +110,22 @@ pub struct Document {
     pub edited: i64,
 }
 impl Document {
+    pub fn display_name(&self) -> String {
+        if let Some(room) = &self.session {
+            if self.title == "Notes de réunion" || self.title.trim().is_empty() {
+                return format!(
+                    "{} · {}",
+                    room.when.format("%d/%m %H:%M"),
+                    if room.name.trim().is_empty() {
+                        "Réunion"
+                    } else {
+                        room.name.trim()
+                    }
+                );
+            }
+        }
+        self.name().into()
+    }
     pub fn name(&self) -> &str {
         if self.title.trim().is_empty() {
             "Sans titre"

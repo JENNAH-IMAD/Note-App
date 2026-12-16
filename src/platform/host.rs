@@ -812,6 +812,57 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 }
             });
             inline::check_editor(main);
+            with(|s| {
+                s.compact = false;
+                for i in 0..60 {
+                    let id = s.store.new_page(None);
+                    s.store.pages[id].favorite = i % 3 == 0;
+                }
+                s.act("session:new").unwrap();
+                let note = s.doc;
+                for (w, h) in [(914, 596), (930, 610), (1307, 841)] {
+                    for scroll in [0, 5000] {
+                        s.side_scroll = scroll;
+                        let mut view = Canvas::new(w, h, 1.);
+                        s.draw(&mut view);
+                        for id in [
+                            "session:new",
+                            "blank",
+                            "pages",
+                            "page:all",
+                            "page:rec",
+                            "memory-shortcut",
+                            "page:tasks",
+                            "planner:agenda",
+                            "page:edit",
+                            "page:export",
+                            "trash",
+                            "mic",
+                            "pc",
+                            "video",
+                            "diagnose",
+                            "session:record",
+                            "session:body",
+                        ] {
+                            assert!(
+                                view.hits
+                                    .iter()
+                                    .any(|v| v.id == id && v.r[1] >= 0 && v.r[1] + v.r[3] <= h),
+                                "{id} absent à {w} × {h}"
+                            );
+                        }
+                    }
+                }
+                s.act(&format!("note-action:favorite:{note}")).unwrap();
+                assert!(s.store.pages[note].favorite);
+                s.act(&format!("note-action:duplicate:{note}")).unwrap();
+                assert_ne!(s.doc, note);
+                let copy = s.doc;
+                s.act(&format!("note-action:archive:{copy}")).unwrap();
+                assert!(s.store.pages[copy].trashed);
+                s.act(&format!("untrash:{copy}")).unwrap();
+                assert!(!s.store.pages[copy].trashed);
+            });
             PostQuitMessage(0);
         }
         if !cfg!(test) && compact {

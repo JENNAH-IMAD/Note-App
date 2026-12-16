@@ -106,6 +106,7 @@ struct Studio {
     expanded: bool,
     seek_x: i32,
     scroll: i32,
+    media_filter: u8,
     list_scroll: i32,
     max_scroll: i32,
     list_max: i32,
@@ -249,6 +250,7 @@ fn run() -> Result<()> {
         expanded: false,
         seek_x: 0,
         scroll: 0,
+        media_filter: 0,
         list_scroll: 0,
         max_scroll: 0,
         list_max: 0,
@@ -648,6 +650,55 @@ fn run() -> Result<()> {
                 s.deck.large = false;
             }
         }
+        s.store.meetings[0].id = "test-screen".into();
+        s.store.meetings[0].capture_source = "Micro + PC".into();
+        s.store.meetings[0].recorded_at =
+            chrono::NaiveDateTime::parse_from_str("2026-12-16 09:41", "%Y-%m-%d %H:%M").ok();
+        s.store.meetings[1].id = "test-audio".into();
+        s.store.meetings[1].media = Some("20261216-084300-000000000.wav".into());
+        s.store.meetings[1].duration_ms = 208000;
+        s.store.meetings[1].capture_source = "Micro".into();
+        s.doc = s.store.session_page();
+        let doc = &mut s.store.pages[s.doc];
+        doc.meetings = vec!["test-audio".into(), "test-screen".into()];
+        let room = doc.session.as_mut().unwrap();
+        room.name = "Point de lancement".into();
+        room.participants = "Imad, Mohamed".into();
+        room.notes = "Valider le budget et confirmer la date de présentation.".into();
+        s.store.pages[0].favorite = true;
+        s.page = Page::Document;
+        s.scroll = 0;
+        s.expanded_note = false;
+        s.transcript_view = false;
+        for (w, h, dark) in [(1307, 841, true), (930, 610, false)] {
+            s.store.prefs.dark = dark;
+            let mut view = Canvas::new(w, h, 1.);
+            s.draw(&mut view);
+            view.png(&p.join(format!("Reunion-sources-{w}.png")))?;
+        }
+        s.store.prefs.dark = true;
+        s.page = Page::Home;
+        s.tab = 5;
+        let mut detail = Canvas::new(1307, 841, 1.);
+        s.draw(&mut detail);
+        detail.png(&p.join("Fiche-media.png"))?;
+        s.page = Page::Record;
+        let mut capture = Canvas::new(1307, 920, 1.);
+        s.draw(&mut capture);
+        capture.png(&p.join("Historique-captures.png"))?;
+        s.page = Page::Document;
+        s.busy = true;
+        s.status = "Transcription en cours…".into();
+        let mut busy = Canvas::new(1307, 841, 1.);
+        s.draw(&mut busy);
+        busy.png(&p.join("Reunion-traitement.png"))?;
+        s.busy = false;
+        s.status.clear();
+        s.store.prefs.dark = false;
+        s.page = Page::Pages;
+        let mut notes = Canvas::new(1150, 750, 1.);
+        s.draw(&mut notes);
+        notes.png(&p.join("Gestion-notes.png"))?;
         s.store = Store::empty_library();
         s.doc = s.store.session_page();
         s.select(0);
@@ -733,6 +784,7 @@ impl Studio {
         self.detail = None;
         self.select(0);
         self.page = Page::Home;
+        self.media_filter = 0;
         self.list_scroll = 0;
         self.query.clear();
         self.save()

@@ -58,13 +58,12 @@ impl Studio {
             if show_icon {
                 c.symbol(ic, [x + 20, 14], 15, DIM);
             }
-            let suffix = match view {
-                View::Document(i) => self.store.pages.get(i).and_then(|p| p.session.as_ref()),
-                _ => None,
+            let text = match view {
+                View::Document(i) if self.store.depth(i).is_some() => {
+                    self.store.pages[i].display_name()
+                }
+                _ => title.to_owned(),
             };
-            let text = suffix
-                .map(|s| format!("{title} @{}", s.date()))
-                .unwrap_or_else(|| title.into());
             c.txt(
                 x + off,
                 2,
@@ -112,16 +111,7 @@ impl Studio {
         let mut left = side + 18;
         if doc {
             let p = &self.store.pages[self.doc];
-            let label = if let Some(room) = &p.session {
-                format!(
-                    "{} @{} {}",
-                    p.name(),
-                    room.date(),
-                    room.when.format("%H:%M")
-                )
-            } else {
-                p.name().to_string()
-            };
+            let label = p.display_name();
             if let Some(parent) = p
                 .parent
                 .and_then(|i| self.store.pages.get(i).map(|p| (i, p)))

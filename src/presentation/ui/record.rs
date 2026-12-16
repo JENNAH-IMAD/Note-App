@@ -168,6 +168,26 @@ impl Studio {
             y += 28;
         }
         y+=c.wrap(x,y,a,if !self.live.is_empty(){&self.live}else{"Préviens les participants. L’analyse en direct utilise les modèles déjà installés. L’enregistrement reste disponible sans IA."},14,DIM)+15;
+        if !rec {
+            y += 10;
+            c.txt(x, y + 3, a - 153, "Derniers enregistrements", 17, true, INK);
+            c.button("page:all", [x + a - 141, y, 141, 31], "Mes réunions", 2);
+            y += 40;
+            let recent = self.store.recent_media();
+            if recent.is_empty() {
+                y += c.wrap(
+                    x,
+                    y,
+                    a,
+                    "Les enregistrements terminés apparaîtront ici.",
+                    14,
+                    DIM,
+                ) + 20;
+            }
+            for (i, m) in recent.into_iter().take(5) {
+                y += self.recording_row(c, x, y, a, i, m);
+            }
+        }
         y
     }
 }

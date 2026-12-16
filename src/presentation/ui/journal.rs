@@ -96,27 +96,85 @@ impl Studio {
             return y;
         }
         if self.tab == 5 {
-            c.txt(
-                x,
-                y,
-                w,
-                &format!("Durée · {}", clock(m.duration_ms as f64 / 1000.)),
-                18,
-                true,
-                INK,
-            );
-            y += 40;
+            c.txt(x, y, w, "Fiche de l’enregistrement", 18, true, INK);
+            y += 38;
             if let Some(p) = &m.media {
-                y += c.wrap(x, y, w, &p.display().to_string(), 14, DIM) + 12;
-                c.button("page:edit", [x, y, w, 34], "Lecture et montage", 1);
+                let kind = if m.is_video() { "Vidéo" } else { "Audio" };
+                let time = if m.duration_ms == 0 {
+                    "Non renseignée".into()
+                } else {
+                    clock(m.duration_ms as f64 / 1000.)
+                };
+                for (label, value) in [
+                    ("Date", m.timestamp_label()),
+                    ("Type", kind.into()),
+                    ("Source", m.source_label().into()),
+                    ("Durée", time),
+                    ("Traitement", m.media_status().into()),
+                    (
+                        "Fichier",
+                        p.file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .to_string(),
+                    ),
+                ] {
+                    c.round(x, y, w, 1, 0, FAINT);
+                    c.txt(x, y + 9, 110, label, 14, false, DIM);
+                    y += c.wrap(x + 117, y + 8, w - 118, &value, 14, INK) + 18;
+                }
+                for v in m.items.iter().filter(|v| v.kind == "piste") {
+                    c.txt(
+                        x,
+                        y + 2,
+                        w,
+                        &format!("Piste · {}", v.speaker),
+                        14,
+                        false,
+                        DIM,
+                    );
+                    y += 28;
+                }
+                y += 12;
+                c.button("tab:1", [x, y, w, 36], "Lire dans le Studio", 1);
                 y += 44;
+                let bw = (w - 8) / 2;
+                c.button("page:edit", [x, y, bw, 34], "Montage", 2);
+                c.button("folder", [x + bw + 8, y, bw, 34], "Dossier des médias", 2);
+                y += 48;
+            } else {
+                y += c.wrap(
+                    x,
+                    y,
+                    w,
+                    "Cette réunion ne contient aucun fichier audio ou vidéo.",
+                    14,
+                    DIM,
+                ) + 20;
             }
-            for v in m.items.iter().filter(|v| v.kind == "piste") {
-                c.txt(x, y, w, &format!("Piste · {}", v.speaker), 15, false, INK);
-                y += 30;
+            if !m.demo {
+                c.button("meeting-note", [x, y, w, 34], "Créer une note de suivi", 0);
+                y += 42;
+                c.button("rename", [x, y, w, 34], "Renommer la réunion", 0);
+
+                y += 42;
+                c.button(
+                    "remove-meeting",
+                    [x, y, w, 34],
+                    "Retirer de la bibliothèque",
+                    3,
+                );
+                y += 46;
+                y += c.wrap(
+                    x,
+                    y,
+                    w,
+                    "Les fichiers restent sur le PC après le retrait de la réunion.",
+                    13,
+                    DIM,
+                );
             }
-            c.button("folder", [x, y, w, 32], "Dossier des médias", 0);
-            return y + 48;
+            return y + 20;
         }
         let mut rows: Vec<_> = m
             .items

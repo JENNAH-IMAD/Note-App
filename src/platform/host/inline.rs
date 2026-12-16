@@ -153,7 +153,7 @@ pub(super) unsafe fn layout(s: &mut Studio, k: f32) {
         } else if id == "title" {
             (
                 &doc.title,
-                if doc.session.is_some() { 40 } else { 38 },
+                if doc.session.is_some() { 28 } else { 38 },
                 false,
             )
         } else if let Some(b) = index(&id).and_then(|i| doc.blocks.get(i)) {

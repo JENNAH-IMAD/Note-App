@@ -34,7 +34,18 @@ Une bibliothèque neuve démarre en Mini Studio sombre. Depuis le Studio, utilis
 
 - Clique sur **Nouvelle réunion** pour ouvrir une page datée. Le titre, la date, l’heure, le nom de la réunion et les participants sont modifiables. Les noms sont conservés localement et aucune invitation n’est envoyée.
 - Écris directement dans **Notes**. **Entrée** crée une ligne et **Ctrl + Entrée** termine la saisie. **Créer un plan** ajoute un ordre du jour, les points abordés, les décisions et les prochaines étapes.
-- L’icône des réglages à côté du bouton bleu permet de choisir les sources. Clique sur **Démarrer la transcription** ou **Enregistrer l’audio** selon les moteurs disponibles. L’onglet **Transcription** montre le texte du dernier enregistrement de la page. **Enregistrements de la page** donne accès aux précédents.
+- **Micro**, **Son du PC** et **Écran** sont directement accessibles au-dessus des notes. Le bleu indique une source active. **Tester** vérifie les périphériques, l’écriture WAV et la présence de FFmpeg sans enregistrer la réunion. **Enregistrer** lance la confirmation. Pendant la capture, tu peux couper le micro, suspendre ou arrêter. Les autres sources restent fixes jusqu’à l’arrêt.
+- **Transcription** affiche le texte de la dernière capture de cette page. Les enregistrements liés apparaissent sous les notes. Si aucun enregistrement n’est lié, la liste affiche les dernières captures de toute la bibliothèque.
+- **Mes notes** permet d’ouvrir, de dupliquer, de mettre en favori ou de déplacer une page à la corbeille. Les titres, les listes et les notes restent modifiables dans la page.
+
+![Sources et historique sur une réunion fictive](docs/images/reunion-sources.png)
+
+### Retrouver une capture
+
+Dans **Accueil** ou **Capture audio et vidéo**, les cinq derniers médias sont classés du plus récent au plus ancien. **Mes réunions** filtre les enregistrements par type et permet de rechercher un titre ou une phrase. L’onglet **Médias** regroupe les informations du fichier, l’accès au montage, la création d’une note et le retrait de la bibliothèque. Pour les imports, l’heure affichée est celle de l’ajout au Studio. Les informations manquantes des anciens fichiers peuvent rester inconnues.
+
+![Gestion des notes sur données fictives](docs/images/gestion-notes.png)
+
 - **Poser une question** utilise les notes et la dernière transcription de cette page avec le moteur local. Pour rechercher dans toutes les réunions, ouvre **Mémoire IA**. **Partager** copie l’onglet affiché dans le presse-papiers Windows, avec ou sans titre.
 - **Ctrl + T** ouvre un onglet, **Ctrl + Tab** passe au suivant et **Ctrl + W** ferme l’onglet actif. Les flèches parcourent l’historique de chaque onglet. Fermer un onglet conserve la page.
 

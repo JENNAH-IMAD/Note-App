@@ -5,6 +5,7 @@ mod memory;
 mod planning;
 mod player;
 mod record;
+mod recordings;
 mod settings;
 mod tasks;
 use crate::*;
@@ -70,7 +71,7 @@ impl Studio {
             Page::Tasks | Page::Edit => 1100,
             Page::Dashboard => 858,
             Page::Document if self.expanded_note || self.store.pages[self.doc].full_width => avail,
-            Page::Document if self.in_session() => 704,
+            Page::Document if self.in_session() => 866,
             Page::Document => 740,
             _ => 820,
         };
@@ -195,76 +196,144 @@ impl Studio {
                 "Tout transcrire",
                 2,
             );
-            c.clip(top + 59, end - 60);
-            let mut y = top + 59 - self.list_scroll;
-            for (i, m) in self.store.meetings.iter().enumerate() {
-                if !self.query.is_empty()
-                    && !format!("{} {}", m.title, m.transcript)
-                        .to_lowercase()
-                        .contains(&self.query.to_lowercase())
-                {
-                    continue;
+            let fw = (lw - 24) / 3;
+            for (i, label) in ["Tout", "Audio", "Vidéo"].into_iter().enumerate() {
+                let r = [x + 12 + i as i32 * fw, top + 54, fw, 31];
+                let on = self.media_filter == i as u8;
+                if c.hit(&format!("media-filter:{i}"), r) || on {
+                    c.round(r[0], r[1], fw, 31, 6, SOFT);
                 }
-                if y + 66 >= top + 59 && y < end - 60 {
-                    let hot = c.hit(&format!("select:{i}"), [x + 9, y, lw - 18, 62]);
+                c.mid(r, label, 13, on, if on { INK } else { DIM });
+            }
+            let start = top + 94;
+            c.clip(start, end - 60);
+            let mut y = start - self.list_scroll;
+            let rows = self.store.recording_matches(self.media_filter, &self.query);
+            let any = !rows.is_empty();
+            for (i, m) in rows {
+                if y + 84 >= start && y < end - 60 {
+                    let hot = c.hit(&format!("select:{i}"), [x + 8, y, lw - 16, 79]);
                     if self.index == i || hot {
                         c.round(
-                            x + 9,
+                            x + 8,
                             y,
-                            lw - 18,
-                            62,
-                            9,
+                            lw - 16,
+                            79,
+                            8,
                             if self.index == i { SOFT } else { PAPER },
-                        )
+                        );
                     }
-                    c.txt(x + 21, y + 8, lw - 42, &m.title, 14, true, INK);
-                    c.txt(x + 21, y + 33, 85, &m.date, 12, false, DIM);
-                    let (label, color) = if m.demo {
-                        ("Exemple", DIM)
-                    } else if !m.state.is_empty() {
-                        (
-                            if m.state.starts_with("Échec") {
-                                "À relancer"
-                            } else {
-                                m.state.as_str()
-                            },
-                            DIM,
-                        )
-                    } else if m.brief.is_some() {
-                        ("Brief prêt", 0x16755d)
-                    } else if m.transcript.is_empty() {
-                        (
-                            if m.media.is_none() {
-                                "Sans média"
-                            } else if !self.installed.0 {
-                                "Moteur requis"
-                            } else {
-                                "À transcrire"
-                            },
-                            0x90561c,
+                    let accent = if c.dark { 0x69b5ff } else { PINE };
+                    c.symbol(
+                        if m.is_video() {
+                            "camera"
+                        } else if m.media.is_some() {
+                            "audio"
+                        } else {
+                            "file"
+                        },
+                        [x + 26, y + 18],
+                        16,
+                        if i == self.index { accent } else { DIM },
+                    );
+                    c.txt(x + 42, y + 6, lw - 59, &m.title, 14, true, INK);
+                    let time = if m.duration_ms > 0 {
+                        format!(
+                            "{}   ·   {}",
+                            m.timestamp_label(),
+                            clock(m.duration_ms as f64 / 1000.)
                         )
                     } else {
-                        ("Texte prêt", PINE)
+                        m.timestamp_label()
                     };
-                    c.round(x + lw - 109, y + 40, 6, 6, 3, color);
-                    c.txt(x + lw - 96, y + 33, 84, label, 12, false, color);
+                    c.txt(x + 20, y + 29, lw - 36, &time, 12, false, DIM);
+                    let label = if m.demo { "Exemple" } else { m.media_status() };
+                    c.txt(
+                        x + 20,
+                        y + 51,
+                        lw - 128,
+                        label,
+                        12,
+                        true,
+                        if m.state.starts_with("Échec") {
+                            RED
+                        } else if m.brief.is_some() {
+                            if c.dark {
+                                0x65d2ae
+                            } else {
+                                0x12634d
+                            }
+                        } else {
+                            DIM
+                        },
+                    );
+                    if m.media.is_some() {
+                        c.txt(x + lw - 107, y + 51, 94, m.source_label(), 12, false, DIM);
+                    }
                 }
-                y += 67;
+                y += 83;
+            }
+            if !any {
+                c.wrap(
+                    x + 17,
+                    start + 13,
+                    lw - 34,
+                    "Aucun résultat dans cette vue.",
+                    14,
+                    DIM,
+                );
             }
             self.list_max = (y + self.list_scroll - end + 60).max(0);
+            if self.list_scroll > self.list_max {
+                self.list_scroll = self.list_max;
+                if !self.main.is_null() {
+                    host::redraw(self.main);
+                }
+            }
             c.unclip();
             left += lw + 16;
             size -= lw + 16;
+            if !any {
+                c.panel(left, top, size, end - top);
+                c.txt(
+                    left + 21,
+                    top + 24,
+                    size - 42,
+                    "Aucun résultat",
+                    20,
+                    true,
+                    INK,
+                );
+                c.button(
+                    "media-filter:0",
+                    [left + 21, top + 77, 178, 35],
+                    "Toutes les réunions",
+                    2,
+                );
+                return;
+            }
             c.panel(left, top, size, end - top);
             c.txt(
                 left + 19,
                 top + 12,
-                size - 150,
+                size - if !self.m().demo && size >= 550 {
+                    272
+                } else {
+                    150
+                },
                 &self.m().title,
                 19,
                 true,
                 INK,
             );
+            if !self.m().demo && size >= 550 {
+                c.button(
+                    "meeting-note",
+                    [left + size - 238, top + 10, 116, 31],
+                    "Créer une note",
+                    2,
+                );
+            }
             c.button(
                 if self.m().demo {
                     "new"

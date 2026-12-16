@@ -12,9 +12,17 @@ Le 15 décembre 2026. Les sept phases ont donné lieu à des modifications véri
 | 6 · Interface | Accueil, validation, chronologie, captures, écoute par extrait, Mini Studio. Rendus Windows examinés sur données fictives, y compris l’arabe. | Le brief affiche au plus six extraits par catégorie. Les risques sont repérés par mots-clés. Ajouter le réglage de la vitesse, les filtres, le clavier et UI Automation. |
 | 7 · Distribution | Calendrier, PDF, ZIP, JSON, mode notification, récupération manuelle des WAV, installateur Inno Setup compilé. Tests de calendrier et de structure PDF. | Tester installation et désinstallation sur une machine vierge, panne en capture et récurrences ICS. Pas de signature, de mise à jour automatique ni de release distante. La licence de redistribution reste à choisir par le propriétaire. |
 
+## Révision du 16 décembre 2026
+
+La liste des notes repoussait les commandes de réunion sous le bord inférieur de la fenêtre. Les favoris masquaient aussi l’accès à Mémoire IA. La barre latérale réserve maintenant le défilement aux pages et aux favoris. Le scénario natif vérifie trois tailles de fenêtre avec 60 notes supplémentaires, les commandes de capture, la mise en favori, la duplication et la restauration.
+
+La page de réunion rend les sources visibles et sépare les commandes de la zone de notes. Le diagnostic teste les périphériques et le stockage. Une capture en cours conserve ses sources. Pendant un traitement, certaines commandes restent visibles et indisponibles jusqu’à sa fin.
+
+L’historique regroupe les médias locaux. Une note liée montre ses enregistrements. L’accueil et les pages de capture montrent les cinq derniers médias. Les tests vérifient les filtres audio et vidéo, les dates, les identifiants et le cas d’une recherche vide. Les fichiers importés ne fournissent pas nécessairement leur heure de création originale.
+
 ## Recette reproductible
 
-- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 50 tests réussis et 64 images produites.
+- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 51 tests réussis et 70 images produites.
 - Deux essais supplémentaires de Whisper CLI sur des phrases générées par synthèse vocale ont réussi en anglais (Small) et français (Large v3). Ils ne testent pas les périphériques audio.
 - Le test de lecture facultatif sur Windows a vérifié le WAV et le MP4 temporaires silencieux, la pause, la reprise, la recherche à 1,7 seconde, le changement d’image et la fin du fichier. La résolution de prévisualisation vidéo est de 1 024 × 576 à 15 images par seconde. Le média original est préservé.
 - Le test OCR facultatif a été exécuté séparément avec succès. Voir [le guide](../CONTRIBUTING.md).

@@ -6,6 +6,8 @@ impl Studio {
             self.store.depth(id).is_some(),
             "Cette page est dans la corbeille."
         );
+        self.transcript_view = false;
+        self.expanded_note = false;
         self.doc = id;
         self.page = Page::Document;
         self.detail = None;
@@ -165,6 +167,12 @@ impl Studio {
                 self.save()?;
             }
             "archive" | "favorite" | "icon" => {
+                if cmd == "archive" {
+                    ensure!(
+                        self.record_doc != Some(self.doc) && self.processing_doc != Some(self.doc),
+                        "Cette note est utilisée par une capture ou un traitement en cours."
+                    );
+                }
                 let d = &mut self.store.pages[self.doc];
                 match cmd {
                     "favorite" => d.favorite = !d.favorite,

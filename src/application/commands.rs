@@ -8,6 +8,20 @@ impl Studio {
         }
         result
     }
+    fn select_first_result(&mut self) {
+        let target = self
+            .store
+            .recording_matches(self.media_filter, &self.query)
+            .first()
+            .map(|(i, _)| *i);
+        if let Some(k) = target {
+            self.select(k);
+            self.tab = usize::from(self.m().media.is_some());
+        } else {
+            self.tab = 0;
+        }
+        self.scroll = 0;
+    }
     fn route(&mut self, id: &str) -> Result<()> {
         let h = self.main;
         let i = self.index;
@@ -62,6 +76,22 @@ impl Studio {
             "session" => return self.session_command(param),
             "all-open" => self.act("page:open")?,
             "template" | "width" | "move-block" => self.documents_command(cmd, param)?,
+            "note-action" => {
+                let (action, idx) = param.split_once(':').context("Note inconnue")?;
+                let id = idx.parse::<usize>()?;
+                ensure!(
+                    self.store.depth(id).is_some()
+                        && matches!(action, "favorite" | "duplicate" | "archive"),
+                    "Note indisponible"
+                );
+                let previous = self.doc;
+                self.doc = id;
+                let result = self.documents_command(action, "");
+                if action != "duplicate" || result.is_err() {
+                    self.doc = previous;
+                }
+                result?;
+            }
             "new-page-directory" => self.documents_command("blank", "")?,
             "doc" | "fav" | "workspace" | "options" | "search" | "pages" | "trash" | "calendar"
             | "new-page" | "add-doc" | "blank" | "subpage" | "duplicate" | "untrash"
@@ -170,6 +200,13 @@ impl Studio {
             "details" => host::message(h, &self.status),
             "folder" => host::folder(h, &self.root.join("medias")),
             "page" => {
+                self.media_filter = 0;
+                if matches!(param, "all" | "home") && !self.busy {
+                    if let Some(i) = self.store.recent_media().first().map(|(i, _)| *i) {
+                        self.select(i);
+                        self.tab = 1;
+                    }
+                }
                 self.detail = None;
                 if matches!(param, "open" | "urgent" | "tasks") {
                     self.planner = Planner::List;
@@ -353,7 +390,18 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
             "clean" => self.clean = !self.clean,
             "dayhome" => return self.act(&format!("day:{}", Local::now().date_naive())),
             "decision" => return self.act(&format!("select:{n}")),
+            "media-filter" => {
+                self.media_filter = n.min(2) as u8;
+                self.list_scroll = 0;
+                self.query.clear();
+                self.select_first_result();
+            }
             "select" => {
+                if self.page != Page::Home {
+                    self.query.clear();
+                    self.media_filter = 0;
+                    self.list_scroll = 0;
+                }
                 self.detail = None;
                 self.select(n);
                 if self.m().media.is_some() {
@@ -551,6 +599,9 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                     false,
                 ) {
                     self.query = q;
+                    if cmd == "find" {
+                        self.select_first_result();
+                    }
                     self.list_scroll = 0;
                     self.scroll = 0;
                     self.answer.clear();
@@ -597,17 +648,26 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                     "Ouvrir l’enregistrement complet",
                     "Supprimer la réunion de la bibliothèque",
                 ];
-                match host::choose(h,&choices,None){
-                    Some(0)=>self.act("rename")?,
-                    Some(1)=>self.act("meeting-note")?,
-                    Some(2)=>self.act("media-open")?,
-                    Some(3) if host::confirm(h,"Supprimer la réunion, sa transcription et ses tâches ? Les notes indépendantes et les fichiers médias restent sur le PC.")=>{
-                        let before=self.store.clone();
-                        self.store.remove_meeting(i)?;
-                        if let Err(e)=self.save(){self.store=before;return Err(e);}
-                        self.select(0);self.detail=None;self.query.clear();self.page=Page::Home;
-                    }
-                    _=>{}
+                match host::choose(h, &choices, None) {
+                    Some(0) => self.act("rename")?,
+                    Some(1) => self.act("meeting-note")?,
+                    Some(2) => self.act("media-open")?,
+                    Some(3) => self.act("remove-meeting")?,
+                    _ => {}
+                }
+            }
+            "remove-meeting" => {
+                ensure!(
+                    i < self.store.meetings.len() && !self.m().demo,
+                    "Réunion indisponible."
+                );
+                if host::confirm(h,&format!("Retirer « {} », sa transcription et ses tâches de la bibliothèque ? Les fichiers audio et vidéo et les notes indépendantes seront conservés.",self.m().title)) {
+                    let before=self.store.clone();
+                    self.store.remove_meeting(i)?;
+                    if let Err(e)=self.save(){self.store=before;return Err(e);}
+                    self.select(0);
+                    self.detail=None;self.media_filter=0;self.list_scroll=0;self.query.clear();self.page=Page::Home;
+                    self.status="Réunion retirée · fichiers conservés sur ce PC".into();
                 }
             }
             "meeting-note" => {
@@ -686,6 +746,8 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                             .join(format!("{}.{}", stamp(), ext));
                         fs::copy(&path, &dest)?;
                         self.add(&title, "", Some(dest))?;
+                        self.store.meetings[0].capture_source = "Import".into();
+                        self.save()?;
                         self.tab = 1;
                     }
                 }
