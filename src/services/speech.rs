@@ -90,6 +90,23 @@ struct Lexicon {
     prompt: String,
 }
 
+fn glossary_key(text: &str) -> String {
+    text.chars()
+        .filter(|c| !matches!(c, '\u{0640}' | '\u{064b}'..='\u{065f}' | '\u{0670}'))
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+fn glossary_pattern(key: &str) -> String {
+    let mut term = String::new();
+    for c in key.chars() {
+        term.push_str(&regex::escape(&c.to_string()));
+        if matches!(c,'\u{0621}'..='\u{063a}'|'\u{0641}'..='\u{064a}'|'\u{0671}'..='\u{06d3}') {
+            term.push_str(r"[\u0640\u064b-\u065f\u0670]*");
+        }
+    }
+    term
+}
+
 impl Lexicon {
     fn parse(input: &str, language: &str) -> Result<Self> {
         let mut map = HashMap::new();
@@ -108,9 +125,14 @@ impl Lexicon {
             ensure!([old,new].iter().all(|v|!v.is_empty()&&v.chars().count()<=100&&!v.contains('\0')),
                 "Dictionnaire, ligne {}. Utilise un terme seul ou une correction comme Yousseffe => Youssef.",index+1);
             if pair.is_some() {
-                let key = old.to_lowercase();
-                if map.insert(key, new.to_string()).is_none() {
-                    keys.push(old.to_string());
+                let key = glossary_key(old);
+                ensure!(
+                    !key.is_empty(),
+                    "Correction sans mot à la ligne {}",
+                    index + 1
+                );
+                if map.insert(key.clone(), new.to_string()).is_none() {
+                    keys.push(key);
                 }
             }
             if vocab.len() < 32 && !vocab.iter().any(|v| v == new) {
@@ -123,7 +145,7 @@ impl Lexicon {
             keys.sort_by_key(|k| std::cmp::Reverse(k.len()));
             let terms = keys
                 .iter()
-                .map(|k| regex::escape(k))
+                .map(|k| glossary_pattern(k))
                 .collect::<Vec<_>>()
                 .join("|");
             Some(
@@ -171,7 +193,7 @@ impl Lexicon {
             {
                 continue;
             }
-            if let Some(value) = self.map.get(&m.as_str().to_lowercase()) {
+            if let Some(value) = self.map.get(&glossary_key(m.as_str())) {
                 result.push_str(&text[start..m.start()]);
                 result.push_str(value);
                 start = m.end();
@@ -303,7 +325,7 @@ fn audible(bytes: &[u8]) -> bool {
 fn boundary(source: &mut File, base: u64, from: u64, total: u64, language: &str) -> Result<u64> {
     let (min, max) = match language {
         "ma" => (11_000, 17_000),
-        "auto" | "ary" => (19_000, 26_000),
+        "auto" | "ary" | "ar" => (19_000, 26_000),
         _ => (42_000, 54_000),
     };
     if total - from <= max + 2_000 {
@@ -328,20 +350,42 @@ fn boundary(source: &mut File, base: u64, from: u64, total: u64, language: &str)
     Ok(selected)
 }
 
-fn write_clip(path: &Path, bytes: &mut [u8]) -> Result<()> {
-    // Bounded gain for distant microphones. Do not compress normal speech.
-    let peak = bytes
-        .chunks_exact(2)
-        .map(|v| i16::from_le_bytes([v[0], v[1]]).unsigned_abs())
-        .max()
-        .unwrap_or(0);
-    if peak > 0 && peak < 10500 {
-        let gain = (12000.0 / peak as f32).min(6.0);
-        for v in bytes.chunks_exact_mut(2) {
+// Interpolate gain over 100 ms. Both ends of each ramp account for the
+// block's peak, so a transient cannot clip or suppress an entire speaker turn.
+fn level_speech(bytes: &mut [u8]) {
+    const BLOCK: usize = 100 * BYTES_MS as usize;
+    let targets: Vec<f32> = bytes
+        .chunks(BLOCK)
+        .map(|b| {
+            let peak = b
+                .chunks_exact(2)
+                .map(|v| i16::from_le_bytes([v[0], v[1]]).unsigned_abs())
+                .max()
+                .unwrap_or(0);
+            if !(64..12000).contains(&peak) {
+                1.
+            } else {
+                let strength = ((rms(b) as f32 - 12.) / 50.).clamp(0., 1.);
+                1. + strength * ((12000. / peak as f32).min(6.) - 1.)
+            }
+        })
+        .collect();
+    for (i, b) in bytes.chunks_mut(BLOCK).enumerate() {
+        let from = targets[i].min(targets[i.saturating_sub(1)]);
+        let to = targets[i].min(*targets.get(i + 1).unwrap_or(&targets[i]));
+        if from == 1. && to == 1. {
+            continue;
+        }
+        let len = (b.len() / 2) as f32;
+        for (j, v) in b.chunks_exact_mut(2).enumerate() {
+            let gain = from + (to - from) * (j as f32 / len);
             let sample = (i16::from_le_bytes([v[0], v[1]]) as f32 * gain).round() as i16;
             v.copy_from_slice(&sample.to_le_bytes());
         }
     }
+}
+fn write_clip(path: &Path, bytes: &mut [u8]) -> Result<()> {
+    level_speech(bytes);
     let mut f = File::create(path)?;
     let n = bytes.len() as u32;
     f.write_all(b"RIFF")?;
@@ -682,6 +726,52 @@ fn windows(
     Ok(parts)
 }
 
+// Only retry uncovered intervals with sustained, varying energy. This is a
+// heuristic, not speaker identification. Exclude the edges of existing cues.
+fn retry_windows(
+    source: &mut File,
+    base: u64,
+    total: u64,
+    rows: &[Cue],
+    cancel: &AtomicBool,
+) -> Result<Vec<Part>> {
+    let mut windows = Vec::new();
+    let mut cursor = 0;
+    for (start, end) in rows
+        .iter()
+        .map(|cue| (cue.start.saturating_sub(120), cue.end + 120))
+        .chain([(total, total)])
+    {
+        let limit = start.min(total);
+        while cursor + 2000 <= limit {
+            check(cancel)?;
+            let last = if limit - cursor > 18000 {
+                cursor + 16000
+            } else {
+                limit
+            };
+            let data = read_block(source, base, cursor, last)?;
+            let mut levels: Vec<_> = data
+                .chunks((FRAME_MS * BYTES_MS) as usize)
+                .map(rms)
+                .collect();
+            levels.sort_unstable_by(f64::total_cmp);
+            let floor = levels[levels.len() / 5];
+            if levels[levels.len() - 21] > (floor * 3.).max(40.) {
+                windows.push(Part {
+                    from: cursor,
+                    first: cursor,
+                    last,
+                    to: last,
+                });
+            }
+            cursor = last;
+        }
+        cursor = cursor.max(end);
+    }
+    Ok(windows)
+}
+
 /// Offline final pass with a new language decision per part in auto mode.
 /// Progress reports 1-based part number, total, and the current text excerpt.
 #[allow(clippy::too_many_arguments)]
@@ -692,6 +782,7 @@ pub fn transcribe(
     ffmpeg: &Path,
     language: &str,
     glossary: &str,
+    precision: bool,
     progress: &mut dyn FnMut(usize, usize, &str),
     cancel: &AtomicBool,
 ) -> Result<Vec<crate::Evidence>> {
@@ -715,6 +806,21 @@ pub fn transcribe(
             let excerpt = transcript.add(cues);
             progress(batch * BATCH + index + 1, parts.len(), &excerpt);
         })?;
+    }
+    if precision {
+        let gaps = retry_windows(&mut source, base, total, &transcript.rows, cancel)?;
+        if !gaps.is_empty() {
+            let mut retry = recognizer;
+            // A shorter context and no vocabulary prompt for the isolated audio.
+            retry.dictionary.prompt.clear();
+            for group in gaps.chunks(BATCH) {
+                check(cancel)?;
+                retry.batch(&mut source, base, group, |_, extra| {
+                    transcript.rows.extend(extra)
+                })?;
+            }
+            transcript.rows.sort_by_key(|cue| cue.start);
+        }
     }
     check(cancel)?;
     ensure!(

@@ -86,6 +86,7 @@ impl Studio {
                     &ff,
                     &p.speech,
                     &p.glossary,
+                    p.mode == "quality",
                     &mut |i, n, s| {
                         let label = if speaker.is_empty() {
                             "Transcription"
@@ -338,6 +339,7 @@ impl Studio {
             if ctrl.started.load(Relaxed) && self.status == "Démarrage des sources audio…" {
                 self.status = "Capture en cours".into();
             }
+            self.pulse_frame = (self.pulse_frame + 1) % 12;
             self.meter.rotate_left(1);
             self.meter[36] = ctrl.level.load(Relaxed) as i32;
             let t = self.elapsed();
@@ -515,6 +517,7 @@ impl Studio {
         self.live_summary = false;
         self.live_transcript.clear();
         self.live.clear();
+        self.pulse_frame = 0;
         self.meter.fill(0);
         self.file = self.root.join("medias").join(format!("{}.wav", stamp()));
         let path = self.file.clone();

@@ -63,6 +63,33 @@ fn source_switch(c: &mut Canvas, right: i32, y: i32, on: bool, hot: bool) {
 mod mini;
 mod sidebar;
 impl Studio {
+    fn capture_light(&self, c: &mut Canvas, x: i32, y: i32) {
+        let Some(ctrl) = &self.rec else { return };
+        if !ctrl.started.load(Relaxed) || ctrl.stop.load(Relaxed) {
+            c.round(x - 4, y - 4, 8, 8, 4, 0x969696);
+        } else if ctrl.paused.load(Relaxed) {
+            c.symbol("pause", [x, y], 16, 0x90561c);
+        } else {
+            // The solid core stays visible. Only the outer halo pulses.
+            let radius = [6, 6, 7, 8, 9, 10, 10, 10, 9, 8, 7, 6][self.pulse_frame];
+            c.round(
+                x - radius,
+                y - radius,
+                radius * 2,
+                radius * 2,
+                radius,
+                if c.dark { 0x542531 } else { 0xffdbe0 },
+            );
+            c.round(
+                x - 5,
+                y - 5,
+                10,
+                10,
+                5,
+                if c.dark { 0xff5267 } else { 0xd51b3d },
+            );
+        }
+    }
     pub fn draw(&mut self, c: &mut Canvas) {
         let (w, h) = (c.w, c.h);
         c.dark = self.store.prefs.dark;
@@ -128,6 +155,7 @@ impl Studio {
             );
             if self.busy {
                 if let Some(ctrl) = &self.rec {
+                    self.capture_light(c, w - 277, end + 22);
                     c.txt(
                         w - 260,
                         end + 10,
@@ -135,7 +163,7 @@ impl Studio {
                         &clock(self.elapsed() as f64),
                         14,
                         true,
-                        RED,
+                        if ctrl.paused.load(Relaxed) { DIM } else { INK },
                     );
                     c.tool(
                         "pause",

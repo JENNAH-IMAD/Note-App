@@ -50,7 +50,12 @@ impl Studio {
         } else {
             "Mini Studio".into()
         };
-        c.txt(55, 8, 82, &title, 14, true, INK);
+        if rec {
+            self.capture_light(c, 64, 20);
+            c.txt(79, 8, 58, &title, 15, true, INK);
+        } else {
+            c.txt(55, 8, 82, &title, 14, true, INK);
+        }
         if let Some(text) = hint {
             c.txt(55, 29, 84, text, 12, false, PINE);
         } else if starting {
@@ -63,9 +68,11 @@ impl Studio {
                 c.round(55 + i as i32 * 4, 40 - ht / 2, 2, ht, 1, RED);
             }
         } else {
-            c.round(55, 37, 7, 7, 4, if self.busy { PINE } else { 0x169674 });
+            if !paused {
+                c.round(55, 37, 7, 7, 4, if self.busy { PINE } else { 0x169674 });
+            }
             c.txt(
-                67,
+                if paused { 55 } else { 67 },
                 29,
                 70,
                 if paused {

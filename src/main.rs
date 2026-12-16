@@ -138,6 +138,7 @@ struct Studio {
     clean: bool,
     history: Vec<Vec<edit::Clip>>,
     redo: Vec<Vec<edit::Clip>>,
+    pulse_frame: usize,
     meter: Vec<i32>,
     file: PathBuf,
     job_index: usize,
@@ -293,6 +294,7 @@ fn run() -> Result<()> {
         clean: false,
         history: vec![],
         redo: vec![],
+        pulse_frame: 0,
         meter: vec![0; 37],
         file: PathBuf::new(),
         job_index: 0,
@@ -490,6 +492,7 @@ fn run() -> Result<()> {
                 let ctrl = Arc::new(capture::Control::default());
                 ctrl.started.store(true, Relaxed);
                 s.rec = Some(ctrl.clone());
+                s.pulse_frame = 5;
                 for paused in [false, true] {
                     ctrl.paused.store(paused, Relaxed);
                     let mut state = Canvas::new(390, 276, 1.);
@@ -696,6 +699,23 @@ fn run() -> Result<()> {
             s.draw(&mut view);
             view.png(&p.join(format!("Reunion-sources-{w}.png")))?;
         }
+        let ctrl = Arc::new(capture::Control::default());
+        ctrl.started.store(true, Relaxed);
+        s.rec = Some(ctrl);
+        s.busy = true;
+        s.status = "Capture en cours".into();
+        for (page, name) in [
+            (Page::Document, "Reunion-direct"),
+            (Page::Record, "Capture-direct"),
+        ] {
+            s.page = page;
+            let mut canvas = Canvas::new(930, 650, 1.);
+            s.draw(&mut canvas);
+            canvas.png(&p.join(format!("{name}.png")))?;
+        }
+        s.rec = None;
+        s.busy = false;
+        s.status.clear();
         s.store.prefs.dark = true;
         s.page = Page::Home;
         s.tab = 5;

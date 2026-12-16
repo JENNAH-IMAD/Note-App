@@ -109,12 +109,14 @@ impl Studio {
         let btn = if width < 730 { 139 } else { 170 };
         let bx = right - btn;
         if recording {
+            let start = (sx + 88 + bx) / 2 - 36;
+            self.capture_light(c, start + 10, bar_y + 19);
             c.mid(
-                [sx + 89, bar_y, bx - sx - 93, 38],
+                [start + 22, bar_y, 52, 38],
                 &clock(self.elapsed() as f64),
                 13,
                 true,
-                RED,
+                INK,
             );
         } else if bx - sx > 148 {
             c.tool("page:rec", "prefs", sx + 99, bar_y + 4, DIM);

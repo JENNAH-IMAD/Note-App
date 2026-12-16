@@ -65,6 +65,8 @@ database.rs stocke des lignes JSON par réunion, page et métadonnées dans SQLi
 
 Le mode audio `ma` utilise la détection automatique avec un contexte darija et français. Les fenêtres visent une coupure de faible énergie entre 11 et 17 secondes, avec une marge de 1,5 seconde de chaque côté et une fin pouvant atteindre 19 secondes. Le réglage `ary` indique l’arabe à Whisper avec du vocabulaire marocain.
 
+Avant l’inférence, les copies PCM temporaires sont ajustées par blocs de 100 ms. Le gain est borné à six, interpolé entre blocs et limité par les crêtes adjacentes. Le profil Précision examine ensuite les lacunes des sous-titres par canal, en excluant les bords des segments existants. Une heuristique sur l’énergie des trames de 20 ms sélectionne les intervalles à réécouter sans amorce. Les résultats sont replacés sur l’horloge d’origine.
+
 Le direct traite les WAV micro et PC séparément lorsqu’ils existent, puis trie les lignes horodatées en conservant les interventions simultanées. En cas de piste indisponible, il essaie le mixage. Le texte provisoire de la note et le dernier résumé utilisent des champs distincts. La dernière tranche et les éventuels retards du direct sont repris au traitement final.
 
 Les composants Cue sont conservés en millisecondes dans les éléments de réunion. Les états En file et Transcription permettent une reprise au lancement. Le modèle reste Large v3. Les tests simulés ne mesurent pas la séparation réelle ni la qualité IA.

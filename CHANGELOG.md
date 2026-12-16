@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.2.1 · Voyant de capture et transcription du 16 décembre 2026
+
+- Voyant rouge animé en capture, pause fixe et indicateur gris pendant les transitions.
+- Ajustement local du niveau sonore, fenêtres plus courtes en arabe et prise en compte des variantes vocalisées du lexique.
+- En mode Précision, seconde écoute ciblée des passages sans texte après l’arrêt.
+
 ## 1.2.1 · Corbeille du 16 décembre 2026
 
 - Suppression définitive d’une note depuis la corbeille après confirmation. Les sous-pages restent récupérables.

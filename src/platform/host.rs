@@ -762,6 +762,26 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     }
                     assert!(c.hits.iter().any(|a| a.id == toggle_command(true)));
                 }
+                let ctrl = std::sync::Arc::new(crate::capture::Control::default());
+                s.rec = Some(ctrl.clone());
+                let mut draw = |frame| {
+                    s.pulse_frame = frame;
+                    let mut c = Canvas::new(390, 60, 1.);
+                    s.draw_mini(&mut c);
+                    (GetPixel(c.dc, 64, 20), GetPixel(c.dc, 56, 20))
+                };
+                let idle = draw(0);
+                ctrl.started
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+                let small = draw(0);
+                let large = draw(6);
+                assert_ne!(idle.0, small.0);
+                assert_eq!(small.0, large.0);
+                assert_ne!(small.1, large.1);
+                ctrl.paused
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+                assert_eq!(draw(0), draw(6));
+                s.rec = None;
                 let orig = (s.mic, s.pc, s.video, s.expanded, s.busy);
                 s.expanded = true;
                 for mask in 0..16 {

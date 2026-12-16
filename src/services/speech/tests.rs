@@ -125,6 +125,7 @@ fn silence_and_cancel_bypass_external_engines() -> Result<()> {
         &missing,
         "auto",
         "",
+        true,
         &mut |i, n, s| calls.push((i, n, s.to_owned())),
         &cancel,
     )
@@ -139,6 +140,7 @@ fn silence_and_cancel_bypass_external_engines() -> Result<()> {
         &missing,
         "auto",
         "",
+        true,
         &mut |_, _, _| panic!("unexpected callback"),
         &cancel,
     )
@@ -201,5 +203,59 @@ fn synthetic_split_whisper() -> Result<()> {
     assert!(output
         .lines()
         .any(|s| s.contains("Interlocuteurs ·") && s.to_lowercase().contains("friday")));
+    Ok(())
+}
+#[test]
+fn distant_speech_survives_a_loud_transient() {
+    let mut samples: Vec<u8> = (0..16000)
+        .flat_map(|i| {
+            if i == 100 {
+                i16::MIN
+            } else if i % 2 == 0 {
+                300i16
+            } else {
+                -300i16
+            }
+            .to_le_bytes()
+        })
+        .collect();
+    let before = rms(&samples[16000..]);
+    level_speech(&mut samples);
+    assert_eq!(samples.len(), 32000);
+    assert_eq!(i16::from_le_bytes([samples[200], samples[201]]), i16::MIN);
+    assert!(rms(&samples[16000..]) > before * 5.);
+    let mut noise = vec![0u8; 32000];
+    noise[50] = 12;
+    let original = noise.clone();
+    level_speech(&mut noise);
+    assert_eq!(noise, original);
+}
+#[test]
+fn arabic_glossary_handles_marks_without_changing_other_words() -> Result<()> {
+    for language in ["auto", "ma", "ary", "ar"] {
+        let lex = Lexicon::parse("غادي => غدا\nمحمد => Mohamed", language)?;
+        assert_eq!(
+            lex.correct("مُحَمَّد غـادي، محمدان واغادي"),
+            "Mohamed غدا، محمدان واغادي"
+        );
+        assert_eq!(lex.correct("وَاش le devis؟"), "وَاش le devis؟");
+    }
+    Ok(())
+}
+#[test]
+fn retry_excludes_known_words_silence_and_stationary_noise() -> Result<()> {
+    let mut f = tempfile::tempfile()?;
+    let mut pcm = vec![0u8; 32_000 * 10];
+    for (i, v) in pcm.chunks_exact_mut(2).enumerate() {
+        let ms = i / 16;
+        if ms < 2000 || (3000..4000).contains(&ms) || ms >= 7000 {
+            v.copy_from_slice(&(if i % 2 == 0 { 450i16 } else { -450i16 }).to_le_bytes());
+        }
+    }
+    f.write_all(&pcm)?;
+    let known = [cue(0, 2000, "واخا"), cue(5000, 7000, "merci")];
+    let result = retry_windows(&mut f, 0, 10000, &known, &AtomicBool::new(false))?;
+    assert_eq!(result.len(), 1);
+    assert_eq!((result[0].from, result[0].to), (2120, 4880));
     Ok(())
 }

@@ -60,7 +60,7 @@ impl Studio {
                 ],
             ),
             (
-                "Analyse en direct",
+                "Analyse  ·  Précision revérifie les passages sans texte après l’arrêt",
                 "mode",
                 &p.mode,
                 vec![

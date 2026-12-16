@@ -20,6 +20,10 @@ Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions
 4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
 5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.
 
+Le point rouge et son halo animé indiquent une capture active. En pause, le symbole de pause devient fixe. Pendant le démarrage et la finalisation, le point est gris.
+
+![Capture en cours dans Mini Studio](docs/images/mini-actif.png)
+
 ## Voix simultanées et darija
 
 Active **Microphone** et **Son du PC** pour enregistrer deux pistes. La transcription en direct et le traitement final les lisent séparément. Deux personnes sur la même sortie du PC restent sur une seule piste. Utilise un casque pour limiter l’écho. Dans la note de réunion, le texte provisoire reste disponible pendant la génération du brief. Le traitement final repart des fichiers audio.
@@ -135,7 +139,9 @@ Les moteurs sont recherchés notamment dans %LOCALAPPDATA%\AppelStudio\Moteurs. 
 
 ## Vérification et limites
 
-Le direct travaille par extraits. Express vise 30 secondes avec aperçu textuel, Équilibré 40 secondes et Précision 60 secondes avec davantage de contexte. Automatique adapte la cadence au nombre de processeurs logiques. Les temps réels dépendent du matériel et du chargement des moteurs. La transcription finale reprend le fichier entier. Le mode Précision utilise le même modèle vocal.
+Le direct travaille par extraits. Express vise 30 secondes avec aperçu textuel, Équilibré 40 secondes et Précision 60 secondes avec davantage de contexte. Automatique adapte la cadence au nombre de processeurs logiques. Les temps réels dépendent du matériel et du chargement des moteurs. La transcription finale reprend le fichier entier. Le mode **Précision** utilise le même modèle Whisper Large v3. Après l’arrêt, il réécoute les intervalles sans texte d’au moins deux secondes qui présentent une énergie variable suffisante. Cette vérification sans amorce lexicale peut prendre davantage de temps. Un bruit peut être pris pour une voix. Vérifie les passages incertains à l’écoute.
+
+Le traitement relève localement les voix faibles dans les extraits temporaires, sans modifier l’enregistrement original. Les corrections du lexique arabe tolèrent les signes de vocalisation et le caractère d’allongement. Par exemple, une règle pour محمد peut aussi reconnaître مُحَمَّد.
 
 Il n’y a pas de séparation automatique fiable des voix. Une personne citée peut ne pas être celle qui parle. Les règles de validation filtrent les citations absentes, certaines négations et les échéances non justifiées. Elles ne garantissent pas le sens. La Darija repose sur le modèle multilingue, le contexte et des règles de langue. Aucun réentraînement sur Atlasia. Les tâches et la mémoire exigent une relecture humaine.
 

@@ -5,7 +5,7 @@ try {
 $ErrorActionPreference="Stop"
 $dir=New-Item -ItemType Directory -Path ("target/voix-"+[guid]::NewGuid().ToString("N"))
 $voice=New-Object -ComObject SAPI.SpVoice
-foreach ($v in @(@("Hortense","micro","Bonjour. Nous devons préparer la présentation du projet pour mardi matin."),@("David","pc","Good morning. The customer wants a delivery on Friday afternoon."))){
+foreach ($v in @(@("Hortense","micro","Bonjour. Nous devons preparer la presentation du projet pour mardi matin."),@("David","pc","Good morning. The customer wants a delivery on Friday afternoon."))){
 $voice.Voice=($voice.GetVoices() | Where-Object {$_.GetDescription().Contains($v[0])})
 $stream=New-Object -ComObject SAPI.SpFileStream
 $stream.Format.Type=18

@@ -8,8 +8,11 @@ impl Studio {
             .as_ref()
             .is_some_and(|ctrl| !ctrl.started.load(Relaxed));
         let paused = self.rec.as_ref().is_some_and(|c| c.paused.load(Relaxed));
-        let capture = rec && !paused && !starting;
-        let status = if starting {
+        let stopping = self.rec.as_ref().is_some_and(|r| r.stop.load(Relaxed));
+        let capture = rec && !paused && !starting && !stopping;
+        let status = if stopping {
+            "Finalisation…"
+        } else if starting {
             "Démarrage des sources…"
         } else if paused {
             "En pause"
@@ -19,15 +22,12 @@ impl Studio {
             "Prêt à enregistrer"
         };
         c.round(x, y, a, 157, 8, PAPER);
-        c.round(
-            x + 21,
-            y + 24,
-            8,
-            8,
-            4,
-            if capture { RED } else { 0x999994 },
-        );
-        c.txt(x + 39, y + 16, a - 180, status, 14, true, INK);
+        if rec {
+            self.capture_light(c, x + 25, y + 28);
+        } else {
+            c.round(x + 21, y + 24, 8, 8, 4, 0x999994);
+        }
+        c.txt(x + 42, y + 16, a - 180, status, 14, true, INK);
         c.txt(
             x + 20,
             y + 55,

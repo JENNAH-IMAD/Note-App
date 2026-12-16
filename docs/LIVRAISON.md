@@ -22,7 +22,7 @@ L’historique regroupe les médias locaux. Une note liée montre ses enregistre
 
 ## Recette reproductible
 
-- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 57 tests réussis et 82 images produites.
+- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 60 tests réussis et 84 images produites.
 - Deux essais supplémentaires de Whisper CLI sur des phrases générées par synthèse vocale ont réussi en anglais (Small) et français (Large v3). Ils ne testent pas les périphériques audio.
 - Le test de lecture facultatif sur Windows a vérifié le WAV et le MP4 temporaires silencieux, la pause, la reprise, la recherche à 1,7 seconde, le changement d’image et la fin du fichier. La résolution de prévisualisation vidéo est de 1 024 × 576 à 15 images par seconde. Le média original est préservé.
 - Le test OCR facultatif a été exécuté séparément avec succès. Voir [le guide](../CONTRIBUTING.md).
@@ -60,3 +60,9 @@ Cette passe ne valide pas les périphériques réels, une réunion longue, la qu
 ## Corbeille · 16 décembre
 
 57 tests standard et deux essais supplémentaires (OCR et lecture) réussis. Vérifications sur bases temporaires de la suppression dans SQLite, de la relecture après suppression de la dernière note, de l’annulation, de la conservation des sous-pages et des liens, du réindexage des onglets et du retour à l’état initial en cas d’échec d’écriture. Contrôle visuel en thème sombre à 930 pixels et clair à 1300 pixels. Les copies de sauvegarde antérieures restent inchangées.
+
+## Voyant et transcription · 16 décembre
+
+Les 60 tests standard et les trois essais complémentaires ont réussi. Le contrôle des pixels du Mini Studio vérifie que le halo change de taille, que son centre reste visible et que la pause reste fixe. Les vues de réunion et de capture ont été examinées à 930 pixels.
+
+Les tests audio couvrent la préservation de la durée, le gain local après une crête, les corrections arabes vocalisées et la sélection des lacunes pour le second passage. Les deux phrases de synthèse française et anglaise ont été transcrites sur des pistes simultanées par Whisper Large v3 en 47,64 secondes. Cet essai ne mesure ni le taux d’erreur en darija et en arabe ni l’amélioration sur une réunion réelle.
