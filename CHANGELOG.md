@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 1.2.1 · Corbeille du 16 décembre 2026
+
+- Suppression définitive d’une note depuis la corbeille après confirmation. Les sous-pages restent récupérables.
+- Mise à jour des onglets et de l’historique. L’ouverture du Studio ne recrée plus automatiquement une note de réunion vide.
+
 ## 1.2.1 · Transcription et notes du 16 décembre 2026
 
 - Direct sur pistes distinctes, transcription provisoire conservée séparément du résumé et mode audio Mix Maroc.

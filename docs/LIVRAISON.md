@@ -22,7 +22,7 @@ L’historique regroupe les médias locaux. Une note liée montre ses enregistre
 
 ## Recette reproductible
 
-- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 54 tests réussis et 80 images produites.
+- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 57 tests réussis et 82 images produites.
 - Deux essais supplémentaires de Whisper CLI sur des phrases générées par synthèse vocale ont réussi en anglais (Small) et français (Large v3). Ils ne testent pas les périphériques audio.
 - Le test de lecture facultatif sur Windows a vérifié le WAV et le MP4 temporaires silencieux, la pause, la reprise, la recherche à 1,7 seconde, le changement d’image et la fin du fichier. La résolution de prévisualisation vidéo est de 1 024 × 576 à 15 images par seconde. Le média original est préservé.
 - Le test OCR facultatif a été exécuté séparément avec succès. Voir [le guide](../CONTRIBUTING.md).
@@ -56,3 +56,7 @@ Cette passe ne valide pas les périphériques réels, une réunion longue, la qu
 - Les tests de segmentation vérifient la continuité du signal en mode Mix Maroc, le maintien des mots identiques entre canaux et la séparation entre résumé et transcription.
 - Le test facultatif `scripts/test-voix.ps1` utilise les voix Windows Hortense et David avec Whisper Large v3 local. Les deux phrases fictives alignées à zéro ont été reconnues intégralement en français et en anglais. Le traitement a duré environ 49 secondes, chargement compris.
 - Aucun enregistrement personnel n’a servi au test. La qualité en darija marocaine spontanée reste à mesurer. Les voix déjà mélangées sur une seule piste ne sont pas isolées.
+
+## Corbeille · 16 décembre
+
+57 tests standard et deux essais supplémentaires (OCR et lecture) réussis. Vérifications sur bases temporaires de la suppression dans SQLite, de la relecture après suppression de la dernière note, de l’annulation, de la conservation des sous-pages et des liens, du réindexage des onglets et du retour à l’état initial en cas d’échec d’écriture. Contrôle visuel en thème sombre à 930 pixels et clair à 1300 pixels. Les copies de sauvegarde antérieures restent inchangées.

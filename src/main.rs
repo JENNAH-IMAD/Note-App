@@ -313,8 +313,9 @@ fn run() -> Result<()> {
         .recent_pages()
         .into_iter()
         .find(|&i| s.store.pages[i].session.is_some());
-    s.doc = doc.unwrap_or_else(|| s.store.session_page());
-    s.page = if s.store.meetings.is_empty() {
+    let doc = doc.or_else(|| preview.as_ref().map(|_| s.store.session_page()));
+    s.doc = doc.unwrap_or_default();
+    s.page = if s.store.meetings.is_empty() || doc.is_none() {
         Page::Dashboard
     } else {
         Page::Document
@@ -728,6 +729,16 @@ fn run() -> Result<()> {
             let mut canvas = Canvas::new(930, 650, 1.);
             s.draw(&mut canvas);
             canvas.png(&p.join(format!("{name}.png")))?;
+        }
+        s.page = Page::Trash;
+        for p in &mut s.store.pages {
+            p.trashed = true;
+        }
+        for (dark, width) in [(true, 930), (false, 1300)] {
+            s.store.prefs.dark = dark;
+            let mut c = Canvas::new(width, 650, 1.);
+            s.draw(&mut c);
+            c.png(&p.join(format!("Corbeille-{width}.png")))?;
         }
         s.store.prefs.dark = false;
         s.store = Store::empty_library();

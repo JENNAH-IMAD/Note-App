@@ -10,17 +10,19 @@ enum Kind {
     Confirm,
     Capture,
     CaptureDetails,
+    Purge,
 }
 impl Kind {
     fn recording(self) -> bool {
         matches!(self, Self::Capture | Self::CaptureDetails)
     }
     fn cautious(self) -> bool {
-        self == Self::Confirm || self.recording()
+        matches!(self, Self::Confirm | Self::Purge) || self.recording()
     }
     fn action(self) -> &'static str {
         match self {
             Self::Confirm => "Confirmer",
+            Self::Purge => "Supprimer",
             Self::Capture | Self::CaptureDetails => "Démarrer",
             Self::Info => "Fermer",
             Self::Multi => "Enregistrer",
@@ -38,6 +40,9 @@ pub fn input(h: HWND, title: &str, value: &str, multi: bool) -> Option<String> {
 }
 pub fn confirm(h: HWND, text: &str) -> bool {
     modal(h, "Confirmer cette action", text, Kind::Confirm).is_some()
+}
+pub fn confirm_purge(h: HWND, text: &str) -> bool {
+    modal(h, "Supprimer définitivement ?", text, Kind::Purge).is_some()
 }
 pub fn confirm_recording(h: HWND, sources: &str, details: &str) -> bool {
     modal(
@@ -107,6 +112,7 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
     let accent = match kind {
         Kind::Info => 0x00689e,
         Kind::Confirm => 0xa74609,
+        Kind::Purge => RED,
         _ => PINE,
     };
     c.round(0, 0, w, 57, 0, WHITE);
@@ -116,7 +122,7 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
         [22, 12, 36, 36],
         match kind {
             Kind::Info => '\u{e946}',
-            Kind::Confirm => '\u{e7ba}',
+            Kind::Confirm | Kind::Purge => '\u{e7ba}',
             _ => '\u{e70f}',
         },
         19,
@@ -167,7 +173,16 @@ fn draw_button(c: &mut Canvas, label: &str, primary: bool, pressed: bool, focuse
     if focused {
         c.focus = "button".into()
     }
-    c.button("button", [0, 0, c.w, c.h], label, i32::from(primary));
+    c.button(
+        "button",
+        [0, 0, c.w, c.h],
+        label,
+        if primary && label == Kind::Purge.action() {
+            3
+        } else {
+            i32::from(primary)
+        },
+    );
 }
 pub(crate) fn previews(path: &std::path::Path) -> anyhow::Result<()> {
     menu::previews(path)?;
@@ -240,6 +255,8 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
                 let mut scratch = Canvas::new(16, 16, k);
                 286 + (scratch.measure(422, value, 15) + 36).clamp(64, 150)
             }
+        } else if kind == Kind::Purge {
+            366
         } else if readonly {
             312
         } else {
@@ -446,6 +463,7 @@ pub(super) unsafe extern "system" fn askproc(h: HWND, m: u32, w: WPARAM, l: LPAR
         3 => Kind::Confirm,
         4 => Kind::Capture,
         5 => Kind::CaptureDetails,
+        6 => Kind::Purge,
         _ => Kind::Single,
     };
     let k = GetDpiForWindow(h).max(96) as f32 / 96.;

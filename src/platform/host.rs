@@ -70,7 +70,7 @@ mod dialog;
 mod inline;
 pub(crate) use chrome::caption_action;
 pub(crate) use dialog::previews;
-pub use dialog::{confirm, input, message};
+pub use dialog::{confirm, confirm_purge, input, message};
 pub fn copy(h: HWND, text: &str) -> anyhow::Result<()> {
     unsafe {
         let b = wide(text);
@@ -934,6 +934,27 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 let copy = s.doc;
                 s.act(&format!("note-action:archive:{copy}")).unwrap();
                 assert!(s.store.pages[copy].trashed);
+                s.act("trash").unwrap();
+                let mut trash = Canvas::new(930, 610, 1.);
+                s.draw(&mut trash);
+                for action in ["untrash", "purge-note"] {
+                    let hit = trash
+                        .hits
+                        .iter()
+                        .find(|v| v.id == format!("{action}:{copy}"))
+                        .unwrap();
+                    let [x, y, w, h] = hit.r;
+                    assert_eq!(
+                        trash
+                            .hits
+                            .iter()
+                            .filter(|v| v.has(x + w / 2, y + h / 2))
+                            .count(),
+                        1
+                    );
+                }
+                s.act(&format!("purge-note:{copy}")).unwrap();
+                assert!(Store::load(&s.root).unwrap().pages[copy].trashed);
                 s.act(&format!("untrash:{copy}")).unwrap();
                 assert!(!s.store.pages[copy].trashed);
             });

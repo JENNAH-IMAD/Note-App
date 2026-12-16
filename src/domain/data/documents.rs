@@ -197,6 +197,30 @@ pub fn welcome() -> Vec<Document> {
 }
 impl Store {
     // Slots are stable. Moving to the trash never reindexes pages or their children.
+    /// Delete only the selected page. Its children remain recoverable from Trash.
+    pub fn purge_note(&mut self, root: &Path, id: usize) -> Result<()> {
+        ensure!(
+            self.pages.get(id).is_some_and(|p| p.trashed),
+            "Cette note n’est plus dans la corbeille."
+        );
+        let previous = self.pages.clone();
+        self.pages.remove(id);
+        for p in &mut self.pages {
+            match p.parent {
+                Some(i) if i == id => {
+                    p.parent = None;
+                    p.trashed = true;
+                }
+                Some(i) if i > id => p.parent = Some(i - 1),
+                _ => (),
+            }
+        }
+        if let Err(error) = self.save(root) {
+            self.pages = previous;
+            return Err(error);
+        }
+        Ok(())
+    }
     pub fn session_page(&mut self) -> usize {
         let i = self.new_page(None);
         self.pages[i].title = "Notes de réunion".into();
@@ -377,5 +401,49 @@ fn independent_meeting_note() -> Result<()> {
         .blocks
         .iter()
         .any(|b| b.kind == Kind::Todo && b.text.contains("devis")));
+    Ok(())
+}
+
+#[test]
+fn purge_note_survives_reload_and_preserves_links() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let mut store = Store::empty_library();
+    let id = store.session_page();
+    store.pages[id].title = "private-deleted-page".into();
+    store.pages[id].session.as_mut().unwrap().notes = "private-body".into();
+    store.meetings.push(super::demo());
+    store.pages[id].meetings.push(store.meetings[0].id.clone());
+    let child = store.new_page(Some(id));
+    store.new_page(Some(child));
+    let other = store.new_page(None);
+    store.new_page(Some(other));
+    store.save(root)?;
+    assert!(store.purge_note(root, id).is_err());
+    store.pages[id].trashed = true;
+    store.save(root)?;
+    store.purge_note(root, id)?;
+    let saved = Store::load(root)?;
+    assert_eq!(saved.pages.len(), 4);
+    assert!(saved.pages[0].trashed && saved.pages[0].parent.is_none());
+    assert_eq!(saved.pages[1].parent, Some(0));
+    assert_eq!(saved.pages[3].parent, Some(2));
+    assert_eq!(saved.meetings.len(), 1);
+    let db = rusqlite::Connection::open(root.join("studio.db"))?;
+    let found:i64=db.query_row("SELECT count(*) FROM records WHERE instr(body,'private-deleted-page') OR instr(body,'private-body')",[],|r|r.get(0))?;
+    assert_eq!(found, 0);
+    Ok(())
+}
+#[test]
+fn purge_last_page_rolls_back_on_failure() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::empty_library();
+    s.new_page(None);
+    s.pages[0].trashed = true;
+    s.save(dir.path())?;
+    assert!(s.purge_note(&dir.path().join("studio.db"), 0).is_err());
+    assert!(s.pages[0].trashed);
+    s.purge_note(dir.path(), 0)?;
+    assert!(Store::load(dir.path())?.pages.is_empty());
     Ok(())
 }

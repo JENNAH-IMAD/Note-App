@@ -47,6 +47,28 @@ pub(crate) struct Workspace {
     pub tabs: Vec<Tab>,
     pub active: usize,
 }
+impl Workspace {
+    pub(super) fn forget_page(&mut self, id: usize) {
+        let remap = |v: &mut View| {
+            if let View::Document(i) = v {
+                if *i == id {
+                    return false;
+                }
+                if *i > id {
+                    *i -= 1;
+                }
+            }
+            true
+        };
+        for tab in &mut self.tabs {
+            if !remap(&mut tab.view) {
+                tab.view = View::Page(Page::Trash);
+            }
+            tab.back.retain_mut(remap);
+            tab.forward.retain_mut(remap);
+        }
+    }
+}
 impl Default for Workspace {
     fn default() -> Self {
         Self {
@@ -332,4 +354,15 @@ impl Studio {
         }
         Ok(())
     }
+}
+#[test]
+fn purge_repairs_tabs_and_history() {
+    let mut w = Workspace::default();
+    w.tabs[0].view = View::Document(1);
+    w.tabs[1].back = vec![View::Document(1), View::Document(2)];
+    w.tabs[1].forward = vec![View::Document(0), View::Document(1)];
+    w.forget_page(1);
+    assert!(w.tabs[0].view == View::Page(Page::Trash));
+    assert!(w.tabs[1].back == [View::Document(1)]);
+    assert!(w.tabs[1].forward == [View::Document(0)]);
 }

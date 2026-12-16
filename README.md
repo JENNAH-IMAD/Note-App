@@ -65,6 +65,8 @@ Dans **Accueil** ou **Capture audio et vidéo**, les cinq derniers médias sont 
 - **Entrée** sépare le texte en deux blocs, **Maj + Entrée** insère une ligne et **Échap** termine la saisie. Tape **/** dans un bloc vide pour choisir un titre, du texte, une liste, une case à cocher, une citation ou un séparateur.
 - Survole un bloc puis déplace sa poignée à six points vers un autre bloc. Clique sur la poignée pour le transformer, le dupliquer ou le supprimer. Une case à cocher de page reste locale à la page. Pour attribuer un responsable ou une alarme, utilise **Mes tâches**.
 - L’étoile ajoute une page aux favoris. Clique sur l’icône au-dessus du titre pour la modifier. Utilise la barre de la note pour renommer, dupliquer ou supprimer. **Sous-page** se trouve en bas du document. **Corbeille → Restaurer** réaffiche la page avec ses sous-pages.
+
+Dans **Corbeille**, choisis **Supprimer définitivement** puis **Supprimer** pour retirer une note de la bibliothèque et de la base SQLite active. Cette opération ne peut pas être annulée. Les sous-pages restent récupérables dans la corbeille. Les réunions, fichiers liés et sauvegardes antérieures sont conservés.
 - **Ctrl + K** lance la recherche dans les pages, tâches et réunions. **Ctrl + N** crée une page, ou une tâche depuis Mes tâches. **Ctrl + Maj + L** bascule entre les thèmes clair et sombre.
 
 ## Enregistrer depuis une page

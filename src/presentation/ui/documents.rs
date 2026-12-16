@@ -100,15 +100,40 @@ impl Studio {
                 .enumerate()
                 .filter(|(_, p)| p.trashed)
             {
-                item(
-                    c,
-                    [x, y, w],
-                    &format!("untrash:{i}"),
-                    "trash",
-                    &p.display_name(),
-                    "Restaurer",
+                c.round(x, y, w, 1, 0, FAINT);
+                c.symbol(
+                    if p.session.is_some() { "audio" } else { "file" },
+                    [x + 16, y + 32],
+                    19,
+                    DIM,
                 );
-                y += 40;
+                c.txt(x + 37, y + 8, w - 340, &p.display_name(), 15, true, INK);
+                c.txt(
+                    x + 37,
+                    y + 33,
+                    w - 340,
+                    if p.session.is_some() {
+                        "Note de réunion"
+                    } else {
+                        "Note"
+                    },
+                    13,
+                    false,
+                    DIM,
+                );
+                c.button(
+                    &format!("untrash:{i}"),
+                    [x + w - 291, y + 15, 98, 34],
+                    "Restaurer",
+                    0,
+                );
+                c.button(
+                    &format!("purge-note:{i}"),
+                    [x + w - 184, y + 15, 184, 34],
+                    "Supprimer définitivement",
+                    3,
+                );
+                y += 65;
                 count += 1;
             }
         } else {

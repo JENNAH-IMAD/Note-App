@@ -106,9 +106,9 @@ impl Studio {
             }
             "new-page-directory" => self.documents_command("blank", "")?,
             "doc" | "fav" | "search" | "pages" | "trash" | "calendar" | "new-page" | "add-doc"
-            | "blank" | "subpage" | "duplicate" | "untrash" | "archive" | "favorite" | "icon"
-            | "block" | "title" | "lookup" | "append" | "after" | "slash" | "block-menu"
-            | "complete-block" => self.documents_command(cmd, param)?,
+            | "blank" | "subpage" | "duplicate" | "untrash" | "purge-note" | "archive"
+            | "favorite" | "icon" | "block" | "title" | "lookup" | "append" | "after" | "slash"
+            | "block-menu" | "complete-block" => self.documents_command(cmd, param)?,
             "return-studio" => unsafe { host::switch_view(self, false) },
             "exit" => {
                 if self.busy {

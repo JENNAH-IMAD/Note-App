@@ -20,6 +20,7 @@ L’application Windows x64 est livrée sous la forme d’un exécutable Rust. L
 
 - `application/desktop.rs` gère les onglets, leur historique en mémoire, les commandes de réunion et les extraits fournis au moteur de questions. `application/jobs.rs` conserve la référence de la page qui a lancé la capture jusqu’à la fin du traitement.
 - `domain/data/documents.rs` distingue la page de blocs et la page de réunion par le champ optionnel `session`. Les enregistrements sont liés par identifiant. Le texte de transcription reste dans la réunion.
+- La suppression définitive depuis la corbeille réindexe les parents et place les enfants directs dans la corbeille. La transaction SQLite réécrit les positions modifiées et retire les lignes excédentaires. En cas d’échec, la liste initiale est rétablie en mémoire. Les onglets et l’historique sont réindexés après validation.
 - `presentation/ui/desktop.rs`, `sidebar.rs` et `session.rs` définissent le cadre, la navigation et la zone de réunion. `platform/host/frame.rs` assure le déplacement, le redimensionnement et les commandes Windows. `platform/host/inline.rs` place le champ de saisie natif sur le texte sélectionné.
 - Le mode `--preview` utilise un dossier temporaire distinct des données utilisateur. Les rendus `Bureau-*.png` vérifient les deux thèmes et plusieurs tailles de fenêtre.
 
