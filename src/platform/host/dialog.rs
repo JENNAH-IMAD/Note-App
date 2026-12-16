@@ -8,11 +8,20 @@ enum Kind {
     Multi,
     Info,
     Confirm,
+    Capture,
+    CaptureDetails,
 }
 impl Kind {
+    fn recording(self) -> bool {
+        matches!(self, Self::Capture | Self::CaptureDetails)
+    }
+    fn cautious(self) -> bool {
+        self == Self::Confirm || self.recording()
+    }
     fn action(self) -> &'static str {
         match self {
             Self::Confirm => "Confirmer",
+            Self::Capture | Self::CaptureDetails => "Démarrer",
             Self::Info => "Fermer",
             Self::Multi => "Enregistrer",
             _ => "Valider",
@@ -29,6 +38,19 @@ pub fn input(h: HWND, title: &str, value: &str, multi: bool) -> Option<String> {
 }
 pub fn confirm(h: HWND, text: &str) -> bool {
     modal(h, "Confirmer cette action", text, Kind::Confirm).is_some()
+}
+pub fn confirm_recording(h: HWND, sources: &str, details: &str) -> bool {
+    modal(
+        h,
+        sources,
+        details,
+        if details.is_empty() {
+            Kind::Capture
+        } else {
+            Kind::CaptureDetails
+        },
+    )
+    .is_some()
 }
 pub fn message(h: HWND, text: &str) {
     if h.is_null() {
@@ -47,6 +69,41 @@ pub fn message(h: HWND, text: &str) {
 fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
     let (w, h) = (c.w, c.h);
     c.round(0, 0, w, h, 0, WHITE);
+    if kind.recording() {
+        c.round(22, 20, 42, 42, 12, 0xffeeeb);
+        let record_color = theme::text(RED, c.dark);
+        c.round(32, 30, 22, 22, 11, record_color);
+        c.round(34, 32, 18, 18, 9, 0xffeeeb);
+        c.round(37, 35, 12, 12, 6, record_color);
+        c.txt(78, 16, w - 98, "Démarrer l’enregistrement ?", 20, true, INK);
+        c.txt(
+            78,
+            44,
+            w - 98,
+            "Les fichiers restent sur cet ordinateur.",
+            13,
+            false,
+            DIM,
+        );
+        c.round(22, 82, w - 44, 48, 9, PAPER);
+        c.symbol("audio", [46, 106], 20, PINE);
+        c.txt(68, 94, w - 100, title, 15, true, INK);
+        c.txt(
+            22,
+            143,
+            w - 44,
+            "Vérifie que les participants ont donné leur accord.",
+            15,
+            false,
+            INK,
+        );
+        if kind == Kind::CaptureDetails {
+            c.round(22, 177, w - 44, h - 251, 8, FAINT);
+            c.round(23, 178, w - 46, h - 253, 7, PAPER);
+        }
+        c.round(0, h - 69, w, 1, 0, FAINT);
+        return;
+    }
     let accent = match kind {
         Kind::Info => 0x00689e,
         Kind::Confirm => 0xa74609,
@@ -113,6 +170,7 @@ fn draw_button(c: &mut Canvas, label: &str, primary: bool, pressed: bool, focuse
     c.button("button", [0, 0, c.w, c.h], label, i32::from(primary));
 }
 pub(crate) fn previews(path: &std::path::Path) -> anyhow::Result<()> {
+    menu::previews(path)?;
     for dark in [false, true] {
         let mut c = Canvas::new(520, 208, 1.);
         c.dark = dark;
@@ -125,12 +183,48 @@ pub(crate) fn previews(path: &std::path::Path) -> anyhow::Result<()> {
         } else {
             "Dialogue-clair.png"
         }))?;
+        for details in [false, true] {
+            let h = if details { 312 } else { 248 };
+            let mut c = Canvas::new(520, h, 1.);
+            c.dark = dark;
+            panel(
+                &mut c,
+                if details {
+                    "Microphone  ·  Son du PC"
+                } else {
+                    "Microphone  ·  Son du PC  ·  Écran principal"
+                },
+                if details {
+                    Kind::CaptureDetails
+                } else {
+                    Kind::Capture
+                },
+                false,
+            );
+            if details {
+                c.wrap(
+                    35,
+                    188,
+                    450,
+                    "FFmpeg est introuvable. Seul l’audio sera enregistré.",
+                    15,
+                    INK,
+                );
+            }
+            c.button("cancel", [256, h - 56, 116, 38], "Annuler", 0);
+            c.button("ok", [382, h - 56, 116, 38], "Démarrer", 1);
+            c.png(&path.join(format!(
+                "Confirmation-{}-{}.png",
+                if details { "alerte" } else { "capture" },
+                if dark { "sombre" } else { "clair" }
+            )))?;
+        }
     }
     Ok(())
 }
 fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
     let multi = kind == Kind::Multi;
-    let readonly = matches!(kind, Kind::Info | Kind::Confirm);
+    let readonly = kind == Kind::Info || kind.cautious();
     unsafe {
         let k = GetDpiForWindow(owner).max(96) as f32 / 96.;
         let px = |n: i32| (n as f32 * k).round() as i32;
@@ -139,6 +233,13 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
         let w = px(if multi { 680 } else { 536 });
         let h = px(if multi {
             492
+        } else if kind.recording() {
+            if kind == Kind::Capture {
+                286
+            } else {
+                let mut scratch = Canvas::new(16, 16, k);
+                286 + (scratch.measure(422, value, 15) + 36).clamp(64, 150)
+            }
         } else if readonly {
             312
         } else {
@@ -158,7 +259,7 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
             top = top.min(work.bottom - h).max(work.top);
         }
         let wnd = CreateWindowExW(
-            WS_EX_DLGMODALFRAME,
+            WS_EX_DLGMODALFRAME | (GetWindowLongPtrW(owner, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST),
             wide("AppelStudio.Field").as_ptr(),
             wide("Appel Studio").as_ptr(),
             WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
@@ -219,9 +320,11 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
             "EDIT",
             &normalized,
             px(35),
-            px(79),
+            px(if kind.recording() { 188 } else { 79 }),
             w - px(70),
-            if multi || readonly {
+            if kind.recording() {
+                (h - px(272)).max(1)
+            } else if multi || readonly {
                 h - px(164)
             } else {
                 px(25)
@@ -236,6 +339,9 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
                 },
             3,
         );
+        if kind == Kind::Capture {
+            ShowWindow(field, SW_HIDE);
+        }
         let button = |id: usize, label: &str, offset| {
             child(
                 "BUTTON",
@@ -261,7 +367,7 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
         EnableWindow(owner, 0);
         #[cfg(not(test))]
         ShowWindow(wnd, SW_SHOW);
-        SetFocus(if kind == Kind::Confirm {
+        SetFocus(if kind.cautious() {
             no
         } else if readonly {
             ok
@@ -276,12 +382,7 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
             SendMessageW(wnd, WM_CTLCOLOREDIT, dc as usize, field as isize);
             assert_ne!(GetTextColor(dc), GetBkColor(dc));
             ReleaseDC(field, dc);
-            SendMessageW(
-                wnd,
-                WM_COMMAND,
-                if kind == Kind::Confirm { 2 } else { 1 },
-                0,
-            );
+            SendMessageW(wnd, WM_COMMAND, if kind.cautious() { 2 } else { 1 }, 0);
         }
         let mut m: MSG = zeroed();
         let mut accept = false;
@@ -303,7 +404,7 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
                         || m.hwnd == ok
                         || m.hwnd == no)
                 {
-                    accept = m.hwnd != no && (kind != Kind::Confirm || m.hwnd == ok);
+                    accept = m.hwnd != no && (!kind.cautious() || m.hwnd == ok);
                     break;
                 }
                 if m.wParam == 0x41 && GetKeyState(VK_CONTROL as i32) < 0 {
@@ -343,6 +444,8 @@ pub(super) unsafe extern "system" fn askproc(h: HWND, m: u32, w: WPARAM, l: LPAR
         1 => Kind::Multi,
         2 => Kind::Info,
         3 => Kind::Confirm,
+        4 => Kind::Capture,
+        5 => Kind::CaptureDetails,
         _ => Kind::Single,
     };
     let k = GetDpiForWindow(h).max(96) as f32 / 96.;

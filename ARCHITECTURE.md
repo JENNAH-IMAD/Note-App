@@ -46,7 +46,7 @@ Le modèle `Plan` de `domain/data/planning.rs` regroupe priorité, catégorie, d
 
 ## Capture Windows
 
-`media/capture.rs` ouvre indépendamment les sources WASAPI sélectionnées lors du diagnostic, sans démarrer de flux. Le test manuel vérifie aussi le chemin d’écriture avec un WAV de silence dans un dossier temporaire. Après confirmation, le traitement démarre les flux, crée le WAV puis signale le démarrage à l’interface. `application/jobs.rs` sauvegarde la réunion avant de lancer la transcription si les moteurs audio sont présents. Le montage vidéo est isolé dans `media/capture/screen.rs`.
+`media/capture.rs` ouvre indépendamment les sources WASAPI sélectionnées lors du diagnostic, sans démarrer de flux. Le test manuel vérifie aussi le chemin d’écriture avec un WAV de silence dans un dossier temporaire. La liste des sources est construite après le diagnostic. Le dialogue de `platform/host/dialog.rs` conserve les avertissements et place le focus initial sur Annuler. Les menus de `platform/host/menu.rs` délèguent la navigation à Windows et dessinent chaque ligne avec le thème de Studio. Après confirmation, le traitement démarre les flux, crée le WAV puis signale le démarrage à l’interface. `application/jobs.rs` sauvegarde la réunion avant de lancer la transcription si les moteurs audio sont présents. Le montage vidéo est isolé dans `media/capture/screen.rs`.
 
 ## Données et compatibilité
 

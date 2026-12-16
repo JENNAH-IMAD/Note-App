@@ -337,6 +337,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         };
     }
     match m {
+        WM_DRAWITEM | WM_MEASUREITEM if menu::render(m, l, k) => 1,
         WM_PAINT => {
             let mut p = zeroed();
             let dc = BeginPaint(h, &mut p);
@@ -721,6 +722,12 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 }
                 assert!(!confirm(main, "Annuler ?"));
                 message(main, "Opération terminée");
+                assert!(!confirm_recording(mini, "Microphone", ""));
+                assert!(!confirm_recording(
+                    main,
+                    "Son du PC",
+                    "Microphone indisponible"
+                ));
             }
             dialog::DARK_MODE.set(false);
             for id in [
@@ -755,6 +762,26 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     }
                     assert!(c.hits.iter().any(|a| a.id == toggle_command(true)));
                 }
+                let orig = (s.mic, s.pc, s.video, s.expanded, s.busy);
+                s.expanded = true;
+                for mask in 0..16 {
+                    s.mic = mask & 1 != 0;
+                    s.pc = mask & 2 != 0;
+                    s.video = mask & 4 != 0;
+                    s.busy = mask & 8 != 0;
+                    let mut c = Canvas::new(585, 414, 1.5);
+                    s.draw_mini(&mut c);
+                    for (y, id) in [(88, "mic-source"), (131, "pc"), (174, "video")] {
+                        let hits: Vec<_> = c.hits.iter().filter(|a| a.has(340, y)).collect();
+                        assert_eq!(hits.len(), 1);
+                        assert_eq!(hits[0].id, id);
+                    }
+                    assert_eq!(
+                        c.hits.iter().any(|a| a.id == "record"),
+                        !s.busy && (s.pc || s.mic)
+                    );
+                }
+                (s.mic, s.pc, s.video, s.expanded, s.busy) = orig;
                 for (w, h) in [(914, 596), (930, 610), (1260, 805)] {
                     s.compact = w == 930;
                     let mut c = Canvas::new(w, h, 1.);
@@ -930,43 +957,6 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
     }
 }
 
-/// Use a native yes/no prompt even from the always-on-top floating window.
-pub fn confirm_recording(owner: HWND, question: &str) -> bool {
-    unsafe {
-        MessageBoxW(
-            owner,
-            wide(question).as_ptr(),
-            wide("Appel Studio · Démarrer la capture").as_ptr(),
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND | MB_TOPMOST,
-        ) == IDYES
-    }
-}
-pub fn choose(h: HWND, items: &[impl AsRef<str>], current: Option<usize>) -> Option<usize> {
-    unsafe {
-        let menu = CreatePopupMenu();
-        if menu.is_null() {
-            return None;
-        }
-        for (i, label) in items.iter().enumerate() {
-            let name = wide(
-                &label
-                    .as_ref()
-                    .replace('&', "&&")
-                    .replace(['\r', '\n', '\t'], " "),
-            );
-            AppendMenuW(
-                menu,
-                MF_STRING | if current == Some(i) { MF_CHECKED } else { 0 },
-                i + 1,
-                name.as_ptr(),
-            );
-        }
-        let mut p = POINT::default();
-        GetCursorPos(&mut p);
-        let selected = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, p.x, p.y, 0, h, null());
-        DestroyMenu(menu);
-        (selected as usize)
-            .checked_sub(1)
-            .filter(|i| *i < items.len())
-    }
-}
+pub use dialog::confirm_recording;
+mod menu;
+pub use menu::choose;

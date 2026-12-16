@@ -92,36 +92,52 @@ impl Studio {
                 false,
             );
         }
-        let x = if rec { 204 } else { 142 };
-        let width = 272 - x;
-        let hot = c.hit("record", [x, 12, width, 36]);
-        c.round(
-            x,
-            12,
-            width,
-            36,
-            9,
-            match (rec, hot) {
-                (true, true) => 0xa22337,
-                (true, false) => 0xc52a40,
-                (false, true) => 0x145892,
-                _ => PINE,
-            },
-        );
-        c.round(x + 10, 26, 9, 9, if rec { 2 } else { 5 }, ON_ACCENT);
-        c.mid(
-            [x + 21, 12, width - 25, 36],
-            if rec {
-                "Arrêt"
-            } else if self.busy {
-                "En cours…"
-            } else {
-                "Enregistrer"
-            },
-            13,
-            true,
-            ON_ACCENT,
-        );
+        let ready = !self.busy && (self.mic || self.pc);
+        if self.expanded && !rec {
+            c.button("mini-settings", [170, 14, 98, 32], "Réglages", 0);
+        } else if !rec && !ready {
+            c.button(
+                "more",
+                [142, 12, 130, 36],
+                if self.busy {
+                    "Traitement…"
+                } else {
+                    "Sources"
+                },
+                2,
+            );
+        } else {
+            let x = if rec { 204 } else { 142 };
+            let width = 272 - x;
+            let hot = c.hit("record", [x, 12, width, 36]);
+            c.round(
+                x,
+                12,
+                width,
+                36,
+                9,
+                match (rec, hot) {
+                    (true, true) => 0xa22337,
+                    (true, false) => 0xc52a40,
+                    (false, true) => 0x145892,
+                    _ => PINE,
+                },
+            );
+            c.round(x + 10, 26, 9, 9, if rec { 2 } else { 5 }, ON_ACCENT);
+            c.mid(
+                [x + 21, 12, width - 25, 36],
+                if rec {
+                    "Arrêt"
+                } else if self.busy {
+                    "En cours…"
+                } else {
+                    "Enregistrer"
+                },
+                13,
+                true,
+                ON_ACCENT,
+            );
+        }
         tool(c, "open", 279, "open", false);
         tool(
             c,
@@ -142,68 +158,58 @@ impl Studio {
         }
         c.round(16, 60, 358, 1, 0, FAINT);
         if !rec {
-            c.txt(20, 70, 350, "Sources de la réunion", 15, true, INK);
-            for (i, (id, label, on)) in [
-                ("mic-source", "Micro", self.mic),
-                ("pc", "Son du PC", self.pc),
-                ("video", "Écran", self.video),
+            for (i, (id, icon, label, on)) in [
+                ("mic-source", "rec", "Microphone", self.mic),
+                ("pc", "speaker", "Son du PC", self.pc),
+                ("video", "monitor", "Vidéo de l’écran principal", self.video),
             ]
             .into_iter()
             .enumerate()
             {
-                let x = 19 + i as i32 * 119;
-                let hot = c.hit(id, [x, 101, 113, 40]);
-                c.round(
-                    x,
-                    101,
-                    113,
-                    40,
-                    8,
-                    if on {
-                        PINE
-                    } else if hot {
-                        FAINT
-                    } else {
-                        SOFT
-                    },
-                );
-                let fg = if on { ON_ACCENT } else { INK };
-                c.round(x + 10, 117, 8, 8, 4, if on { ON_ACCENT } else { DIM });
-                c.mid([x + 20, 101, 90, 40], label, 14, true, fg);
+                let y = 66 + i as i32 * 43;
+                let hot = c.hit(id, [12, y, 366, 43]);
+                if hot {
+                    c.round(12, y, 366, 43, 8, PAPER);
+                }
+                c.symbol(icon, [34, y + 22], 20, if on { PINE } else { DIM });
+                c.txt(56, y + 10, 250, label, 15, true, INK);
+                source_switch(c, 371, y, on, hot);
             }
+            let hint = if self.busy {
+                "Traitement en cours dans le Studio…"
+            } else if !ready {
+                "Active le micro ou le son du PC."
+            } else if self.store.prefs.snapshots > 0 {
+                "Captures d’écran automatiques activées"
+            } else if !self.installed.0 {
+                "Configure Whisper pour la transcription."
+            } else if self.video {
+                "Écran et audio · transcription locale"
+            } else {
+                "Audio · transcription locale"
+            };
             c.txt(
-                20,
-                154,
-                350,
-                match (self.mic, self.pc, self.video) {
-                    (false, false, _) => "Active le micro ou le son du PC.",
-                    (_, _, true) => "Vidéo de l’écran principal et audio sélectionné",
-                    (true, true, _) => "Deux pistes · toi et les autres participants",
-                    (true, _, _) => "Audio · ton microphone uniquement",
-                    _ => "Audio · les sons diffusés par le PC",
-                },
-                13,
-                true,
-                if self.mic || self.pc { INK } else { RED },
-            );
-            c.txt(
-                20,
-                179,
-                350,
-                if self.busy {
-                    "Traitement en cours dans le Studio…"
-                } else if self.installed.0 {
-                    "Transcription locale après l’arrêt"
-                } else {
-                    "Prépare Whisper dans les réglages du Studio."
-                },
+                21,
+                197,
+                352,
+                hint,
                 13,
                 false,
-                DIM,
+                if self.store.prefs.snapshots > 0 || !ready {
+                    RED
+                } else {
+                    DIM
+                },
             );
-            c.round(19, 209, 352, 1, 0, FAINT);
-            footer(c, "hide-mini", 19, "open", "Ouvrir Studio");
-            footer(c, "mini-settings", 201, "prefs", "Réglages");
+            if ready {
+                let hot = c.hit("record", [19, 224, 352, 38]);
+                c.round(19, 224, 352, 38, 9, if hot { 0x145892 } else { PINE });
+                c.round(137, 238, 10, 10, 5, ON_ACCENT);
+                c.mid([149, 224, 109, 38], "Enregistrer", 15, true, ON_ACCENT);
+            } else {
+                c.round(19, 224, 352, 38, 9, SOFT);
+                c.mid([19, 224, 352, 38], "Enregistrer", 15, true, DIM);
+            }
             return;
         }
         c.txt(21, 67, 190, "Langue du brief", 15, true, INK);

@@ -1,6 +1,6 @@
 # Bilan local · Appel Studio 1.2.1
 
-Le 15 décembre 2026. Les sept phases ont donné lieu à des modifications vérifiées. La recette complète sur matériel reste ouverte. Voir aussi [l’audit préalable](AUDIT.md).
+Le 16 décembre 2026. Les sept phases ont donné lieu à des modifications vérifiées. La recette complète sur matériel reste ouverte. Voir aussi [l’audit préalable](AUDIT.md).
 
 | Phase | Livré et contrôlé | Limite et prochaine vérification |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ L’historique regroupe les médias locaux. Une note liée montre ses enregistre
 
 ## Recette reproductible
 
-- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 51 tests réussis et 70 images produites.
+- `scripts/verify.ps1` vérifie le format, Clippy avec avertissements bloquants, les tests en release, la compilation et des rendus de démonstration. Dernier passage local avec 52 tests réussis et 78 images produites.
 - Deux essais supplémentaires de Whisper CLI sur des phrases générées par synthèse vocale ont réussi en anglais (Small) et français (Large v3). Ils ne testent pas les périphériques audio.
 - Le test de lecture facultatif sur Windows a vérifié le WAV et le MP4 temporaires silencieux, la pause, la reprise, la recherche à 1,7 seconde, le changement d’image et la fin du fichier. La résolution de prévisualisation vidéo est de 1 024 × 576 à 15 images par seconde. Le média original est préservé.
 - Le test OCR facultatif a été exécuté séparément avec succès. Voir [le guide](../CONTRIBUTING.md).
@@ -35,3 +35,17 @@ L’historique regroupe les médias locaux. Une note liée montre ses enregistre
 2. Vérifier le SHA-256 du fichier téléchargé avec `Get-FileHash` et le comparer au manifeste fourni séparément. Installer ou utiliser l’exécutable portable.
 3. Contrôler les pages, les réunions, les statuts et les médias. Créer une sauvegarde ZIP dans Paramètres. Les sauvegardes et exports peuvent contenir des chemins locaux et des informations sensibles.
 4. En cas de problème, quitter l’application et conserver le nouveau dossier séparément avant de remettre la copie antérieure et l’ancien exécutable. Les modifications faites après la migration ne seront pas présentes dans l’ancien JSON.
+
+## Vérification du 16 décembre · Mini Studio
+
+Les 52 tests standard et les deux essais locaux supplémentaires ont réussi. Le script de vérification contrôle la présence des rendus clés. Une sélection des 78 images a également été examinée visuellement.
+
+| Zone | Contrôle réalisé |
+| --- | --- |
+| Mini Studio | Huit combinaisons de sources, au repos et pendant un traitement. Zones cliquables et disponibilité de l’enregistrement. |
+| Fenêtres | Annulation de la confirmation avec et sans avertissement sur des fenêtres Windows masquées. Rendus clairs et sombres, état actif et pause simulés. |
+| Menus | Mesure et dessin des lignes à 100 %, 150 % et 200 %. |
+| Réunions | Historique, séquences, mixage, synchronisation, lecture de médias de test et OCR sur image générée. |
+| Organisation | Notes indépendantes, historique, restauration, tâches, rappels et calendrier. |
+
+Cette passe ne valide pas les périphériques réels, une réunion longue, la qualité de transcription en direct ni l’installation sur une autre machine.

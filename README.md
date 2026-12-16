@@ -12,8 +12,10 @@ Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions
 
 ![Mini Studio en mode sombre](docs/images/mini.png)
 
-1. Dans Mini Studio, active **Micro** pour ta voix, **Son du PC** pour ce que tu entends et **Écran** pour filmer l’écran principal. Le bleu indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
-2. Préviens les participants puis clique sur **Enregistrer**. Relis les sources disponibles avant de confirmer. Si un moteur manque, prépare-le dans Réglages avant une réunion importante.
+![Confirmation de capture](docs/images/confirmation.png)
+
+1. Dans Mini Studio, active **Microphone** pour ta voix, **Son du PC** pour ce que tu entends et **Vidéo de l’écran principal** pour filmer l’écran principal. Le bleu indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
+2. Préviens les participants puis clique sur **Enregistrer**. Relis les sources disponibles et les éventuels avertissements. Clique sur **Démarrer** pour confirmer. **Annuler**, **Échap** et la croix ferment la demande sans lancer de capture. Si un moteur manque, prépare-le dans Réglages avant une réunion importante.
 3. **Arrêt** suspend la capture pendant la saisie du titre. Valide pour enregistrer et ouvrir le Studio. Annuler rétablit l’état précédent.
 4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
 5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.

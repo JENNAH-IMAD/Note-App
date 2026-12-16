@@ -27,24 +27,31 @@ fn lang(s: &str) -> &'static str {
 fn toggle(c: &mut Canvas, x: i32, y: i32, w: i32, id: &str, label: &str, on: bool) {
     let hot = c.hit(id, [x, y, w, 43]);
     c.txt(x, y + 9, w - 57, label, 14, true, INK);
+    source_switch(c, x + w, y, on, hot);
+}
+fn source_switch(c: &mut Canvas, right: i32, y: i32, on: bool, hot: bool) {
     c.round(
-        x + w - 45,
+        right - 45,
         y + 10,
         43,
         24,
         12,
         if on {
             if hot {
-                0x059889
+                0x145892
             } else {
                 PINE
             }
         } else {
-            0xa3b3ba
+            if c.dark {
+                0x636363
+            } else {
+                0x898985
+            }
         },
     );
     c.round(
-        x + w - 42 + if on { 19 } else { 0 },
+        right - 42 + if on { 19 } else { 0 },
         y + 13,
         18,
         18,

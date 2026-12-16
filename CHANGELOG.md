@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 1.2.1 · Mini Studio et confirmation du 16 décembre 2026
+
+- Un interrupteur par source, icônes distinctes et bouton d’enregistrement en bas de la fenêtre dépliée.
+- Confirmation en français avec les sources réellement disponibles, conservation locale et rappel du consentement.
+- Menus de sélection et boutons harmonisés avec les thèmes clair et sombre.
+
 ## 1.2.1 · Navigation et historique du 16 décembre 2026
 
 - Sources visibles sur la page de réunion, contrôles de capture et accès permanent aux fonctions principales.

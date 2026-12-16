@@ -461,16 +461,15 @@ impl Studio {
         if self.video && encoder.is_none() {
             warnings.push_str("FFmpeg est introuvable. Seul l’audio sera enregistré.\n\n");
         }
-        let audio = match (mic, pc) {
-            (true, true) => "le microphone et le son du PC",
-            (true, false) => "le microphone uniquement",
-            _ => "le son du PC uniquement",
-        };
-        let screen = if encoder.is_some() {
-            " avec la vidéo de l’écran principal"
-        } else {
-            ""
-        };
+        let sources = [
+            (mic, "Microphone"),
+            (pc, "Son du PC"),
+            (encoder.is_some(), "Écran principal"),
+        ]
+        .into_iter()
+        .filter_map(|(on, name)| on.then_some(name))
+        .collect::<Vec<_>>()
+        .join("  ·  ");
         let link = if from_page {
             "Un lien vers la réunion sera ajouté à cette page.\n\n"
         } else {
@@ -482,8 +481,8 @@ impl Studio {
         } else {
             ""
         };
-        let prompt = format!("{detail}{warnings}{link}Enregistrer {audio}{screen} ?\n\nPréviens les participants avant de démarrer.");
-        if !host::confirm_recording(owner, &prompt) {
+        let prompt = format!("{detail}{warnings}{link}");
+        if !host::confirm_recording(owner, &sources, prompt.trim()) {
             return Ok(());
         }
         self.record_title = None;

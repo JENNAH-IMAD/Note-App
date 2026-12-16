@@ -479,8 +479,25 @@ fn run() -> Result<()> {
             if exp {
                 s.store.prefs.dark = true;
                 let mut dark = Canvas::new(780, 552, 2.);
+                let old = s.video;
+                s.video = true;
                 s.draw_mini(&mut dark);
+                s.video = old;
                 dark.png(&p.join("Mini-dark.png"))?;
+                let ctrl = Arc::new(capture::Control::default());
+                ctrl.started.store(true, Relaxed);
+                s.rec = Some(ctrl.clone());
+                for paused in [false, true] {
+                    ctrl.paused.store(paused, Relaxed);
+                    let mut state = Canvas::new(390, 276, 1.);
+                    s.draw_mini(&mut state);
+                    state.png(&p.join(if paused {
+                        "Mini-pause.png"
+                    } else {
+                        "Mini-actif.png"
+                    }))?;
+                }
+                s.rec = None;
                 s.store.prefs.dark = false;
             }
         }

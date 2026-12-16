@@ -333,14 +333,28 @@ impl Canvas {
                 if hot { 0xbdbdb8 } else { FAINT },
             ),
         };
-        let corner = if kind >= 4 && self.w <= 400 { h / 2 } else { 5 };
+        let corner = if kind >= 4 && self.w <= 400 {
+            h / 2
+        } else if h >= 34 {
+            8
+        } else {
+            6
+        };
         self.round(
             x,
             y,
             w,
             h,
             corner,
-            if id == self.focus { PINE } else { border },
+            if id == self.focus {
+                if self.dark {
+                    0x85c0fa
+                } else {
+                    0x08457b
+                }
+            } else {
+                border
+            },
         );
         self.round(x + 1, y + 1, w - 2, h - 2, corner - 1, bg);
         let size = if h >= 35 && w >= 100 && s.chars().count() as i32 * 8 + 14 <= w {
