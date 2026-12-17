@@ -14,6 +14,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { pipeline } from 'node:stream/promises'
 import { createWriteStream } from 'node:fs'
 
+const hub = process.argv.includes('--shared') ? await import('./hub.mjs') : null
 const code = process.env.STUDIO_CODE
 const hash = (s) => createHash('sha256').update(s).digest()
 const host = process.env.STUDIO_HOST || '127.0.0.1'
@@ -28,10 +29,28 @@ const pages = new Map(
     'style.css': 'text/css',
     'app.js': 'text/javascript',
     'sw.js': 'text/javascript',
+    'icon-180.png': 'image/png',
+    'icon-192.png': 'image/png',
+    'icon-512.png': 'image/png',
     'icon.svg': 'image/svg+xml',
   }),
 )
 let pending = false
+// The session code expires and is revoked after repeated wrong attempts.
+// The Windows app sees the process exit and reads the reason from the file below.
+const ttl = Number(process.env.STUDIO_TTL_MIN || 480) * 60000
+const maxFailures = 10
+let failures = 0
+function revoke(reason) {
+  if (!hub)
+    try {
+      writeFileSync('closed.tmp', reason)
+      renameSync('closed.tmp', 'closed')
+    } catch {}
+  else console.log('Liaison coupée : ' + reason)
+  server.close()
+  setTimeout(() => process.exit(1), 150).unref()
+}
 const server = tls
   ? https.createServer({
       cert: readFileSync(process.env.STUDIO_CERT),
@@ -68,17 +87,39 @@ server.on('request', async (req, res) => {
       hash(req.headers.authorization || ''),
       hash('Bearer ' + code),
     )
-  )
+  ) {
+    if (!code) return send(401, { error: 'Code incorrect ou expiré.' })
+    failures++
+    // Slow down guessing, then revoke the code for every client.
+    await wait(Math.min(failures * 400, 3000))
+    if (failures >= maxFailures) {
+      send(429, { error: 'Trop de codes incorrects. Liaison coupée sur le PC.' })
+      return revoke('locked')
+    }
     return send(401, { error: 'Code incorrect ou expiré.' })
-  if (pending)
+  }
+  failures = 0
+  if (!hub && pending)
     return send(409, { error: 'Synchronisation en cours, réessaie.' })
-  pending = true
+  pending = !hub
   try {
     const audio = req.headers['x-format']
-    const limit = audio ? 256 * 1024 * 1024 : 256000
+    const limit = audio ? (hub ? 64 : 256) * 1024 * 1024 : 256000
     const size = Number(req.headers['content-length'])
     if (!size || size > limit)
       return send(413, { error: 'Fichier vide ou trop volumineux.' })
+    if (hub) {
+      const chunks = []
+      for await (const part of req) chunks.push(part)
+      const bytes = Buffer.concat(chunks)
+      const q = audio
+        ? {
+            title: decodeURIComponent(req.headers['x-title']),
+            mime: req.headers['x-media-type'],
+          }
+        : JSON.parse(bytes.toString())
+      return hub.handle(q, audio ? bytes : null, send, res)
+    }
     let body
     if (audio) {
       if (!['webm', 'ogg', 'mp4', 'wav', 'm4a'].includes(audio)) throw Error()
@@ -120,17 +161,18 @@ server.on('request', async (req, res) => {
   } catch {
     if (!res.headersSent) send(400, { error: 'Requête invalide.' })
   } finally {
-    if (existsSync('upload')) unlinkSync('upload')
+    if (!hub && code && existsSync('upload')) unlinkSync('upload')
     pending = false
   }
 })
 server.listen(port, host, () => {
-  if (code) {
+  if (code && !hub) {
     writeFileSync('address', origin)
     renameSync('address', 'ready')
   } else console.log(origin)
 })
-if (code) {
+if (code && !hub) {
+  if (ttl > 0) setTimeout(() => revoke('expired'), ttl).unref()
   process.stdin.resume()
   process.stdin.on('end', () => process.exit())
 }

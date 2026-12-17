@@ -24,6 +24,9 @@ const ASSETS: &[(&str, &[u8])] = &[
     ("app.js", include_bytes!("../../mobile/app.js")),
     ("style.css", include_bytes!("../../mobile/style.css")),
     ("sw.js", include_bytes!("../../mobile/sw.js")),
+    ("icon-180.png", include_bytes!("../../mobile/icon-180.png")),
+    ("icon-192.png", include_bytes!("../../mobile/icon-192.png")),
+    ("icon-512.png", include_bytes!("../../mobile/icon-512.png")),
     ("icon.svg", include_bytes!("../../mobile/icon.svg")),
     (
         "app.webmanifest",

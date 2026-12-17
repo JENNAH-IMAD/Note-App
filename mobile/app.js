@@ -64,6 +64,7 @@ let section = 'note',
   selected = new Set(),
   selecting = false,
   code = '',
+  shared = false,
   timer,
   url,
   submit,
@@ -102,6 +103,10 @@ function notice(message) {
 async function api(data, blob, secret = code) {
   const headers = { Authorization: 'Bearer ' + secret }
   if (blob) {
+    headers['X-Media-Type'] = blob.type
+      .split(';')[0]
+      .replace('audio/x-wav', 'audio/wav')
+      .replace('audio/x-m4a', 'audio/mp4')
     headers['X-Title'] = encodeURIComponent(data.title)
     headers['X-Format'] = blob.type.includes('ogg')
       ? 'ogg'
@@ -119,6 +124,10 @@ async function api(data, blob, secret = code) {
     body: blob || JSON.stringify(data),
   })
   if (data.op === 'play' && response.ok) return response.blob()
+  if (response.status === 413)
+    throw Error(
+      'Fichier trop volumineux. Limite de 64 Mio sur l’espace partagé et 256 Mio sur le PC.',
+    )
   const reply = await response.json()
   if (!response.ok) throw Error(reply.error || 'Connexion indisponible.')
   return reply
@@ -188,11 +197,11 @@ function edit(item = { kind: section }) {
   if (item.kind === 'meeting' || item.editable === false) {
     modal(item.title, 'Fermer', () => {})
     if (code && item.playable) {
-      const load = button('Lire le fichier du PC', async () => {
+      const load = button('Lire l’enregistrement', async () => {
         load.disabled = true
         load.textContent = 'Chargement…'
         try {
-          const blob = await api({ op: 'play', id: item.id })
+          const blob = await api({ op: 'play', id: item.id, rev: item.rev })
           if (!load.isConnected || !dialog.open) return
           const media = el(blob.type.startsWith('video/') ? 'video' : 'audio')
           media.controls = true
@@ -203,7 +212,7 @@ function edit(item = { kind: section }) {
           media.play().catch(() => {})
         } finally {
           load.disabled = false
-          load.textContent = 'Lire le fichier du PC'
+          load.textContent = 'Lire l’enregistrement'
         }
       })
       fields.append(load)
@@ -235,7 +244,7 @@ function edit(item = { kind: section }) {
     )
     return
   }
-  if (item.kind === 'task' && code && item.id) return toggle(item)
+  if (item.kind === 'task' && code && !shared && item.id) return toggle(item)
   modal(
     item.id != null
       ? 'Modifier'
@@ -261,7 +270,8 @@ function edit(item = { kind: section }) {
   title.focus()
 }
 async function toggle(item) {
-  if (code) await api({ op: 'done', id: item.id, done: !item.done })
+  if (code)
+    await api({ op: 'done', id: item.id, rev: item.rev, done: !item.done })
   else await save({ ...item, done: !item.done })
   await refresh()
 }
@@ -275,7 +285,13 @@ function change(items, op) {
         : 'Déplacer dans la corbeille ?',
     op === 'restore' ? 'Restaurer' : 'Supprimer',
     async () => {
-      if (code) {
+      if (shared)
+        await api({
+          op: 'batch',
+          action: permanent ? 'purge' : op === 'restore' ? 'restore' : 'trash',
+          items: items.map(({ id, rev }) => ({ id, rev })),
+        })
+      else if (code) {
         await api({ op: 'trash', id: items[0].id, rev: items[0].rev })
       } else
         await local((db) => {
@@ -311,12 +327,14 @@ function render() {
   $('h1').textContent = heading
   $('#add').textContent = create
   $('#add').hidden = !create
-  $('#link').textContent = code ? 'Déconnecter' : 'Relier au PC'
-  $('#scope').textContent = code
-    ? 'Bibliothèque du PC · connexion privée'
-    : 'Sur cet appareil · stockage local'
+  $('#link').textContent = code ? 'Déconnecter' : 'Connexion'
+  $('#scope').textContent = shared
+    ? 'Espace partagé · synchronisé'
+    : code
+      ? 'Bibliothèque du PC · connexion privée'
+      : 'Sur cet appareil · stockage local'
   document.querySelectorAll('nav button').forEach((b) => {
-    b.hidden = !!code && b.dataset.section === 'trash'
+    b.hidden = !!code && !shared && b.dataset.section === 'trash'
     b.setAttribute(
       'aria-current',
       b.dataset.section === section ? 'page' : 'false',
@@ -339,9 +357,9 @@ function render() {
     list = $('#list')
   actions.replaceChildren()
   list.replaceChildren()
-  $('#select').hidden = !data.length || !!code
+  $('#select').hidden = !data.length || (!!code && !shared)
   $('#select').textContent = selecting ? 'Annuler' : 'Sélectionner'
-  if (selecting && !code) {
+  if (selecting && (!code || shared)) {
     const group = data.filter((i) => selected.has(i.id)),
       all = group.length === data.length
     actions.append(
@@ -407,7 +425,7 @@ function render() {
     )
     line.append(info)
     row.append(line)
-    if (!selecting && (!code || section === 'note')) {
+    if (!selecting && (!code || shared || section === 'note')) {
       if (section === 'trash')
         row.append(
           button('Restaurer', () => change([item], 'restore'), 'restore'),
@@ -421,7 +439,7 @@ function render() {
       )
     }
     if (!code && item.blob && !item.trash)
-      row.append(button('Vers le PC', () => connect(item)))
+      row.append(button('Envoyer', () => connect(item)))
     list.append(row)
   }
   if (!data.length) {
@@ -449,7 +467,7 @@ function render() {
 }
 function connect(item) {
   modal(
-    item ? 'Envoyer au PC' : 'Relier au PC',
+    item ? 'Envoyer' : 'Connexion',
     item ? 'Envoyer' : 'Connexion',
     async () => {
       const secret = token.value.trim()
@@ -458,6 +476,7 @@ function connect(item) {
         return
       }
       const result = await api({ op: 'list' }, null, secret)
+      shared = !!result.shared
       code = secret
       rows = result.rows
       go('note')
@@ -466,7 +485,7 @@ function connect(item) {
   fields.append(
     el(
       'p',
-      'Dans Appel Studio sur le PC, ouvre Paramètres puis active la liaison. Les données locales restent séparées.',
+      'Saisis le code de ton espace partagé ou de la liaison activée dans les réglages du Studio Windows. Les données locales restent séparées.',
     ),
   )
   const token = input('Code privé', '', 'password')
@@ -476,6 +495,7 @@ $('#link').onclick = () => {
   if (rec) return notice('Termine la capture avant de changer de bibliothèque.')
   if (code) {
     code = ''
+    shared = false
     rows = []
     go('note')
     refresh().catch((e) => notice(e.message))
@@ -484,7 +504,7 @@ $('#link').onclick = () => {
 function keepRecording(blob) {
   modal(
     'Enregistrement terminé',
-    code ? 'Envoyer au PC' : 'Enregistrer',
+    code ? 'Envoyer' : 'Enregistrer',
     async () => {
       if (!title.value.trim()) throw Error('Indique un titre.')
       const data = {
@@ -505,9 +525,11 @@ function keepRecording(blob) {
   fields.append(
     el(
       'p',
-      code
-        ? 'Le PC lancera la transcription si Whisper est prêt.'
-        : 'Tu pourras envoyer cet audio au PC pour le transcrire.',
+      shared
+        ? 'Envoi vers ton espace partagé, jusqu’à 64 Mio.'
+        : code
+          ? 'Le PC lancera la transcription si Whisper est prêt.'
+          : 'Tu pourras envoyer cet audio au PC pour le transcrire.',
     ),
   )
   const audio = el(blob.type.startsWith('video/') ? 'video' : 'audio')
@@ -707,9 +729,40 @@ document.querySelectorAll('nav button').forEach((b) => {
   b.onclick = () => go(b.dataset.section)
 })
 setInterval(() => {
-  if (code && !dialog.open && !document.hidden && !rec)
+  if (code && !dialog.open && !document.hidden && !rec && !selecting)
     refresh().catch((e) => notice(e.message))
-}, 10000)
+}, 5000)
+let installPrompt
+const install = $('#install')
+install.hidden =
+  matchMedia('(display-mode: standalone)').matches || !!navigator.standalone
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault()
+  installPrompt = e
+})
+window.addEventListener('appinstalled', () => {
+  install.hidden = true
+})
+install.onclick = async () => {
+  if (installPrompt) {
+    const prompt = installPrompt
+    installPrompt = null
+    await prompt.prompt()
+    return
+  }
+  modal('Installer Appel Studio', 'Fermer', () => {})
+  for (const message of [
+    'iPhone et iPad · Dans Safari, ouvre Partager puis Sur l’écran d’accueil. Active Ouvrir comme app web si proposé.',
+    'Android · Dans Chrome, ouvre le menu puis Ajouter à l’écran d’accueil et Installer.',
+    'Ordinateur · Dans Chrome ou Edge, utilise l’icône d’installation dans la barre d’adresse si disponible.',
+    'Pour retrouver tes données sur tes appareils, utilise la même adresse HTTPS et le même code. La bibliothèque locale reste sur cet appareil.',
+  ])
+    fields.append(el('p', message))
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && code && !selecting && !dialog.open && !rec)
+    refresh().catch((e) => notice(e.message))
+})
 window.onbeforeunload = (e) => {
   if (rec) {
     e.preventDefault()

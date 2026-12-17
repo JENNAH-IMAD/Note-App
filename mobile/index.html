@@ -7,6 +7,9 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#181918" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>Appel Studio</title>
     <link rel="manifest" href="app.webmanifest" />
     <link rel="icon" href="icon.svg" />
@@ -55,7 +58,10 @@
         /><button id="select">Sélectionner</button>
       </div>
       <div id="actions" class="line"></div>
-      <p id="scope">Sur cet appareil</p>
+      <div class="line">
+        <p id="scope">Sur cet appareil</p>
+        <button id="install">Installer</button>
+      </div>
       <section id="list"></section>
       <button id="record"><span class="dot"></span>Enregistrer</button>
     </main>

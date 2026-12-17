@@ -15,6 +15,10 @@ La liaison est désactivée par défaut. Les tests n’ont pas utilisé les réu
 
 Pour reproduire la recette, utiliser Node.js 22, activer `$env:APPEL_TEST_LINK='1'` et exécuter `./scripts/verify.ps1`. Lancer ensuite `cargo test --release --locked -- --ignored --skip synthetic_split_whisper` puis `./scripts/test-voix.ps1` avec les voix et le modèle locaux. Pour le web, installer Playwright Core 1.62.1 avec ses navigateurs Chromium et WebKit, affecter le chemin du module à `PLAYWRIGHT_PATH`, puis lancer `node scripts/test-mobile.mjs`.
 
+## Test de partage multiappareil
+
+Avec Node.js 22.14 et Playwright Core 1.62.1, `node scripts/test-devices.mjs` lance le serveur sur une base isolée, puis simule un ordinateur, un iPhone 13 et un Pixel 5. Il contrôle les icônes PNG, le dialogue d’installation, la création et la modification croisée, le refus des versions obsolètes, les octets reçus en lecture et la suppression groupée. Tests sur la boucle locale. L’installation système, le certificat réseau et les téléphones physiques restent à vérifier.
+
 ## Bilan précédent
 
 Le 16 décembre 2026. Les sept phases ont donné lieu à des modifications vérifiées. La recette complète sur matériel reste ouverte. Voir aussi [l’audit préalable](AUDIT.md).

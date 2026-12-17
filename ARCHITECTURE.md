@@ -116,3 +116,7 @@ Le contrôleur de capture reste unique entre les fenêtres. Le minuteur permanen
 Le client web est dans `mobile/`. Les ressources sont embarquées dans le binaire Windows à la compilation. Lors de l’activation, `src/application/mobile.rs` prépare un répertoire temporaire par session et démarre Node sans console. Le service accepte une requête à la fois. Le code est propre au processus, transmis par en-tête et conservé en mémoire côté navigateur. Les fichiers temporaires de requête et de réponse sont publiés par renommage.
 
 Rust reste le seul écrivain de la bibliothèque Windows. Une modification de note utilise une empreinte du document. Une sélection active, une saisie ou un traitement peuvent empêcher une écriture distante. Pour la lecture, le client fournit un identifiant de réunion. Rust contrôle le chemin canonique, l’extension et la taille avant de confier le transfert à Node. Le cache hors ligne ne reçoit que les ressources de l’interface. Le mode local du navigateur utilise IndexedDB.
+
+## Espace partagé autonome
+
+Le point d’entrée `mobile/start.mjs` lance le serveur Node avec une clé de session aléatoire. Le module `hub.mjs` gère une base SQLite indépendante avec vérification des révisions et opérations groupées transactionnelles. La version Windows embarque le client et le serveur de liaison. Le serveur autonome est livré dans l’archive mobile séparée.

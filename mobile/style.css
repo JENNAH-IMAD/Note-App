@@ -468,3 +468,18 @@ header b {
     font-size: 14px;
   }
 }
+#scope {
+  flex: 1;
+  margin: 0;
+}
+#install {
+  font-size: 13px;
+  color: var(--blue);
+  background: none;
+  border-color: transparent;
+}
+@media (max-width: 380px) {
+  #scope {
+    font-size: 12px;
+  }
+}

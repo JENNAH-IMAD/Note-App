@@ -1,4 +1,4 @@
-const version = 'appel-121-island'
+const version = 'appel-121-devices'
 self.addEventListener('install', (event) =>
   event.waitUntil(
     caches
@@ -10,6 +10,9 @@ self.addEventListener('install', (event) =>
           './app.js',
           './app.webmanifest',
           './icon.svg',
+          './icon-180.png',
+          './icon-192.png',
+          './icon-512.png',
         ]),
       ),
   ),
