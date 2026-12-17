@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 1.2.1 · 17 décembre 2026
+
+- Réduction automatique en capsule avec niveau sonore, durée, indicateur de pause et commandes au survol.
+- Sélection multiple et confirmations adaptées aux thèmes clair et sombre.
+- Traitement conjoint des deux pistes dans le même appel de prévisualisation Whisper avec sous-titres séparés.
+- Client web installable, enregistrement local et liaison optionnelle avec le Studio Windows.
+
 ## 1.2.1 · Voyant de capture et transcription du 16 décembre 2026
 
 - Voyant rouge animé en capture, pause fixe et indicateur gris pendant les transitions.

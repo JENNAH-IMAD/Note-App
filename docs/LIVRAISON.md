@@ -1,5 +1,22 @@
 # Bilan local · Appel Studio 1.2.1
 
+## Vérification du 17 décembre 2026
+
+La capsule remplace automatiquement le Studio après confirmation. Le survol propose pause, reprise, arrêt, retour à la fenêtre et panneau détaillé. Sur téléphone, le chrono commande la capsule dans la page. Le [guide mobile](MOBILE.md) distingue les fonctionnalités locales et les services qui nécessitent le PC.
+
+| Vérification | Résultat et périmètre |
+| --- | --- |
+| Rust et interface Windows | Format et Clippy sans avertissement. 62 tests standard réussis avec `APPEL_TEST_LINK=1`, dont fenêtres masquées, cibles des commandes, sélection multiple, persistance et conflits. 93 rendus de démonstration générés, contrôle visuel ciblé. |
+| Tests complémentaires | OCR Windows sur image locale, lecteur multimédia et Whisper réussis. Les deux voix synthétiques au même instant conservent les mots « mardi » et « Friday » sur leurs pistes respectives en Mix Maroc. |
+| Liaison navigateur et PC | Requêtes HTTP locales sur une bibliothèque SQLite isolée, note en arabe, transfert et relecture d’un fichier factice, contrôle des chemins, du code et de l’origine. |
+| Interface web | Chromium et WebKit sous Windows. Création, recherche, sélection, corbeille, tâches, changement de thème et contrôle de largeur de 320 à 1 280 px. Dans Chromium, rechargement hors ligne et simulation du micro, du partage vidéo et du son. |
+
+La liaison est désactivée par défaut. Les tests n’ont pas utilisé les réunions personnelles. Les scénarios restant à vérifier sont le fonctionnement sur téléphone physique et réseau HTTPS, les captures longues, le survol sur plusieurs écrans à différentes échelles et la qualité sur un corpus de darija annoté. La séparation micro et PC ne distingue pas les personnes partageant une sortie audio. Le mobile ne reproduit pas le montage vidéo ou les rappels Windows.
+
+Pour reproduire la recette, utiliser Node.js 22, activer `$env:APPEL_TEST_LINK='1'` et exécuter `./scripts/verify.ps1`. Lancer ensuite `cargo test --release --locked -- --ignored --skip synthetic_split_whisper` puis `./scripts/test-voix.ps1` avec les voix et le modèle locaux. Pour le web, installer Playwright Core 1.62.1 avec ses navigateurs Chromium et WebKit, affecter le chemin du module à `PLAYWRIGHT_PATH`, puis lancer `node scripts/test-mobile.mjs`.
+
+## Bilan précédent
+
 Le 16 décembre 2026. Les sept phases ont donné lieu à des modifications vérifiées. La recette complète sur matériel reste ouverte. Voir aussi [l’audit préalable](AUDIT.md).
 
 | Phase | Livré et contrôlé | Limite et prochaine vérification |

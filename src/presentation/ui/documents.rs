@@ -92,6 +92,9 @@ impl Studio {
             String::new()
         };
         let mut count = 0;
+        if matches!(self.page, Page::Pages | Page::Trash) {
+            y += self.bulk_bar(c, x, y, w, self.selectable().len());
+        }
         if self.page == Page::Trash {
             for (i, p) in self
                 .store
@@ -101,17 +104,18 @@ impl Studio {
                 .filter(|(_, p)| p.trashed)
             {
                 c.round(x, y, w, 1, 0, FAINT);
+                self.pick_box(c, x, y + 17, i, 0);
                 c.symbol(
                     if p.session.is_some() { "audio" } else { "file" },
-                    [x + 16, y + 32],
+                    [x + 46, y + 32],
                     19,
                     DIM,
                 );
-                c.txt(x + 37, y + 8, w - 340, &p.display_name(), 15, true, INK);
+                c.txt(x + 67, y + 8, w - 370, &p.display_name(), 15, true, INK);
                 c.txt(
-                    x + 37,
+                    x + 67,
                     y + 33,
-                    w - 340,
+                    w - 370,
                     if p.session.is_some() {
                         "Note de réunion"
                     } else {
@@ -148,8 +152,9 @@ impl Studio {
                     depth.min(6) as i32 * 20
                 };
                 if !searching {
-                    let xx = x + dx;
-                    let available = w - dx;
+                    self.pick_box(c, x, y + 17, i, 0);
+                    let xx = x + dx + 32;
+                    let available = w - dx - 32;
                     let hot = c.hit(&format!("doc:{i}"), [xx, y, available - 302, 64]);
                     c.round(xx, y, available, 1, 0, FAINT);
                     if hot {

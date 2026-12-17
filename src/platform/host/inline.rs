@@ -16,7 +16,7 @@ thread_local! {static FIELD:RefCell<Option<Editor>>=const{RefCell::new(None)};}
 fn index(id: &str) -> Option<usize> {
     id.strip_prefix("block:")?.parse().ok()
 }
-fn handle() -> HWND {
+pub(super) fn handle() -> HWND {
     FIELD.with_borrow(|f| f.as_ref().map_or(null_mut(), |e| e.hwnd))
 }
 pub(super) fn flush(s: &mut Studio, force: bool) {

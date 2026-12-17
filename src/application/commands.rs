@@ -1,6 +1,14 @@
 use super::*;
 impl Studio {
     pub(crate) fn act(&mut self, id: &str) -> Result<()> {
+        if let Some(action) = id.strip_prefix("bulk:") {
+            return self.bulk_command(action);
+        }
+        if id == "escape" && !self.picked.is_empty() {
+            self.picked.clear();
+            return Ok(());
+        }
+        self.picked.clear();
         let result = self.route(id);
         self.track_view();
         if !self.main.is_null() {
@@ -69,6 +77,7 @@ impl Studio {
                 | "field"
         );
         match cmd {
+            "mobile" => return self.mobile_toggle(),
             "caption" => host::caption_action(h, param),
             "guide" => return self.act(&format!("page:{param}")),
             "memory-shortcut" => return self.act("page:memory"),
@@ -147,6 +156,8 @@ impl Studio {
             "mini" => unsafe { host::switch_view(self, true) },
             "more" => unsafe {
                 self.expanded = !self.expanded;
+                self.island_step = 0;
+                self.key_focus.clear();
                 host::position(self, false)
             },
             "open" | "hide-mini" => unsafe { host::switch_view(self, false) },
@@ -333,8 +344,9 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
                     "Prépare Whisper et FFmpeg dans Paramètres."
                 );
                 let mut count = 0;
-                for m in &mut self.store.meetings {
-                    if !m.demo && m.media.is_some() && m.transcript.is_empty() {
+                for (i, _) in self.selectable() {
+                    let m = &mut self.store.meetings[i];
+                    if m.media.is_some() && m.transcript.is_empty() && m.state != "En file" {
                         m.state = "En file".into();
                         count += 1;
                     }

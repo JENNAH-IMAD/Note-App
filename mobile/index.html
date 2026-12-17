@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#181918" />
+    <title>Appel Studio</title>
+    <link rel="manifest" href="app.webmanifest" />
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <img src="icon.svg" alt="" width="34" height="34" /><b>Appel Studio</b
+      ><button id="theme" aria-label="Changer le thème"></button
+      ><button id="link">Relier au PC</button>
+    </header>
+    <nav aria-label="Espace">
+      <button data-section="note">Notes</button
+      ><button data-section="task">Tâches</button
+      ><button data-section="meeting">Réunions</button
+      ><button data-section="trash">Corbeille</button>
+    </nav>
+    <main>
+      <div id="capture" role="group" aria-label="Enregistrement">
+        <button
+          id="island"
+          aria-expanded="false"
+          aria-controls="controls"
+          aria-label="Commandes de la capture"
+        >
+          <span class="dot"></span><b id="time">00:00</b
+          ><span class="wave" aria-hidden="true"
+            ><i></i><i></i><i></i><i></i><i></i><i></i><i></i
+          ></span>
+        </button>
+        <div id="controls" inert>
+          <button id="pause">Pause</button><button id="stop">Arrêter</button>
+        </div>
+      </div>
+      <div class="line">
+        <h1>Mes notes</h1>
+        <button class="accent" id="add">Nouvelle note</button>
+      </div>
+      <div class="line">
+        <input
+          type="search"
+          id="find"
+          placeholder="Rechercher…"
+          aria-label="Rechercher"
+        /><button id="select">Sélectionner</button>
+      </div>
+      <div id="actions" class="line"></div>
+      <p id="scope">Sur cet appareil</p>
+      <section id="list"></section>
+      <button id="record"><span class="dot"></span>Enregistrer</button>
+    </main>
+    <dialog>
+      <form id="form">
+        <h2></h2>
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <div class="line">
+          <button type="button" id="cancel">Annuler</button
+          ><button id="submit" class="accent">Enregistrer</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>

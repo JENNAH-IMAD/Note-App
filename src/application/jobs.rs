@@ -121,6 +121,7 @@ impl Studio {
         });
     }
     pub(crate) fn finish(&mut self, res: Result<Done>) -> Result<()> {
+        self.picked.clear();
         self.busy = false;
         self.rec = None;
         let recorded_for = self.record_doc.take();
@@ -365,7 +366,7 @@ impl Studio {
                     let flag = self.live_busy.clone();
                     let ctrl = ctrl.clone();
                     thread::spawn(move || {
-                        if let Ok(s) = speech::live_capture(
+                        let preview = speech::live_capture(
                             &file,
                             split,
                             start * 1000,
@@ -375,7 +376,11 @@ impl Studio {
                             &p.speech,
                             &p.glossary,
                             &ctrl.stop,
-                        ) {
+                        );
+                        if preview.is_err() && !ctrl.stop.load(Relaxed) {
+                            note(&tx,"Aperçu indisponible · l’audio sera repris à la transcription finale");
+                        }
+                        if let Ok(s) = preview {
                             if !s.is_empty() {
                                 let _ = tx.send(Event::Live(s.clone(), false));
                                 if p.mode != "fast" && !ctrl.stop.load(Relaxed) {
@@ -548,6 +553,11 @@ impl Studio {
             })
         });
         self.status = "Démarrage des sources audio…".into();
+        if !self.mini.is_null() {
+            unsafe {
+                host::switch_view(self, true);
+            }
+        }
         Ok(())
     }
 }

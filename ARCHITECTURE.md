@@ -108,3 +108,11 @@ Le module `media/player.rs` isole la session Windows MediaPlayer sur un thread W
 Les champs facultatifs `recorded_at` et `capture_source` conservent l’heure locale de départ et les sources disponibles une fois le diagnostic effectué. Pour les entrées plus anciennes, le nom horodaté du fichier et les pistes isolées apportent des indications complémentaires. Les imports utilisent l’heure de copie. `Store::recent_media` classe une vue des réunions par date, sans modifier leur position dans la bibliothèque. Les listes réutilisent le même composant de présentation sur l’accueil, la page de capture et les notes de réunion.
 
 Les commandes permanentes de navigation sont séparées de la liste défilante des favoris et notes récentes. Le scénario Windows masqué vérifie les accès avec 60 pages supplémentaires et exerce la copie, la corbeille et la restauration sur une bibliothèque temporaire.
+
+## Capsule et liaison facultative
+
+Le contrôleur de capture reste unique entre les fenêtres. Le minuteur permanent du Studio suit l’état de capture. Un second minuteur Win32 redimensionne la capsule pendant la transition puis s’arrête. Les rendus et zones de clic sont dans `src/presentation/ui/mini.rs`. Les commandes de sélection sont regroupées dans `src/application/bulk.rs`.
+
+Le client web est dans `mobile/`. Les ressources sont embarquées dans le binaire Windows à la compilation. Lors de l’activation, `src/application/mobile.rs` prépare un répertoire temporaire par session et démarre Node sans console. Le service accepte une requête à la fois. Le code est propre au processus, transmis par en-tête et conservé en mémoire côté navigateur. Les fichiers temporaires de requête et de réponse sont publiés par renommage.
+
+Rust reste le seul écrivain de la bibliothèque Windows. Une modification de note utilise une empreinte du document. Une sélection active, une saisie ou un traitement peuvent empêcher une écriture distante. Pour la lecture, le client fournit un identifiant de réunion. Rust contrôle le chemin canonique, l’extension et la taille avant de confier le transfert à Node. Le cache hors ligne ne reçoit que les ressources de l’interface. Le mode local du navigateur utilise IndexedDB.

@@ -134,6 +134,7 @@ impl Studio {
                 let p = r.2.plan(r.3);
                 (p.start.is_none(), p.start, p.priority)
             });
+            y += self.bulk_bar(c, x, y, size, rows.len());
             let mut last = None;
             y += c.wrap(
                 x,
@@ -157,7 +158,8 @@ impl Studio {
                 let time = p
                     .start
                     .map_or("—".into(), |t| t.format("%H:%M").to_string());
-                c.txt(x, y + 9, 70, &time, 15, true, PINE);
+                self.pick_box(c, x, y + 5, i, j);
+                c.txt(x + 32, y + 9, 42, &time, 14, true, PINE);
                 c.button(&format!("done:{i}:{j}"), [x + 72, y + 3, 33, 33], "✓", 2);
                 let hot = c.hit(&format!("task:{i}:{j}"), [x + 114, y, size - 114, 40]);
                 if hot {
@@ -253,16 +255,8 @@ impl Studio {
             DIM,
         );
         y += 41;
-        rows.retain(|row| match self.task_filter {
-            1 => row.4 != "Terminé",
-            2 => {
-                row.4 != "Terminé"
-                    && (matches!(row.4.as_str(), "En retard" | "Urgent")
-                        || row.2.plan(row.3).priority == Priority::Urgent)
-            }
-            3 => row.4 == "Terminé",
-            _ => true,
-        });
+        rows.retain(|r| self.task_visible(r.2, r.3, &r.4));
+        y += self.bulk_bar(c, x, y, size, rows.len());
         if rows.is_empty() && self.task_filter != 0 {
             c.txt(x, y, size, "Aucune tâche pour ce filtre.", 15, false, DIM);
             return y + 36;
@@ -295,12 +289,13 @@ impl Studio {
                 };
                 let xx = x + k as i32 * (cw + 12);
                 let yy = heights[k];
-                let hot = c.hit(&format!("task:{i}:{j}"), [xx, yy, cw, 132]);
+                let hot = c.hit(&format!("task:{i}:{j}"), [xx + 33, yy, cw - 33, 132]);
                 c.panel(xx, yy, cw, 132);
                 if hot {
                     c.round(xx + 1, yy + 1, cw - 2, 130, 6, PAPER);
                 }
-                c.txt(xx + 12, yy + 8, cw - 24, &a.title, 15, true, INK);
+                self.pick_box(c, xx + 3, yy + 5, *i, *j);
+                c.txt(xx + 36, yy + 8, cw - 44, &a.title, 15, true, INK);
                 c.txt(
                     xx + 12,
                     yy + 36,
@@ -387,31 +382,32 @@ impl Studio {
                 ""
             };
             let p = m.plan(a);
-            let hot = c.hit(&format!("task:{i}:{j}"), [x, y, size, 61]);
+            let hot = c.hit(&format!("task:{i}:{j}"), [x + 64, y, size - 64, 61]);
             if hot {
                 c.round(x, y, size, 61, 0, PAPER);
             }
+            self.pick_box(c, x, y + 14, *i, *j);
             let done = s == "Terminé";
-            let check = c.hit(&format!("done:{i}:{j}"), [x + 1, y + 3, 31, 54]);
+            let check = c.hit(&format!("done:{i}:{j}"), [x + 32, y + 3, 31, 54]);
             c.symbol(
-                if done { "tasks" } else { "box" },
-                [x + 15, y + 29],
+                if done { "tick" } else { "circle" },
+                [x + 46, y + 29],
                 18,
                 if check || done { PINE } else { DIM },
             );
             c.txt(
-                x + 36,
+                x + 68,
                 y + 5,
-                cols[1] - x - 44,
+                cols[1] - x - 76,
                 &a.title,
                 15,
                 true,
                 if done { DIM } else { INK },
             );
             c.txt(
-                x + 36,
+                x + 68,
                 y + 31,
-                cols[1] - x - 44,
+                cols[1] - x - 76,
                 &format!(
                     "{}{}{}{}",
                     m.source(a)

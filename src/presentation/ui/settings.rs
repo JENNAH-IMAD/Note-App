@@ -159,6 +159,20 @@ impl Studio {
         y += 50;
         y+=c.wrap(x,y,size,"Prévois une connexion et 20 Go disponibles au premier téléchargement. Laisse Auto pour les discussions multilingues. Ajoute tes noms propres au lexique, un par ligne.",14,DIM);
         y += 24;
+        c.txt(x, y, size - 180, "Téléphone et navigateur", 17, true, INK);
+        let active = self.link.is_some();
+        c.button(
+            "mobile",
+            [x + size - 164, y, 164, 34],
+            if active {
+                "Couper la liaison"
+            } else {
+                "Activer la liaison"
+            },
+            if active { 3 } else { 0 },
+        );
+        y += 40;
+        y+=c.wrap(x,y,size,if active{"Liaison active. Coupe-la pour révoquer le code."}else{"Accès privé facultatif avec Node.js. Une adresse HTTPS est nécessaire sur téléphone."},14,DIM)+22;
         c.txt(x, y, size, "Bibliothèque locale", 17, true, INK);
         y += 35;
         for (i, (cmd, label)) in [

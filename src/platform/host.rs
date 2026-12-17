@@ -70,7 +70,7 @@ mod dialog;
 mod inline;
 pub(crate) use chrome::caption_action;
 pub(crate) use dialog::previews;
-pub use dialog::{confirm, confirm_purge, input, message};
+pub use dialog::{confirm, confirm_delete, confirm_purge, input, message};
 pub fn copy(h: HWND, text: &str) -> anyhow::Result<()> {
     unsafe {
         let b = wide(text);
@@ -239,6 +239,8 @@ pub unsafe fn show(h: HWND, on: bool) {
 }
 /// Both views share Studio and the main window's timer. Only one is visible.
 pub unsafe fn switch_view(s: &mut Studio, floating: bool) {
+    KillTimer(s.main, ISLAND_TIMER);
+    s.island_step = 0;
     s.expanded = floating && s.rec.is_none();
     s.hover.clear();
     s.down.clear();
@@ -253,6 +255,37 @@ pub unsafe fn switch_view(s: &mut Studio, floating: bool) {
         show(s.mini, false);
     }
 }
+const ISLAND_TIMER: usize = 7;
+// Symmetric steps preserve the centre of the capsule on fractional DPI screens.
+const ISLAND_WIDTHS: [i32; 12] = [130, 134, 144, 162, 186, 214, 238, 258, 272, 280, 284, 286];
+unsafe fn animate_island(s: &mut Studio, frame: bool) {
+    if s.rec.is_none() || s.expanded || IsWindowVisible(s.mini) == 0 {
+        if frame {
+            KillTimer(s.main, ISLAND_TIMER);
+        }
+        s.island_step = 0;
+        return;
+    }
+    let mut pt: POINT = zeroed();
+    GetCursorPos(&mut pt);
+    let inside = WindowFromPoint(pt) == s.mini || !s.key_focus.is_empty() || !s.down.is_empty();
+    let goal = if inside { ISLAND_WIDTHS.len() - 1 } else { 0 };
+    if s.island_step == goal {
+        if frame {
+            KillTimer(s.main, ISLAND_TIMER);
+        }
+    } else if !frame {
+        SetTimer(s.main, ISLAND_TIMER, 16, None);
+    } else {
+        if inside {
+            s.island_step += 1;
+        } else {
+            s.island_step -= 1;
+        }
+        position(s, false);
+    }
+}
+
 pub unsafe fn position(s: &Studio, center: bool) {
     let h = s.mini;
     let anchor = if center && IsWindowVisible(s.main) != 0 {
@@ -268,8 +301,17 @@ pub unsafe fn position(s: &Studio, center: bool) {
         &mut monitor,
     );
     let area = monitor.rcWork;
-    let w = (390. * k).round() as i32;
-    let ht = (if s.expanded { 276. } else { 60. } * k).round() as i32;
+    let tiny = s.rec.is_some() && !s.expanded;
+    let width = ISLAND_WIDTHS[s.island_step];
+    let w = ((if tiny { width as f32 } else { 390. }) * k / 2.).round() as i32 * 2;
+    let ht = (if tiny {
+        36. + (width - 130) as f32 * 20. / 156.
+    } else if s.expanded {
+        276.
+    } else {
+        60.
+    } * k)
+        .round() as i32;
     let mut r: RECT = zeroed();
     GetWindowRect(h, &mut r);
     let (x, y) = if center {
@@ -279,11 +321,13 @@ pub unsafe fn position(s: &Studio, center: bool) {
         )
     } else {
         (
-            r.left.min(area.right - w).max(area.left),
+            ((r.left + r.right - w) / 2)
+                .min(area.right - w)
+                .max(area.left),
             r.top.min(area.bottom - ht).max(area.top),
         )
     };
-    let radius = (28. * k).round() as i32;
+    let radius = if tiny { ht } else { (28. * k).round() as i32 };
     SetWindowRgn(
         h,
         CreateRoundRectRgn(0, 0, w + 1, ht + 1, radius, radius),
@@ -393,9 +437,17 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         }
         WM_TIMER => {
             with(|s| {
+                if w == ISLAND_TIMER {
+                    animate_island(s, true);
+                    return;
+                }
                 if w == 1 {
+                    animate_island(s, false);
                     inline::flush(s, false);
                     s.tick();
+                    if s.link.is_some() {
+                        s.mobile_tick(!inline::handle().is_null());
+                    }
                 }
                 s.update_deck();
             });
@@ -465,6 +517,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     },
                 ));
                 if m == WM_MOUSEMOVE {
+                    if mini && s.island_step == 0 {
+                        animate_island(s, false);
+                    }
                     if s.hover != target || s.over != h {
                         let prev = s.over;
                         s.over = h;
@@ -554,6 +609,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     } else if !mini && s.page == crate::Page::Edit {
                         queue("play".into());
                     }
+                } else if !mini && key == VK_DELETE && !s.picked.is_empty() {
+                    queue("bulk:delete".into());
                 } else if key == VK_ESCAPE {
                     queue(if mini { "hide-mini" } else { "escape" }.into())
                 } else if key == 77 && GetKeyState(VK_CONTROL as i32) < 0 {
@@ -564,6 +621,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     redraw(h)
                 } else if !mini && GetKeyState(VK_CONTROL as i32) < 0 {
                     match key {
+                        65 => queue("bulk:all".into()),
                         84 => queue("desk:plus".into()),
                         87 => queue(format!("desk:close:{}", s.desktop.active)),
                         75 => queue("search".into()),
@@ -764,6 +822,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 }
                 let ctrl = std::sync::Arc::new(crate::capture::Control::default());
                 s.rec = Some(ctrl.clone());
+                s.expanded = true;
                 let mut draw = |frame| {
                     s.pulse_frame = frame;
                     let mut c = Canvas::new(390, 60, 1.);
@@ -781,6 +840,28 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 ctrl.paused
                     .store(true, std::sync::atomic::Ordering::Relaxed);
                 assert_eq!(draw(0), draw(6));
+                s.expanded = false;
+                let mut narrow = Canvas::new(195, 54, 1.5);
+                s.draw_mini(&mut narrow);
+                assert_eq!(narrow.hits.len(), 1);
+                assert!(narrow.hits[0].has(65, 18));
+                let mut strip = Canvas::new(429, 84, 1.5);
+                s.draw_mini(&mut strip);
+                for (id, x) in [
+                    ("pause", 144),
+                    ("record", 184),
+                    ("more", 260),
+                    ("open", 224),
+                ] {
+                    assert_eq!(
+                        strip
+                            .hits
+                            .iter()
+                            .filter(|hit| hit.has(x, 22) && hit.id == id)
+                            .count(),
+                        1
+                    );
+                }
                 s.rec = None;
                 let orig = (s.mic, s.pc, s.video, s.expanded, s.busy);
                 s.expanded = true;
@@ -977,6 +1058,10 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 assert!(Store::load(&s.root).unwrap().pages[copy].trashed);
                 s.act(&format!("untrash:{copy}")).unwrap();
                 assert!(!s.store.pages[copy].trashed);
+                s.check_bulk().unwrap();
+                if std::env::var_os("APPEL_TEST_LINK").is_some() {
+                    s.check_link().unwrap();
+                }
             });
             PostQuitMessage(0);
         }

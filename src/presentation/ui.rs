@@ -61,6 +61,74 @@ fn source_switch(c: &mut Canvas, right: i32, y: i32, on: bool, hot: bool) {
     );
 }
 mod mini;
+impl Studio {
+    fn pick_box(&self, c: &mut Canvas, x: i32, y: i32, i: usize, j: usize) {
+        let on = self.picked.contains(&(i, j));
+        let hot = !self.busy && c.hit(&format!("bulk:pick:{i}:{j}"), [x, y, 30, 30]);
+        if on {
+            c.round(x + 6, y + 6, 18, 18, 5, PINE);
+            c.symbol("tick", [x + 15, y + 15], 15, ON_ACCENT);
+        } else {
+            c.symbol("box", [x + 15, y + 15], 20, if hot { PINE } else { DIM });
+        }
+    }
+    fn bulk_bar(&self, c: &mut Canvas, x: i32, y: i32, w: i32, total: usize) -> i32 {
+        if total == 0 || self.busy {
+            return 0;
+        }
+        let count = self.picked.len();
+        let all = count == total;
+        c.button(
+            if all { "bulk:none" } else { "bulk:all" },
+            [x, y, 137, 33],
+            if all {
+                "Désélectionner"
+            } else {
+                "Tout sélectionner"
+            },
+            2,
+        );
+        c.txt(
+            x + 149,
+            y + 5,
+            104,
+            &format!("{count} / {total}"),
+            14,
+            true,
+            if count > 0 { PINE } else { DIM },
+        );
+        let mut right = x + w;
+        let mut action = |id: &str, label: &str, bw: i32, kind: i32| {
+            right -= bw;
+            c.button(id, [right, y, bw, 33], label, kind);
+            right -= 7;
+        };
+        if count > 0 {
+            match self.page {
+                Page::Trash => {
+                    action("bulk:delete", "Supprimer", 106, 3);
+                    action("bulk:restore", "Restaurer", 98, 0);
+                }
+                Page::Pages => {
+                    action("bulk:delete", "Corbeille", 105, 3);
+                    action("bulk:favorite", "Ajouter aux favoris", 151, 0);
+                }
+                Page::Tasks => {
+                    action("bulk:delete", "Supprimer", 102, 3);
+                    action("bulk:reopen", "Rouvrir", 82, 0);
+                    action("bulk:done", "Terminer", 90, 1);
+                }
+                _ => (),
+            }
+            if !all {
+                action("bulk:none", "Annuler", 79, 0);
+            }
+        } else if self.page == Page::Trash {
+            action("bulk:empty", "Vider la corbeille", 150, 3);
+        }
+        46
+    }
+}
 mod sidebar;
 impl Studio {
     fn capture_light(&self, c: &mut Canvas, x: i32, y: i32) {
@@ -226,12 +294,30 @@ impl Studio {
                 },
                 0,
             );
-            c.button(
-                "enqueue",
-                [x + 12, end - 52, lw - 24, 39],
-                "Tout transcrire",
-                2,
-            );
+            let rows = self.store.recording_matches(self.media_filter, &self.query);
+            let n = rows.iter().filter(|(_, m)| !m.demo).count();
+            let selecting = !self.picked.is_empty();
+            if selecting {
+                c.button(
+                    "bulk:queue",
+                    [x + 10, end - 52, lw - 125, 36],
+                    "Transcrire",
+                    2,
+                );
+                c.button(
+                    "bulk:delete",
+                    [x + lw - 108, end - 52, 98, 36],
+                    "Supprimer",
+                    3,
+                );
+            } else {
+                c.button(
+                    "enqueue",
+                    [x + 12, end - 52, lw - 24, 39],
+                    "Tout transcrire",
+                    2,
+                );
+            }
             let fw = (lw - 24) / 3;
             for (i, label) in ["Tout", "Audio", "Vidéo"].into_iter().enumerate() {
                 let r = [x + 12 + i as i32 * fw, top + 54, fw, 31];
@@ -241,14 +327,41 @@ impl Studio {
                 }
                 c.mid(r, label, 13, on, if on { INK } else { DIM });
             }
-            let start = top + 94;
+            let can_pick = n > 0 && !self.busy;
+            let start = if can_pick {
+                let all = self.picked.len() == n;
+                c.button(
+                    if all { "bulk:none" } else { "bulk:all" },
+                    [x + 12, top + 93, 135, 30],
+                    if all {
+                        "Désélectionner"
+                    } else {
+                        "Tout sélectionner"
+                    },
+                    2,
+                );
+                c.mid(
+                    [x + 148, top + 93, lw - 155, 30],
+                    &format!("{} / {n}", self.picked.len()),
+                    13,
+                    true,
+                    PINE,
+                );
+                top + 130
+            } else {
+                top + 94
+            };
             c.clip(start, end - 60);
             let mut y = start - self.list_scroll;
-            let rows = self.store.recording_matches(self.media_filter, &self.query);
             let any = !rows.is_empty();
             for (i, m) in rows {
                 if y + 84 >= start && y < end - 60 {
-                    let hot = c.hit(&format!("select:{i}"), [x + 8, y, lw - 16, 79]);
+                    let pick = can_pick && !m.demo;
+                    let start_x = if pick { 40 } else { 8 };
+                    let hot = c.hit(
+                        &format!("select:{i}"),
+                        [x + start_x, y, lw - start_x - 8, 79],
+                    );
                     if self.index == i || hot {
                         c.round(
                             x + 8,
@@ -260,18 +373,22 @@ impl Studio {
                         );
                     }
                     let accent = if c.dark { 0x69b5ff } else { PINE };
-                    c.symbol(
-                        if m.is_video() {
-                            "camera"
-                        } else if m.media.is_some() {
-                            "audio"
-                        } else {
-                            "file"
-                        },
-                        [x + 26, y + 18],
-                        16,
-                        if i == self.index { accent } else { DIM },
-                    );
+                    if pick {
+                        self.pick_box(c, x + 10, y + 3, i, 0);
+                    } else {
+                        c.symbol(
+                            if m.is_video() {
+                                "camera"
+                            } else if m.media.is_some() {
+                                "audio"
+                            } else {
+                                "file"
+                            },
+                            [x + 26, y + 18],
+                            16,
+                            if i == self.index { accent } else { DIM },
+                        );
+                    }
                     c.txt(x + 42, y + 6, lw - 59, &m.title, 14, true, INK);
                     let time = if m.duration_ms > 0 {
                         format!(

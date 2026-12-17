@@ -41,6 +41,9 @@ pub fn input(h: HWND, title: &str, value: &str, multi: bool) -> Option<String> {
 pub fn confirm(h: HWND, text: &str) -> bool {
     modal(h, "Confirmer cette action", text, Kind::Confirm).is_some()
 }
+pub fn confirm_delete(h: HWND, text: &str) -> bool {
+    modal(h, "Supprimer la sélection ?", text, Kind::Purge).is_some()
+}
 pub fn confirm_purge(h: HWND, text: &str) -> bool {
     modal(h, "Supprimer définitivement ?", text, Kind::Purge).is_some()
 }
@@ -107,6 +110,25 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
             c.round(23, 178, w - 46, h - 253, 7, PAPER);
         }
         c.round(0, h - 69, w, 1, 0, FAINT);
+        return;
+    }
+    if matches!(kind, Kind::Purge | Kind::Confirm | Kind::Info) {
+        let danger = kind == Kind::Purge;
+        c.round(22, 19, 42, 42, 12, if danger { 0xffeeeb } else { 0xe3effb });
+        c.symbol(
+            if danger {
+                "trash"
+            } else if kind == Kind::Info {
+                "chat"
+            } else {
+                "tasks"
+            },
+            [43, 40],
+            22,
+            if danger { RED } else { PINE },
+        );
+        c.txt(78, 25, w - 98, title, 20, true, INK);
+        c.round(0, h - 72, w, 1, 0, FAINT);
         return;
     }
     let accent = match kind {
@@ -198,6 +220,17 @@ pub(crate) fn previews(path: &std::path::Path) -> anyhow::Result<()> {
         } else {
             "Dialogue-clair.png"
         }))?;
+        let mut alert = Canvas::new(520, 278, 1.);
+        alert.dark = dark;
+        panel(&mut alert, "Supprimer définitivement ?", Kind::Purge, false);
+        alert.wrap(24,80,472,"3 notes sélectionnées\n\nSuppression irréversible de la base locale. Les sous-pages non sélectionnées restent dans la corbeille. Les réunions et fichiers sont conservés.",15,INK);
+        alert.button("cancel", [256, 222, 116, 38], "Annuler", 0);
+        alert.button("ok", [382, 222, 116, 38], "Supprimer", 3);
+        alert.png(&path.join(if dark {
+            "Alerte-sombre.png"
+        } else {
+            "Alerte-claire.png"
+        }))?;
         for details in [false, true] {
             let h = if details { 312 } else { 248 };
             let mut c = Canvas::new(520, h, 1.);
@@ -246,6 +279,12 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
         let mut rc: RECT = zeroed();
         GetWindowRect(owner, &mut rc);
         let w = px(if multi { 680 } else { 536 });
+        let plain = readonly && !kind.recording();
+        let measured = if readonly {
+            Canvas::new(16, 16, k).measure(438, value, 15)
+        } else {
+            0
+        };
         let h = px(if multi {
             492
         } else if kind.recording() {
@@ -255,10 +294,8 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
                 let mut scratch = Canvas::new(16, 16, k);
                 286 + (scratch.measure(422, value, 15) + 36).clamp(64, 150)
             }
-        } else if kind == Kind::Purge {
-            366
         } else if readonly {
-            312
+            218 + measured.clamp(38, 225)
         } else {
             246
         });
@@ -336,9 +373,9 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
         let field = child(
             "EDIT",
             &normalized,
-            px(35),
+            px(if plain { 24 } else { 35 }),
             px(if kind.recording() { 188 } else { 79 }),
-            w - px(70),
+            w - px(if plain { 48 } else { 70 }),
             if kind.recording() {
                 (h - px(272)).max(1)
             } else if multi || readonly {
@@ -348,7 +385,14 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
             },
             WS_TABSTOP
                 | if readonly {
-                    ES_READONLY as u32 | ES_MULTILINE as u32 | WS_VSCROLL | ES_AUTOVSCROLL as u32
+                    ES_READONLY as u32
+                        | ES_MULTILINE as u32
+                        | if measured > if plain { 225 } else { 115 } {
+                            WS_VSCROLL
+                        } else {
+                            0
+                        }
+                        | ES_AUTOVSCROLL as u32
                 } else if multi {
                     ES_MULTILINE as u32 | ES_AUTOVSCROLL as u32 | WS_VSCROLL | ES_WANTRETURN as u32
                 } else {
@@ -470,7 +514,14 @@ pub(super) unsafe extern "system" fn askproc(h: HWND, m: u32, w: WPARAM, l: LPAR
     match m {
         WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC => {
             let dc = w as HDC;
-            let bg = rgb(theme::surface(PAPER, dark));
+            let bg = rgb(theme::surface(
+                if matches!(kind, Kind::Info | Kind::Confirm | Kind::Purge) {
+                    WHITE
+                } else {
+                    PAPER
+                },
+                dark,
+            ));
             SetBkColor(dc, bg);
             SetTextColor(dc, rgb(theme::text(INK, dark)));
             SetDCBrushColor(dc, bg);

@@ -100,41 +100,8 @@ impl Studio {
                 self.save()?;
             }
             "purge-note" => {
-                let id = idx()?;
-                ensure!(
-                    self.page == Page::Trash,
-                    "Ouvre la corbeille pour supprimer une note."
-                );
-                let page = self
-                    .store
-                    .pages
-                    .get(id)
-                    .filter(|p| p.trashed)
-                    .context("Note absente de la corbeille.")?;
-                ensure!(
-                    self.record_doc != Some(id) && self.processing_doc != Some(id),
-                    "Cette note est en cours de traitement."
-                );
-                let children = if self.store.pages.iter().any(|p| p.parent == Some(id)) {
-                    " Les sous-pages resteront dans la corbeille."
-                } else {
-                    ""
-                };
-                let name = page.display_name().replace(['\r', '\n'], " ");
-                let warning=format!("« {name} »\n\nLa note sera retirée de la base de données. Cette action est irréversible.{children} Les réunions et leurs enregistrements sont conservés.");
-                if host::confirm_purge(h, &warning) {
-                    self.store.purge_note(&self.root, id)?;
-                    self.desktop.forget_page(id);
-                    let remap = |i: usize| if i > id { i - 1 } else { i };
-                    self.doc = if self.doc == id { 0 } else { remap(self.doc) };
-                    self.record_doc = self.record_doc.map(remap);
-                    self.processing_doc = self.processing_doc.map(remap);
-                    self.pending_edit = None;
-                    self.key_focus.clear();
-                    self.hover.clear();
-                    self.hits.clear();
-                    self.status = "Note supprimée définitivement".into();
-                }
+                ensure!(self.page == Page::Trash, "Ouvre la corbeille.");
+                self.confirm_purge(&[idx()?])?;
             }
             "untrash" => {
                 let i = idx()?;

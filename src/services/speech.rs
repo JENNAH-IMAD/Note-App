@@ -621,6 +621,19 @@ impl Recognizer<'_> {
         source: &mut File,
         base: u64,
         parts: &[Part],
+        publish: impl FnMut(usize, Vec<Cue>),
+    ) -> Result<()> {
+        self.batch_inputs(
+            parts,
+            |_, p| read_block(source, base, p.from, p.to),
+            publish,
+        )
+    }
+
+    fn batch_inputs(
+        &self,
+        parts: &[Part],
+        mut load: impl FnMut(usize, &Part) -> Result<Vec<u8>>,
         mut publish: impl FnMut(usize, Vec<Cue>),
     ) -> Result<()> {
         check(self.cancel)?;
@@ -646,9 +659,9 @@ impl Recognizer<'_> {
             cmd.arg("--prompt").arg(&self.dictionary.prompt);
         }
         let mut files = Vec::<Option<PathBuf>>::new();
-        for part in parts {
+        for (index, part) in parts.iter().enumerate() {
             check(self.cancel)?;
-            let mut data = read_block(source, base, part.from, part.to)?;
+            let mut data = load(index, part)?;
             let core_start = ((part.first - part.from) * BYTES_MS) as usize;
             let core_end = ((part.last - part.from) * BYTES_MS) as usize;
             // Bypass true silence before sending any text prompt to the model.
@@ -656,7 +669,7 @@ impl Recognizer<'_> {
                 files.push(None);
                 continue;
             }
-            let id = format!("part-{}", part.first);
+            let id = format!("part-{index}-{}", part.first);
             let name = format!("{id}.wav");
             write_clip(&self.dir.join(&name), &mut data)?;
             cmd.arg("-f").arg(name).arg("-of").arg(&id);
@@ -918,20 +931,72 @@ pub fn live_capture(
     glossary: &str,
     cancel: &AtomicBool,
 ) -> Result<String> {
-    let read =
-        |path: &Path| transcribe_live(path, begin, end, whisper, model, language, glossary, cancel);
-    if split {
-        let mic = wav.with_extension("micro.wav");
-        let pc = wav.with_extension("pc.wav");
-        if mic.is_file() && pc.is_file() {
-            let mine = read(&mic);
-            check(cancel)?;
-            let others = read(&pc);
-            check(cancel)?;
-            if let (Ok(a), Ok(b)) = (mine, others) {
-                return Ok(interleave(&[("Moi", a), ("Interlocuteurs", b)]));
-            }
+    check(cancel)?;
+    ensure!(end.saturating_sub(begin) <= 120_000, "Aperçu trop long");
+    let mic = wav.with_extension("micro.wav");
+    let pc = wav.with_extension("pc.wav");
+    if split && mic.is_file() && pc.is_file() {
+        if let Ok(text) = paired_preview(
+            [&mic, &pc],
+            begin,
+            end,
+            whisper,
+            model,
+            language,
+            glossary,
+            cancel,
+        ) {
+            return Ok(text);
+        }
+        check(cancel)?;
+    }
+    transcribe_live(wav, begin, end, whisper, model, language, glossary, cancel)
+}
+
+/// One model load for both inputs. Keep channel boundaries through decoding and
+/// overlap removal, even when both channels have a cue at the same timestamp.
+#[allow(clippy::too_many_arguments)]
+fn paired_preview(
+    paths: [&Path; 2],
+    begin: u64,
+    end: u64,
+    whisper: &Path,
+    model: &Path,
+    language: &str,
+    glossary: &str,
+    cancel: &AtomicBool,
+) -> Result<String> {
+    let scratch = tempfile::Builder::new().prefix("appel-pair-").tempdir()?;
+    let recognizer = Recognizer {
+        exe: whisper,
+        model,
+        language: lang(language)?,
+        dictionary: Lexicon::parse(glossary, language)?,
+        cancel,
+        dir: scratch.path(),
+        live: true,
+    };
+    let mut files = [File::open(paths[0])?, File::open(paths[1])?];
+    let mut parts = Vec::new();
+    let mut channels = Vec::new();
+    for (channel, file) in files.iter_mut().enumerate() {
+        let duration = wav_bytes(file, true)?.context("Piste PCM incomplète")? / BYTES_MS;
+        for part in windows(file, 44, begin, end.min(duration), language, cancel)? {
+            parts.push(part);
+            channels.push(channel);
         }
     }
-    read(wav)
+    let mut tracks = [Transcript::default(), Transcript::default()];
+    recognizer.batch_inputs(
+        &parts,
+        |i, p| read_block(&mut files[channels[i]], 44, p.from, p.to),
+        |i, cues| {
+            tracks[channels[i]].add(cues);
+        },
+    )?;
+    let [a, b] = tracks;
+    Ok(interleave(&[
+        ("Moi", a.finish()),
+        ("Interlocuteurs", b.finish()),
+    ]))
 }

@@ -198,23 +198,31 @@ pub fn welcome() -> Vec<Document> {
 impl Store {
     // Slots are stable. Moving to the trash never reindexes pages or their children.
     /// Delete only the selected page. Its children remain recoverable from Trash.
-    pub fn purge_note(&mut self, root: &Path, id: usize) -> Result<()> {
+    pub fn purge_notes(&mut self, root: &Path, ids: &[usize]) -> Result<()> {
         ensure!(
-            self.pages.get(id).is_some_and(|p| p.trashed),
-            "Cette note n’est plus dans la corbeille."
+            !ids.is_empty()
+                && ids.windows(2).all(|p| p[0] < p[1])
+                && ids
+                    .iter()
+                    .all(|&id| self.pages.get(id).is_some_and(|p| p.trashed)),
+            "Sélection de corbeille incorrecte."
         );
         let previous = self.pages.clone();
-        self.pages.remove(id);
-        for p in &mut self.pages {
-            match p.parent {
-                Some(i) if i == id => {
-                    p.parent = None;
-                    p.trashed = true;
+        let mut pos = 0;
+        self.pages.retain_mut(|p| {
+            let remove = ids.binary_search(&pos).is_ok();
+            pos += 1;
+            if let Some(parent) = p.parent {
+                match ids.binary_search(&parent) {
+                    Ok(_) => {
+                        p.parent = None;
+                        p.trashed = true;
+                    }
+                    Err(count) => p.parent = Some(parent - count),
                 }
-                Some(i) if i > id => p.parent = Some(i - 1),
-                _ => (),
             }
-        }
+            !remove
+        });
         if let Err(error) = self.save(root) {
             self.pages = previous;
             return Err(error);
@@ -419,10 +427,10 @@ fn purge_note_survives_reload_and_preserves_links() -> Result<()> {
     let other = store.new_page(None);
     store.new_page(Some(other));
     store.save(root)?;
-    assert!(store.purge_note(root, id).is_err());
+    assert!(store.purge_notes(root, &[id]).is_err());
     store.pages[id].trashed = true;
     store.save(root)?;
-    store.purge_note(root, id)?;
+    store.purge_notes(root, &[id])?;
     let saved = Store::load(root)?;
     assert_eq!(saved.pages.len(), 4);
     assert!(saved.pages[0].trashed && saved.pages[0].parent.is_none());
@@ -441,9 +449,9 @@ fn purge_last_page_rolls_back_on_failure() -> Result<()> {
     s.new_page(None);
     s.pages[0].trashed = true;
     s.save(dir.path())?;
-    assert!(s.purge_note(&dir.path().join("studio.db"), 0).is_err());
+    assert!(s.purge_notes(&dir.path().join("studio.db"), &[0]).is_err());
     assert!(s.pages[0].trashed);
-    s.purge_note(dir.path(), 0)?;
+    s.purge_notes(dir.path(), &[0])?;
     assert!(Store::load(dir.path())?.pages.is_empty());
     Ok(())
 }

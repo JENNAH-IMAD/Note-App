@@ -1,8 +1,10 @@
+mod bulk;
 use super::*;
 pub(crate) mod commands;
 pub(crate) mod desktop;
 mod documents;
 pub(crate) mod jobs;
+pub(crate) mod mobile;
 mod observer;
 mod planning;
 mod player;

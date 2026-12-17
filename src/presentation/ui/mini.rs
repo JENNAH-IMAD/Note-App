@@ -20,11 +20,88 @@ fn footer(c: &mut Canvas, id: &str, x: i32, symbol: &'static str, label: &str) {
     c.mid([x + 40, 221, 115, 37], label, 14, true, INK);
 }
 impl Studio {
+    fn draw_island(&self, c: &mut Canvas, paused: bool, starting: bool) {
+        c.dark = true;
+        let mid = c.h / 2;
+        let wide = c.w >= 285;
+        c.round(0, 0, c.w, c.h, 0, 0x353537);
+        c.round(1, 1, c.w - 2, c.h - 2, mid - 1, 0x080809);
+        let left = if wide { 24 } else { c.w / 2 - 46 };
+        self.capture_light(c, left, mid);
+        let time = if starting {
+            "···".to_string()
+        } else {
+            clock(self.elapsed() as f64)
+        };
+        c.mid([left + 10, 0, 52, c.h], &time, 14, true, ON_ACCENT);
+        for (i, level) in self.meter[30..].iter().enumerate() {
+            let height = if paused || starting {
+                4
+            } else {
+                4 + ((*level).clamp(0, 100) / 12) * 2
+            };
+            c.round(
+                left + 68 + i as i32 * 4,
+                mid - height / 2,
+                2,
+                height,
+                1,
+                if paused { 0xffbd5e } else { 0xff5368 },
+            );
+        }
+        if !wide {
+            c.hit("more", [0, 0, c.w, c.h]);
+            return;
+        }
+        for (id, x, icon) in [
+            ("pause", 144, if paused { "play" } else { "pause" }),
+            ("record", 184, ""),
+            ("open", 224, "out"),
+            ("more", 260, "down"),
+        ] {
+            let hot = c.hit(id, [x - 18, mid - 19, 36, 38]);
+            if id == "record" {
+                c.round(
+                    x - 16,
+                    mid - 16,
+                    32,
+                    32,
+                    16,
+                    if hot { 0xff485a } else { 0x571921 },
+                );
+                c.round(
+                    x - 5,
+                    mid - 5,
+                    10,
+                    10,
+                    2,
+                    if hot { ON_ACCENT } else { 0xff5368 },
+                );
+            } else {
+                if hot || id == "pause" {
+                    c.round(
+                        x - 16,
+                        mid - 16,
+                        32,
+                        32,
+                        16,
+                        if hot { 0x48484c } else { 0x252528 },
+                    );
+                }
+                c.symbol(icon, [x, mid], 18, ON_ACCENT);
+            }
+        }
+    }
+
     pub(crate) fn draw_mini(&mut self, c: &mut Canvas) {
         let rec = self.rec.is_some();
         let starting = self.rec.as_ref().is_some_and(|r| !r.started.load(Relaxed));
         let paused = self.rec.as_ref().is_some_and(|r| r.paused.load(Relaxed));
         let muted = !self.mic || self.rec.as_ref().is_some_and(|r| r.muted.load(Relaxed));
+        if rec && !self.expanded && c.h <= 57 {
+            self.draw_island(c, paused, starting);
+            return;
+        }
         c.dark = self.store.prefs.dark;
         c.round(0, 0, c.w, c.h, 0, if c.dark { 0x494949 } else { 0xd5d5d2 });
         c.round(1, 1, c.w - 2, c.h - 2, 13, WHITE);

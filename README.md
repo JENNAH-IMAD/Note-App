@@ -1,4 +1,6 @@
-# Appel Studio 1.2.1 • Windows x64
+# Appel Studio 1.2.1 • Windows x64 et navigateur
+
+[Installer l’interface mobile et relier un téléphone au PC](docs/MOBILE.md)
 
 Consulte le [bilan des sept phases](docs/LIVRAISON.md) et l’[audit initial](docs/AUDIT.md). Ferme l’ancienne instance avant le premier lancement et conserve une copie de ton dossier de données.
 
@@ -19,6 +21,11 @@ Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions
 3. **Arrêt** suspend la capture pendant la saisie du titre. Valide pour enregistrer et ouvrir le Studio. Annuler rétablit l’état précédent.
 4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
 5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.
+
+Dès le démarrage, le Studio ou Mini Studio laisse place à une capsule noire en haut de l’écran. Survole le chrono pour afficher la pause, l’arrêt, le retour au Studio et le chevron du panneau détaillé. Un clic sur la capsule compacte ouvre aussi le panneau. Échap revient au Studio.
+
+![Capsule de capture](docs/images/barre.png)
+![Commandes au survol](docs/images/commandes.png)
 
 Le point rouge et son halo animé indiquent une capture active. En pause, le symbole de pause devient fixe. Pendant le démarrage et la finalisation, le point est gris.
 
@@ -98,6 +105,12 @@ Laisse Appel Studio ou Mini Studio ouvert pour voir le rappel Windows à l’heu
 Ouvre les réglages du bloc de réunion et clique sur **Tester les sources** pour vérifier le microphone, la sortie du PC, l’écriture d’un WAV temporaire de silence et la disponibilité de FFmpeg. Le test ne prélève aucun échantillon audio. Vérifie le périphérique par défaut et les autorisations du micro dans Windows en cas d’erreur.
 
 Pour démarrer, active au moins une source et confirme la sélection dans la fenêtre Windows. Si une seule source est disponible, la confirmation précise laquelle sera utilisée. Sans FFmpeg, l’application propose l’audio seul. La réunion est sauvegardée avant la transcription. Si les moteurs audio manquent, prépare-les dans Paramètres puis ouvre la réunion pour la transcrire. **Dossier des médias** permet de retrouver le fichier.
+
+## Actions groupées
+
+Dans les notes, les réunions, la corbeille et les vues liste, tableau et horaire des tâches, coche les lignes ou utilise **Ctrl+A**. Vérifie le compteur et les filtres avant de valider. **Échap** annule la sélection et **Suppr** demande confirmation. La suppression définitive dans la corbeille retire les notes sélectionnées de la bibliothèque active. Les sauvegardes déjà exportées restent inchangées.
+
+![Confirmation de suppression](docs/images/alerte.png)
 
 ## Fenêtre et Mini Studio
 

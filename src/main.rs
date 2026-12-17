@@ -75,6 +75,7 @@ enum Planner {
 struct Studio {
     deck: media::player::Deck,
     desktop: application::desktop::Workspace,
+    link: Option<application::mobile::Link>,
     transcript_view: bool,
     expanded_note: bool,
     processing_doc: Option<usize>,
@@ -93,6 +94,7 @@ struct Studio {
     list_bounds: (i32, i32),
     compact: bool,
 
+    picked: std::collections::BTreeSet<(usize, usize)>,
     task_filter: usize,
     task_sort: usize,
     main: HWND,
@@ -139,6 +141,7 @@ struct Studio {
     history: Vec<Vec<edit::Clip>>,
     redo: Vec<Vec<edit::Clip>>,
     pulse_frame: usize,
+    island_step: usize,
     meter: Vec<i32>,
     file: PathBuf,
     job_index: usize,
@@ -230,6 +233,7 @@ fn run() -> Result<()> {
     let mut s = Studio {
         deck: Default::default(),
         desktop: Default::default(),
+        link: None,
         transcript_view: false,
         expanded_note: false,
         processing_doc: None,
@@ -267,6 +271,7 @@ fn run() -> Result<()> {
         detail: None,
         calendar_day: Local::now().date_naive(),
         alarm_check: 0,
+        picked: Default::default(),
         task_filter: 0,
         task_sort: 0,
         index: 0,
@@ -295,6 +300,7 @@ fn run() -> Result<()> {
         history: vec![],
         redo: vec![],
         pulse_frame: 0,
+        island_step: 0,
         meter: vec![0; 37],
         file: PathBuf::new(),
         job_index: 0,
@@ -495,6 +501,24 @@ fn run() -> Result<()> {
                 s.pulse_frame = 5;
                 for paused in [false, true] {
                     ctrl.paused.store(paused, Relaxed);
+                    s.expanded = false;
+                    s.island_step = 0;
+                    for (i, v) in [20, 48, 94, 30, 67, 51, 23].iter().enumerate() {
+                        s.meter[30 + i] = *v;
+                    }
+                    let mut strip = Canvas::new(260, 72, 2.);
+                    s.draw_mini(&mut strip);
+                    strip.png(&p.join(if paused {
+                        "Barre-pause.png"
+                    } else {
+                        "Barre-direct.png"
+                    }))?;
+                    if !paused {
+                        let mut wide = Canvas::new(572, 112, 2.);
+                        s.draw_mini(&mut wide);
+                        wide.png(&p.join("Barre-commandes.png"))?;
+                    }
+                    s.expanded = true;
                     let mut state = Canvas::new(390, 276, 1.);
                     s.draw_mini(&mut state);
                     state.png(&p.join(if paused {
@@ -750,6 +774,22 @@ fn run() -> Result<()> {
             s.draw(&mut canvas);
             canvas.png(&p.join(format!("{name}.png")))?;
         }
+        s.planner = Planner::List;
+        s.task_filter = 0;
+        s.detail = None;
+        s.store.personal.add_task("Préparer le suivi", "", "")?;
+        for (page, name) in [
+            (Page::Tasks, "Lot-taches"),
+            (Page::Pages, "Lot-notes"),
+            (Page::Home, "Lot-reunions"),
+        ] {
+            s.page = page;
+            s.act("bulk:all")?;
+            let mut canvas = Canvas::new(930, 650, 1.);
+            s.draw(&mut canvas);
+            canvas.png(&p.join(format!("{name}.png")))?;
+            s.picked.clear();
+        }
         s.page = Page::Trash;
         for p in &mut s.store.pages {
             p.trashed = true;
@@ -759,6 +799,13 @@ fn run() -> Result<()> {
             let mut c = Canvas::new(width, 650, 1.);
             s.draw(&mut c);
             c.png(&p.join(format!("Corbeille-{width}.png")))?;
+            if dark {
+                s.act("bulk:pick:0:0")?;
+                let mut pick = Canvas::new(width, 650, 1.);
+                s.draw(&mut pick);
+                pick.png(&p.join("Lot-corbeille.png"))?;
+                s.picked.clear();
+            }
         }
         s.store.prefs.dark = false;
         s.store = Store::empty_library();
