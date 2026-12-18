@@ -1,22 +1,75 @@
-# Appel Studio 1.2.1 • Windows x64 et navigateur
+# Appel Studio 1.2.1
 
-[Installer l’interface mobile et relier un téléphone au PC](docs/MOBILE.md)
+Appel Studio enregistre tes réunions, les transcrit en français, anglais, arabe et darija, puis en tire des notes et des tâches. Tout le traitement reste sur l’appareil : pas de compte, pas d’abonnement, pas de cloud.
 
-Consulte le [bilan des sept phases](docs/LIVRAISON.md) et l’[audit initial](docs/AUDIT.md). Ferme l’ancienne instance avant le premier lancement et conserve une copie de ton dossier de données.
+| Partie | Dossier | Technologies |
+| --- | --- | --- |
+| Application Windows x64 | `src/` | Rust, API Win32, rendu GDI, SQLite, Whisper.cpp, FFmpeg, Ollama |
+| Application mobile Android et iPhone | `mobile/app/` | Flutter, Whisper sur le téléphone (whisper.cpp), synthèse vocale |
+| Site de présentation | `web/`, construit dans `site/` | Vite, React, TypeScript, Motion, GSAP ScrollTrigger, Lenis |
+
+Le PC et le téléphone sont **indépendants** : chacun garde ses enregistrements, transcrit en local et n’a pas besoin de l’autre.
 
 ![Accueil sur données fictives](docs/images/accueil.png)
 
-![Validation des engagements sur données fictives](docs/images/validation.png)
+## Installer
 
-Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions et la planification des tâches sur Windows. Les notes et les rappels fonctionnent sans modèle d’IA.
+- **Windows** : lance `Appel-Studio-1.2.1-Setup.exe` (dossier `dist/` après compilation, ou page de téléchargement du site). Le binaire n’est pas signé : Windows peut demander une confirmation.
+- **Android** : installe `AppelStudio.apk` (ARM 32 et 64 bits, Android 7 ou plus récent). Autorise l’installation depuis cette source si Android le demande.
+- **iPhone** : iOS 15.6 ou plus récent. La compilation demande un Mac avec Xcode, ou la CI `.github/workflows/mobile-ios.yml`.
+
+Ferme l’ancienne instance avant le premier lancement et garde une copie de ton dossier de données.
+
+## Sur le téléphone
+
+- **Enregistrer** une réunion vocale ou avec partage d’écran, mettre en pause, reprendre, arrêter.
+- **Transcrire sur le téléphone** avec Whisper : modèle *Rapide* (60 Mo) ou *Précis* (190 Mo), téléchargé une fois puis vérifié par SHA-256. Ensuite tout marche hors connexion. Points clés, copie, partage et création de note à partir du texte.
+- **Parler à Appel Studio** : « lance une réunion avec partage d’écran », « note : rappeler Sara », « tâche : envoyer le devis demain », « qu’est-ce que j’ai aujourd’hui ? ». Réponses à l’écrit et à voix haute, mode mains libres. L’assistant suit des règles sur le téléphone : il n’utilise pas de modèle de langage en ligne.
+
+## Documentation
+
+- [Transcription multilingue et moteurs](docs/STT.md)
+- [Bilan de livraison](docs/LIVRAISON.md) et [audit initial](docs/AUDIT.md)
+- [Application mobile](mobile/app/README.md)
+
+## Compiler
+
+Windows x64, Rust stable MSVC, outils de compilation Visual Studio et SDK Windows :
+
+    cargo test --release --locked
+    cargo build --release --locked
+    target\release\AppelStudio.exe --preview previews
+    powershell -ExecutionPolicy Bypass -File scripts\verify.ps1
+
+`--preview` produit des rendus PNG de démonstration sur données fictives. Avec Inno Setup 6 installé, `ISCC.exe scripts\appel.iss` produit l’installateur dans `dist/`.
+
+Mobile (Flutter 3.50 ou plus récent) :
+
+    cd mobile\app
+    flutter test
+    powershell -ExecutionPolicy Bypass -File ..\..\scripts\mobile.ps1
+
+Site :
+
+    powershell -ExecutionPolicy Bypass -File scripts\site.ps1
+    cd web
+    npm ci
+    npm run build
+    npm run preview
+
+`site.ps1` copie l’installateur et l’APK dans `web/public/downloads`. Le site construit (`site/`) se sert en HTTP : il ne s’ouvre pas en double-clic depuis le disque.
+
+# Guide de l’application Windows
 
 ## Démarrer une réunion
+
+![Validation des engagements sur données fictives](docs/images/validation.png)
 
 ![Mini Studio en mode sombre](docs/images/mini.png)
 
 ![Confirmation de capture](docs/images/confirmation.png)
 
-1. Dans Mini Studio, active **Microphone** pour ta voix, **Son du PC** pour ce que tu entends et **Vidéo de l’écran principal** pour filmer l’écran principal. Le bleu indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
+1. Dans Mini Studio, active **Microphone** pour ta voix, **Son du PC** pour ce que tu entends et **Vidéo de l’écran principal** pour filmer l’écran principal. Le violet indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
 2. Préviens les participants puis clique sur **Enregistrer**. Relis les sources disponibles et les éventuels avertissements. Clique sur **Démarrer** pour confirmer. **Annuler**, **Échap** et la croix ferment la demande sans lancer de capture. Si un moteur manque, prépare-le dans Réglages avant une réunion importante.
 3. **Arrêt** suspend la capture pendant la saisie du titre. Valide pour enregistrer et ouvrir le Studio. Annuler rétablit l’état précédent.
 4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
@@ -53,7 +106,7 @@ Une bibliothèque neuve démarre en Mini Studio sombre. Depuis le Studio, utilis
 
 - Clique sur **Nouvelle réunion** pour ouvrir une page datée. Le titre, la date, l’heure, le nom de la réunion et les participants sont modifiables. Les noms sont conservés localement et aucune invitation n’est envoyée.
 - Écris directement dans **Notes**. **Entrée** crée une ligne et **Ctrl + Entrée** termine la saisie. **Créer un plan** ajoute un ordre du jour, les points abordés, les décisions et les prochaines étapes.
-- **Micro**, **Son du PC** et **Écran** sont directement accessibles au-dessus des notes. Le bleu indique une source active. **Tester** vérifie les périphériques, l’écriture WAV et la présence de FFmpeg sans enregistrer la réunion. **Enregistrer** lance la confirmation. Pendant la capture, tu peux couper le micro, suspendre ou arrêter. Les autres sources restent fixes jusqu’à l’arrêt.
+- **Micro**, **Son du PC** et **Écran** sont directement accessibles au-dessus des notes. Le violet indique une source active. **Tester** vérifie les périphériques, l’écriture WAV et la présence de FFmpeg sans enregistrer la réunion. **Enregistrer** lance la confirmation. Pendant la capture, tu peux couper le micro, suspendre ou arrêter. Les autres sources restent fixes jusqu’à l’arrêt.
 - **Transcription** affiche le texte de la dernière capture de cette page. Les enregistrements liés apparaissent sous les notes. Si aucun enregistrement n’est lié, la liste affiche les dernières captures de toute la bibliothèque.
 - **Mes notes** permet d’ouvrir, de dupliquer, de mettre en favori ou de déplacer une page à la corbeille. Les titres, les listes et les notes restent modifiables dans la page.
 
@@ -90,7 +143,7 @@ Le Studio fonctionne sur cet ordinateur. Il ne se connecte à aucun espace Notio
 
 Dans **Mes tâches**, utilise **Nouvelle tâche** ou **Ctrl+N** pour créer une tâche personnelle ou liée à une réunion. Le responsable et l’échéance sont facultatifs. Clique sur le nom d’une tâche dans la table ou sur sa carte dans le Kanban pour ouvrir sa fiche. Les en-têtes de la table permettent de trier les lignes. Clique sur le statut ou la priorité pour les changer, ou coche la case pour terminer une tâche.
 
-- **Priorité** permet de choisir Urgente, P1 (en premier), P2 (ensuite) ou Flexible. Le statut suit l’avancement indépendamment de la priorité. L’ancien statut Urgent est repris comme priorité.
+- **Priorité** permet de choisir Urgente, Prioritaire, Ensuite ou Flexible. Le statut suit l’avancement indépendamment de la priorité. L’ancien statut Urgent est repris comme priorité.
 - **Type de tâche** accepte une catégorie libre, par exemple Appel ou Livraison.
 - **Période de réalisation** définit le début et la fin facultative. Saisis une heure locale au format `AAAA-MM-JJ HH:MM`, par exemple `2026-12-18 14:30`. Efface le début pour retirer le créneau. L’échéance reste indépendante.
 - **Mon horaire** regroupe les tâches ouvertes par jour et heure. Pour un nouveau créneau, les rappels horaires sont activés par défaut dès 8 h le jour même, une fois par heure civile jusqu’au début prévu, y compris à la première ouverture dans cette plage. Désactive-les dans la fiche de la tâche. Pour une tâche avant 8 h, utilise une alarme ponctuelle.
@@ -112,6 +165,14 @@ Dans les notes, les réunions, la corbeille et les vues liste, tableau et horair
 
 ![Confirmation de suppression](docs/images/alerte.png)
 
+## Commandes vocales
+
+Dans Paramètres, active **Commandes vocales « Appel Studio »**. Dis « Appel Studio », puis la commande, d’une traite ou après le signal de l’île : lancer une réunion (ou avec l’écran), pause, reprendre, ajouter un repère, arrêter et enregistrer, annuler, nouvelle note. **Voir les commandes** les donne en français, anglais, arabe et darija.
+
+Le français et l’anglais sont reconnus aussitôt par Windows. L’arabe et la darija passent par Whisper Large v3, sur ce PC, dans la langue choisie pour la transcription : installe les moteurs dans Paramètres et compte quelques secondes. Une réunion lancée à la voix démarre après 3-2-1, et « annule » demande confirmation avant de supprimer une capture. Rien de ce qui est dit n’est envoyé ni conservé : l’extrait d’une commande est effacé dès qu’il est lu.
+
+Avec les moteurs installés, la voix dicte aussi : « Appel Studio, note : rappeler Sara », « tâche : envoyer le devis demain » (tâche personnelle, échéance aujourd’hui ou demain), « arrête et appelle-la Point hebdo » (arrêt et titre de la réunion), ou une question (« qu’a-t-on décidé sur le budget ? ») à laquelle Mémoire répond avec Ollama local en citant les réunions sources. La réponse n’est que du texte : elle ne déclenche aucune action, et la suppression d’une capture demande toujours confirmation. **Réponses parlées aux commandes vocales** fait lire les réponses de l’île par les voix de Windows.
+
 ## Fenêtre et Mini Studio
 
 Le bouton Mini Studio en bas du menu affiche la barre flottante à la place du Studio. Ctrl+M bascule dans les deux sens. Dans la barre, clique sur la flèche sortant du carré ou appuie sur Échap pour revenir à la fenêtre principale. Le chevron déplie les réglages. La croix quitte l’application. Arrête la capture ou termine le traitement en cours avant de quitter.
@@ -121,6 +182,8 @@ Le bouton Mini Studio en bas du menu affiche la barre flottante à la place du S
 - L'accueil donne accès aux dernières réunions et aux tâches ouvertes ou urgentes. L'exemple Studio Atlas est exclu des compteurs. Réduire le menu libère de la place pour le texte.
 - Dans Paramètres, choisis le thème clair ou sombre. Les dialogues internes suivent le thème. La confirmation de capture, les rappels, les sélecteurs de fichiers et les menus contextuels gardent le style de Windows.
 - Dans Mes tâches, le bouton du statut ouvre un menu. Le Kanban regroupe les états en trois colonnes. Modifier la tâche permet de renommer, de réattribuer ou de supprimer une tâche manuelle.
+- Dans **Mémoire IA**, **Écrire à Studio** accepte une question ou une commande. Tu peux demander ce qui a été décidé dans une réunion, lister les tâches en retard ou dicter une action avec une échéance. Les commandes écrites qui modifient la bibliothèque ou contrôlent la capture demandent une confirmation.
+- **Continuer le fil** permet un suivi comme « Et pour Karim ? » sur les réunions citées dans l’échange précédent. À la voix, commence une relance par « Et… ». **Autre sujet** recherche dans toute la bibliothèque. **Créer une note** sauvegarde la réponse affichée avec ses citations après confirmation.
 - Mémoire IA conserve les dix derniers échanges dans la bibliothèque. Effacer l’historique les retire de la vue active.
 - Avant de revenir à une ancienne version, sauvegarde le dossier de données. Un ancien exécutable, même numéroté 1.2.1, peut ignorer les nouvelles propriétés et les perdre en sauvegardant.
 
@@ -137,7 +200,7 @@ Historique des briefs conserve jusqu’à dix versions précédentes par réunio
 
 ## Premier appel
 
-1. Extraire le ZIP dans un dossier local. Ouvrir AppelStudio.exe. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
+1. Installer avec `Appel-Studio-1.2.1-Setup.exe`, puis ouvrir Appel Studio. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
 2. À la première utilisation, ouvrir Accueil. Si Mini Studio est déjà activé, utiliser le chevron puis Ouvrir Studio. Un exemple fictif permet de découvrir les pages.
 3. Choisir Préparer les modèles sur l’accueil ou dans Paramètres. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
 4. Dans **Paramètres → Transcription audio**, choisir **Mix Maroc** pour les alternances darija et français, **Darija** si la conversation est principalement marocaine ou **Auto · mixte** pour les autres langues. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
@@ -160,15 +223,7 @@ Il n’y a pas de séparation automatique fiable des voix. Une personne citée p
 
 Avant une réunion importante, faire un essai de deux minutes avec micro et son du PC. Inclure une négation, une date corrigée, des noms propres et une alternance darija, français et anglais. Comparer le texte à l’écoute puis vérifier le délai du brief. Les tests automatisés utilisent des données fictives. Ils ne mesurent pas le taux d’erreur vocal et ne téléchargent aucun modèle.
 
-## Compilation des sources
-
-Sous Windows x64 avec Rust stable MSVC, outils de compilation Visual Studio et SDK Windows, depuis le dossier contenant Cargo.toml
-
-    cargo test --release --locked
-    cargo build --release --locked
-    target\release\AppelStudio.exe --preview previews
-
-Le dernier appel produit des rendus PNG de démonstration dans le dossier choisi, sans ouvrir de réunion personnelle.
+## Détails techniques
 
 ### Bibliothèque SQLite
 

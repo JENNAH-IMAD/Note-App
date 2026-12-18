@@ -1,6 +1,8 @@
 /target/
 /dist/
 /*.exe
+/*.apk
+*.jks
 /*.zip
 /previews/
 *.pdb
@@ -27,3 +29,11 @@ audio-result.txt
 *.p12
 *.pem
 *.key
+
+# Site : fichiers à télécharger copiés par scripts/site.ps1
+/site/
+/web/node_modules/
+/web/public/downloads/
+
+# Réglages personnels de l’éditeur
+/.vscode/
