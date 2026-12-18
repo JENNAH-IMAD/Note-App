@@ -60,6 +60,15 @@ impl Studio {
         })
     }
     pub(crate) fn transcribe(&mut self, path: PathBuf, chain: bool) {
+        self.transcribe_with(path, chain, speech::optional::Engine::Whisper);
+    }
+
+    pub(super) fn transcribe_with(
+        &mut self,
+        path: PathBuf,
+        chain: bool,
+        engine: speech::optional::Engine,
+    ) {
         let p = self.store.prefs.clone();
         let mut tracks: Vec<_> = self
             .m()
@@ -76,34 +85,45 @@ impl Studio {
         self.page = Page::Home;
         self.tab = 1;
         self.job(move |tx, c| {
-            let (exe, model, ff) = engines::ensure_audio(&mut |s| note(&tx, s), &c)?;
+            let mut report = |s: &str| note(&tx, s);
+            let (whisper, ff) = if engine == speech::optional::Engine::Whisper {
+                let (exe, model, ff) = engines::ensure_audio(&mut report, &c)?;
+                (Some((exe, model)), ff)
+            } else {
+                (None, engines::ensure_ffmpeg(&mut report, &c)?)
+            };
             let mut rows = Vec::new();
             for (path, speaker) in tracks {
-                let result = speech::transcribe(
-                    &path,
-                    &exe,
-                    &model,
-                    &ff,
-                    &p.speech,
-                    &p.glossary,
-                    p.mode == "quality",
-                    &mut |i, n, s| {
-                        let label = if speaker.is_empty() {
-                            "Transcription"
-                        } else {
-                            &speaker
-                        };
-                        note(&tx, &format!("{label} · {i} / {n}"));
-                        if !s.is_empty() {
-                            let _ = tx.send(Event::Partial(if speaker.is_empty() {
-                                s.into()
+                note(&tx, engine.label());
+                let result = if let Some((exe, model)) = &whisper {
+                    speech::transcribe(
+                        &path,
+                        exe,
+                        model,
+                        &ff,
+                        &p.speech,
+                        &p.glossary,
+                        p.mode == "quality",
+                        &mut |i, n, s| {
+                            let label = if speaker.is_empty() {
+                                "Transcription"
                             } else {
-                                format!("{speaker} · {s}")
-                            }));
-                        }
-                    },
-                    &c,
-                );
+                                &speaker
+                            };
+                            note(&tx, &format!("{label} · {i} / {n}"));
+                            if !s.is_empty() {
+                                let _ = tx.send(Event::Partial(if speaker.is_empty() {
+                                    s.into()
+                                } else {
+                                    format!("{speaker} · {s}")
+                                }));
+                            }
+                        },
+                        &c,
+                    )
+                } else {
+                    speech::optional::transcribe(engine, &path, &ff, &p.speech, &p.glossary, &c)
+                };
                 match result {
                     Ok(mut parts) => {
                         for part in &mut parts {
@@ -137,6 +157,26 @@ impl Studio {
         });
         let stay = session == Some(self.doc) && self.page == Page::Document;
         self.processing_doc = None;
+        // A discarded capture leaves nothing behind: no meeting, no file to recover.
+        // The video recorder writes its own .wav and .mp4 next to the base name.
+        if std::mem::take(&mut self.record_discard) {
+            let mut files = ["wav", "micro.wav", "pc.wav", "mp4"]
+                .map(|ext| self.file.with_extension(ext))
+                .to_vec();
+            if let Ok(Done::Recorded(path)) = &res {
+                files.push(path.clone());
+            }
+            files.extend(self.pending_items.drain(..).filter_map(|e| e.file));
+            for file in files {
+                let _ = fs::remove_file(file);
+            }
+            self.record_title = None;
+            self.live.clear();
+            self.live_transcript.clear();
+            self.notify("Enregistrement supprimé · rien n’a été sauvegardé", 2);
+            self.track_view();
+            return Ok(());
+        }
         if let Err(e) = &res {
             if self
                 .store
@@ -234,12 +274,15 @@ impl Studio {
                     unsafe { host::switch_view(self, false) }
                 }
                 if engines::local_audio().is_some() {
+                    self.notify(format!("Enregistrement sauvegardé · {name}"), 1);
                     self.processing_doc = session;
                     self.transcribe(self.file.clone(), true)
                 } else {
                     self.tab = 1;
-                    self.status =
-                        "Enregistrement sauvegardé · Prépare les modèles pour transcrire.".into();
+                    self.notify(
+                        "Enregistrement sauvegardé · Prépare les modèles pour transcrire.",
+                        1,
+                    );
                 }
             }
             Done::Text(rows, chain) => {
@@ -253,7 +296,7 @@ impl Studio {
                 self.page = Page::Home;
                 self.tab = 1;
                 self.live.clear();
-                self.status = "Transcription enregistrée".into();
+                self.notify("Transcription prête", 1);
                 self.save()?;
                 if chain {
                     self.processing_doc = session;
@@ -269,19 +312,13 @@ impl Studio {
                 self.tab = 0;
                 self.scroll = 0;
                 self.save()?;
-                self.status = "Compte rendu enregistré".into()
+                self.notify("Compte rendu prêt", 1)
             }
             Done::Answer(a) => {
-                self.exchanges.insert(0, a.clone());
-                self.exchanges.truncate(10);
-                self.store.messages.clone_from(&self.exchanges);
-                self.save()?;
-                self.show_exchange(a);
-                self.page = Page::Memory;
-                self.scroll = 0;
-                self.status = "Réponse prête".into()
+                let spoken = std::mem::take(&mut self.voice_asked);
+                self.remember_answer(a, spoken)?;
             }
-            Done::Ok(t) => self.status = t,
+            Done::Ok(t) => self.notify(t, 1),
         }
         if stay {
             self.page = Page::Document;
@@ -406,6 +443,18 @@ impl Studio {
                 }
             }
         }
+        if self.countdown.is_some() {
+            self.countdown_tick();
+            changed = true;
+        }
+        if self.rec.is_some() {
+            self.capture_limits();
+        }
+        if self.busy && self.rec.is_none() {
+            // Drives the dots of the status bar capsule while a job runs.
+            self.pulse_frame = (self.pulse_frame + 1) % 12;
+            changed = true;
+        }
         if !self.busy && self.installed.0 {
             if let Some(k) = self
                 .store
@@ -423,7 +472,102 @@ impl Studio {
             host::redraw(self.mini)
         }
     }
+    /// Stops the running capture and deletes it, after confirmation. The capture is
+    /// paused while the question is open, and resumes if the user changes their mind.
+    pub(crate) fn discard(&mut self) -> Result<()> {
+        if self.countdown.take().is_some() {
+            self.status = "Démarrage annulé".into();
+            return Ok(());
+        }
+        let Some(ctrl) = self.rec.clone() else {
+            return Ok(());
+        };
+        if ctrl.stop.load(Relaxed) {
+            return Ok(());
+        }
+        let owner = if unsafe { IsWindowVisible(self.main) } != 0 {
+            self.main
+        } else {
+            self.mini
+        };
+        let paused = ctrl.paused.swap(true, Relaxed);
+        if !host::confirm(
+            owner,
+            "Supprimer cet enregistrement sans le sauvegarder ?\n\nL’audio, la vidéo, les repères et les captures de cette session seront effacés définitivement.",
+        ) {
+            ctrl.paused.store(paused, Relaxed);
+            self.status = "Suppression annulée · la capture continue".into();
+            return Ok(());
+        }
+        self.record_discard = true;
+        ctrl.stop.store(true, Relaxed);
+        self.status = "Suppression de l’enregistrement…".into();
+        Ok(())
+    }
+    /// Title proposed when a capture ends: the meeting note's name, else the time.
+    fn suggested_title(&self) -> String {
+        self.record_doc
+            .and_then(|i| self.store.pages.get(i))
+            .and_then(|d| d.session.as_ref())
+            .map(|r| r.name.trim().to_owned())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| Local::now().format("Réunion · %d/%m à %Hh%M").to_string())
+    }
+    /// Shows a notification in the island style, and keeps it as the status line.
+    pub(crate) fn notify(&mut self, text: impl Into<String>, tone: u8) {
+        let text = text.into();
+        self.status.clone_from(&text);
+        self.toast = Some((text, Instant::now(), tone));
+        if !self.main.is_null() {
+            host::animate_toast(self.main);
+            host::redraw(self.mini);
+        }
+    }
+    /// Stops and saves the capture on its own, without asking for a title.
+    fn auto_stop(&mut self, why: String) {
+        let Some(ctrl) = &self.rec else { return };
+        if ctrl.stop.swap(true, Relaxed) {
+            return;
+        }
+        self.record_title = Some(self.suggested_title());
+        self.quiet_since = None;
+        self.notify(why, 0);
+    }
+    /// Silence and duration limits, checked on every status tick.
+    pub(crate) fn capture_limits(&mut self) {
+        let Some(ctrl) = &self.rec else {
+            self.quiet_since = None;
+            return;
+        };
+        if !ctrl.started.load(Relaxed) || ctrl.stop.load(Relaxed) {
+            return;
+        }
+        let p = &self.store.prefs;
+        if p.max_minutes > 0 && self.elapsed() >= p.max_minutes * 60 {
+            let why = format!(
+                "Durée maximale atteinte · {} min · sauvegarde",
+                p.max_minutes
+            );
+            return self.auto_stop(why);
+        }
+        // Paused captures are quiet on purpose; only a running capture counts.
+        if ctrl.paused.load(Relaxed) || ctrl.level.load(Relaxed) > 12 {
+            self.quiet_since = None;
+            return;
+        }
+        let since = *self.quiet_since.get_or_insert_with(Instant::now);
+        let limit = p.silence_stop;
+        if limit > 0 && since.elapsed().as_secs() >= limit * 60 {
+            self.auto_stop(format!(
+                "{limit} min de silence · capture arrêtée et sauvegardée"
+            ));
+        }
+    }
     pub(crate) fn record(&mut self, from_page: bool) -> Result<()> {
+        if self.countdown.take().is_some() {
+            self.status = "Démarrage annulé".into();
+            return Ok(());
+        }
         if let Some(ctrl) = &self.rec {
             if ctrl.stop.load(Relaxed) {
                 return Ok(());
@@ -434,13 +578,7 @@ impl Studio {
                 self.mini
             };
             let paused = ctrl.paused.swap(true, Relaxed);
-            let suggested = self
-                .record_doc
-                .and_then(|i| self.store.pages.get(i))
-                .and_then(|d| d.session.as_ref())
-                .map(|r| r.name.trim().to_owned())
-                .filter(|v| !v.is_empty())
-                .unwrap_or_else(|| Local::now().format("Réunion · %d/%m à %Hh%M").to_string());
+            let suggested = self.suggested_title();
             let title = host::input(
                 owner,
                 "Terminer la réunion · Titre de l’enregistrement",
@@ -457,18 +595,60 @@ impl Studio {
             self.status = "Finalisation du fichier…".into();
             return Ok(());
         }
-        ensure!(!self.busy, "Termine l’opération en cours.");
-        ensure!(self.pc || self.mic, "Sélectionne au moins une source.");
+        self.record_discard = false;
         let owner = if unsafe { IsWindowVisible(self.main) } != 0 {
             self.main
         } else {
             self.mini
         };
+        let Prepared {
+            mic,
+            pc,
+            encoder,
+            sources,
+            warnings,
+        } = self.prepare_capture()?;
+        let link = if from_page {
+            "Un lien vers la réunion sera ajouté à cette page.\n\n"
+        } else {
+            ""
+        };
+        let opts = self.store.prefs.clone();
+        let detail = if opts.snapshots > 0 {
+            "IMAGES AUTOMATIQUES de tout l’écran principal et OCR local activés. Les exclusions par titre sont partielles. Ferme les fenêtres confidentielles.\n\n"
+        } else {
+            ""
+        };
+        let prompt = format!("{detail}{warnings}{link}");
+        if !host::confirm_recording(owner, &sources, prompt.trim()) {
+            return Ok(());
+        }
+        self.mic = mic;
+        self.pc = pc;
+        self.video = encoder.is_some();
+        if !opts.countdown {
+            return self.begin_capture(from_page, encoder);
+        }
+        // The island counts 3-2-1 first; clicking the record button again cancels.
+        self.countdown = Some((Instant::now(), from_page, encoder));
+        self.status = "Démarrage dans 3 secondes…".into();
+        if !self.mini.is_null() {
+            unsafe {
+                host::switch_view(self, true);
+            }
+        }
+        Ok(())
+    }
+    /// Checks the sources of a new capture: those that answer, and the screen.
+    fn prepare_capture(&mut self) -> Result<Prepared> {
+        ensure!(!self.busy, "Termine l’opération en cours.");
+        ensure!(self.pc || self.mic, "Sélectionne au moins une source.");
         ensure!(
             host::free_space(&self.root) != Some(0),
             "Moins de 1 Go disponible. Libère de l’espace avant la capture."
         );
         fs::create_dir_all(self.root.join("medias")).context("Dossier médias inaccessible")?;
+        capture::use_microphone(&self.store.prefs.microphone);
         let [mic_err, pc_err] = capture::diagnose(self.mic, self.pc)?;
         let mic = self.mic && mic_err.is_none();
         let pc = self.pc && pc_err.is_none();
@@ -497,25 +677,380 @@ impl Studio {
         .filter_map(|(on, name)| on.then_some(name))
         .collect::<Vec<_>>()
         .join("  ·  ");
-        let link = if from_page {
-            "Un lien vers la réunion sera ajouté à cette page.\n\n"
-        } else {
-            ""
+        Ok(Prepared {
+            mic,
+            pc,
+            encoder,
+            sources,
+            warnings,
+        })
+    }
+    /// « Appel Studio, lance une réunion » : the capture of the button, without
+    /// its question since the voice asked. The island always counts 3-2-1, so
+    /// « annule » or a click stops a sentence heard wrong before any recording.
+    fn record_by_voice(&mut self, screen: bool) -> Result<()> {
+        if !self.mic && !self.pc {
+            self.mic = true;
+        }
+        self.video = screen;
+        self.record_discard = false;
+        let ready = self.prepare_capture()?;
+        self.mic = ready.mic;
+        self.pc = ready.pc;
+        self.video = ready.encoder.is_some();
+        let mut text = match (screen, self.video) {
+            (true, false) => "FFmpeg absent · réunion audio dans 3 s".to_owned(),
+            (true, true) => "Réunion avec l’écran dans 3 s".to_owned(),
+            _ => "Réunion dans 3 s".to_owned(),
         };
-        let opts = self.store.prefs.clone();
-        let detail = if opts.snapshots > 0 {
-            "IMAGES AUTOMATIQUES de tout l’écran principal et OCR local activés. Les exclusions par titre sont partielles. Ferme les fenêtres confidentielles.\n\n"
-        } else {
-            ""
+        text.push_str(" · « Appel Studio, annule » pour arrêter");
+        self.countdown = Some((Instant::now(), false, ready.encoder));
+        if !self.mini.is_null() {
+            unsafe {
+                host::switch_view(self, true);
+            }
+        }
+        self.notify(text, 3);
+        Ok(())
+    }
+    /// An order said after « Appel Studio ». It does what the buttons do, and
+    /// answers on the island: the Studio may be behind the meeting. A wrong
+    /// order never deletes anything: « annule » asks before removing a capture.
+    pub(crate) fn voice_order(&mut self, code: &str) -> Result<()> {
+        let ctrl = self.rec.clone().filter(|c| !c.stop.load(Relaxed));
+        let counting = self.countdown.is_some();
+        let done = match (code, ctrl) {
+            ("wait", _) => {
+                self.voice_notify("Commande entendue · je réfléchis…", 3);
+                Ok(())
+            }
+            ("unknown", _) => {
+                self.voice_notify(
+                    "Commande non comprise · « Appel Studio », puis la commande",
+                    2,
+                );
+                Ok(())
+            }
+            ("noengine", _) => {
+                self.voice_notify("Arabe et darija : installe les moteurs dans Paramètres", 2);
+                Ok(())
+            }
+            ("start" | "screen" | "save", None) if counting => {
+                self.voice_notify("La réunion démarre déjà", 3);
+                Ok(())
+            }
+            ("start" | "screen" | "save", None) => self.record_by_voice(code == "screen"),
+            ("start" | "screen", Some(_)) => {
+                self.voice_notify("Une réunion est déjà en cours", 3);
+                Ok(())
+            }
+            ("pause" | "resume", Some(ctrl)) => {
+                let pause = code == "pause";
+                ctrl.paused.store(pause, Relaxed);
+                self.voice_notify(
+                    if pause {
+                        "Pause · « Appel Studio, reprends » pour continuer"
+                    } else {
+                        "La capture reprend"
+                    },
+                    3,
+                );
+                Ok(())
+            }
+            ("marker", Some(_)) => self.act("marker:quick"),
+            ("stop" | "save", Some(ctrl)) => {
+                self.record_title = Some(self.suggested_title());
+                self.quiet_since = None;
+                ctrl.stop.store(true, Relaxed);
+                self.voice_notify("Réunion arrêtée · sauvegarde en cours", 1);
+                Ok(())
+            }
+            ("stop" | "cancel", None) if counting => {
+                self.countdown = None;
+                self.voice_notify("Démarrage annulé · rien n’a été enregistré", 2);
+                Ok(())
+            }
+            ("cancel", Some(_)) => {
+                self.reveal();
+                self.discard()
+            }
+            ("note", _) => self.act("blank"),
+            ("dictation", ctrl) => self.dictated(ctrl),
+            ("pause" | "resume" | "marker" | "stop" | "cancel", None) => {
+                self.voice_notify("Aucune réunion en cours", 3);
+                Ok(())
+            }
+            _ => Ok(()),
         };
-        let prompt = format!("{detail}{warnings}{link}");
-        if !host::confirm_recording(owner, &sources, prompt.trim()) {
+        if let Err(e) = done {
+            // The first line says what is missing; the island has no room for more.
+            let text = format!("{e:#}");
+            let line = text
+                .lines()
+                .find(|l| !l.trim().is_empty())
+                .unwrap_or("Commande impossible");
+            self.voice_notify(line.trim().to_owned(), 2);
+        }
+        Ok(())
+    }
+    /// Words the listener kept after an order. Only these four safe actions
+    /// exist: a note and a task are added (never removed), a title names the
+    /// meeting being stopped, and a question only reads the meetings.
+    fn dictated(&mut self, ctrl: Option<Arc<capture::Control>>) -> Result<()> {
+        let Some(said) = crate::platform::voice::take_dictation() else {
+            self.voice_notify("Dictée perdue · redis-la après « Appel Studio »", 2);
+            return Ok(());
+        };
+        self.apply_dictation(said, ctrl)
+    }
+    pub(super) fn apply_dictation(
+        &mut self,
+        said: crate::platform::voice::Dictation,
+        ctrl: Option<Arc<capture::Control>>,
+    ) -> Result<()> {
+        use crate::platform::voice::Dictation;
+        match said {
+            Dictation::Note(text) => {
+                let i = self.store.new_page(None);
+                let page = &mut self.store.pages[i];
+                page.title = Local::now()
+                    .format("Note vocale du %d/%m à %Hh%M")
+                    .to_string();
+                page.blocks = vec![Block {
+                    text: text.clone(),
+                    ..Default::default()
+                }];
+                page.touch();
+                self.save()?;
+                self.voice_notify(format!("Note ajoutée · {}", short(&text)), 1);
+            }
+            Dictation::Task { title, due } => {
+                self.store
+                    .personal
+                    .add_task(&title, "", due.as_deref().unwrap_or(""))?;
+                self.save()?;
+                let when = due
+                    .map(|day| format!(" · échéance {day}"))
+                    .unwrap_or_default();
+                self.voice_notify(format!("Tâche ajoutée · {}{when}", short(&title)), 1);
+            }
+            Dictation::Title(name) => match ctrl {
+                Some(ctrl) => {
+                    self.record_title = Some(name.clone());
+                    self.quiet_since = None;
+                    ctrl.stop.store(true, Relaxed);
+                    self.voice_notify(format!("Réunion arrêtée · « {} »", short(&name)), 1);
+                }
+                // Windows heard « arrête » first: the save is running, the name still fits.
+                None if self.record_title.is_some() => {
+                    self.record_title = Some(name.clone());
+                    self.voice_notify(format!("Réunion nommée « {} »", short(&name)), 1);
+                }
+                None => self.voice_notify("Aucune réunion en cours", 3),
+            },
+            Dictation::Ask(question) => {
+                let followup =
+                    crate::platform::voice::is_followup(&question) && !self.answer.is_empty();
+                if let Err(error) = self.ask_workspace(question, followup, true) {
+                    self.voice_notify(error.to_string(), 2);
+                    return Ok(());
+                }
+                self.voice_notify("Question entendue · je cherche dans tes réunions", 3);
+            }
+        }
+        Ok(())
+    }
+    /// Runs a voice order without the listener, for the tests of the Studio.
+    #[cfg(test)]
+    pub(crate) fn dictate(&mut self, said: crate::platform::voice::Dictation) -> Result<()> {
+        let ctrl = self.rec.clone().filter(|c| !c.stop.load(Relaxed));
+        self.apply_dictation(said, ctrl)
+    }
+    /// Asks the local model, with the passages as its only sources. The
+    /// answer is text for the reader: nothing in it is ever carried out.
+    pub(super) fn ask_workspace(
+        &mut self,
+        question: String,
+        followup: bool,
+        spoken: bool,
+    ) -> Result<()> {
+        ensure!(!self.busy, "Termine l’opération en cours.");
+        if !followup {
+            if let Some(heading) = crate::platform::voice::overdue_heading(&question) {
+                let personal = &self.store.personal;
+                let rows = self
+                    .store
+                    .meetings
+                    .iter()
+                    .chain([personal])
+                    .filter(|m| !m.demo)
+                    .flat_map(|m| {
+                        m.actions()
+                            .filter(|a| status(m, a) == "En retard")
+                            .map(move |a| {
+                                (
+                                    a.due.clone().unwrap_or_default(),
+                                    a.title.clone(),
+                                    if std::ptr::eq(m, personal) {
+                                        "Mes tâches".into()
+                                    } else {
+                                        m.title.clone()
+                                    },
+                                )
+                            })
+                    });
+                let mut rows: Vec<_> = rows.collect();
+                rows.sort();
+                let answer = std::iter::once(format!("{heading} {}", rows.len()))
+                    .chain(
+                        rows.into_iter()
+                            .take(20)
+                            .map(|(date, title, source)| format!("• {date} · {title} ({source})")),
+                    )
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                return self.remember_answer(
+                    Exchange {
+                        question,
+                        answer,
+                        passages: String::new(),
+                        previous_question: None,
+                    },
+                    spoken,
+                );
+            }
+        }
+        let (sources, previous) = if followup {
+            (
+                data::followup_sources(&self.store, &question, &self.passages),
+                Some(self.query.clone()),
+            )
+        } else {
+            (data::sources(&self.store, &question), None)
+        };
+        ensure!(
+            !sources.trim().is_empty(),
+            "Aucun extrait trouvé pour cette question."
+        );
+        self.voice_asked = spoken;
+        self.ask_job(question, sources, previous);
+        Ok(())
+    }
+
+    fn remember_answer(&mut self, answer: Exchange, spoken: bool) -> Result<()> {
+        self.exchanges.insert(0, answer.clone());
+        self.exchanges.truncate(10);
+        self.store.messages.clone_from(&self.exchanges);
+        self.save()?;
+        if spoken {
+            crate::platform::voice::say(&answer.answer);
+            self.reveal();
+        }
+        self.show_exchange(answer);
+        self.status = "Réponse prête".into();
+        Ok(())
+    }
+
+    pub(super) fn assistant_input(&mut self, input: &str, followup: bool) -> Result<()> {
+        use crate::platform::voice::{self, Dictation, Order};
+        if followup {
+            return self.ask_workspace(input.into(), true, false);
+        }
+        if let Some(action) = voice::dictation(input) {
+            let description = match &action {
+                Dictation::Note(text) => format!("Créer cette note ?\n\n{text}"),
+                Dictation::Task { title, due } => match due {
+                    Some(date) => format!("Créer la tâche « {title} » pour le {date} ?"),
+                    None => format!("Créer la tâche « {title} » ?"),
+                },
+                Dictation::Title(title) => {
+                    format!("Arrêter la capture et l’enregistrer sous « {title} » ?")
+                }
+                Dictation::Ask(_) => return self.ask_workspace(input.into(), false, false),
+            };
+            if host::confirm(self.main, &description) {
+                let ctrl = self.rec.clone().filter(|c| !c.stop.load(Relaxed));
+                self.apply_dictation(action, ctrl)?;
+            }
             return Ok(());
         }
+        if !input.ends_with(['?', '؟']) {
+            if let Some(order) = voice::understand(input) {
+                // A capture cancellation already goes through the recorder's confirmation.
+                if order == Order::Cancel
+                    || host::confirm(
+                        self.main,
+                        &format!("Exécuter cette commande ?\n\n{}", order.label()),
+                    )
+                {
+                    self.voice_order(order.code())?;
+                }
+                return Ok(());
+            }
+        }
+        self.ask_workspace(input.into(), false, false)
+    }
+
+    pub(crate) fn ask_job(&mut self, question: String, sources: String, previous: Option<String>) {
+        let lang = self.store.prefs.lang.clone();
+        self.job(move |tx, c| {
+            engines::ensure_ollama(&mut |v| note(&tx, v), &c)?;
+            let answer = ai::ask(&question, previous.as_deref(), &sources, &lang, &c)?;
+            Ok(Done::Answer(Exchange {
+                question,
+                answer,
+                passages: sources,
+                previous_question: previous,
+            }))
+        });
+    }
+    /// The island appears when no window of the Studio is on screen.
+    fn reveal(&mut self) {
+        unsafe {
+            if !self.mini.is_null()
+                && IsWindowVisible(self.main) == 0
+                && IsWindowVisible(self.mini) == 0
+            {
+                host::switch_view(self, true);
+            }
+        }
+    }
+    /// A voice answer stays visible, even with the Studio in the tray.
+    fn voice_notify(&mut self, text: impl Into<String>, tone: u8) {
+        let text: String = text.into();
+        self.reveal();
+        // « je réfléchis » would talk over the next answer.
+        if tone != 3 || !text.ends_with('…') {
+            crate::platform::voice::say(&text);
+        }
+        self.notify(text, tone);
+    }
+    /// Whole seconds left before a confirmed capture starts.
+    pub(crate) fn countdown_left(&self) -> Option<u64> {
+        self.countdown
+            .as_ref()
+            .map(|(at, _, _)| 3u64.saturating_sub(at.elapsed().as_secs()).max(1))
+    }
+    /// Starts the countdown's capture once its three seconds are over.
+    fn countdown_tick(&mut self) {
+        if self
+            .countdown
+            .as_ref()
+            .is_some_and(|(at, _, _)| at.elapsed().as_millis() >= 3000)
+        {
+            let (_, from_page, encoder) = self.countdown.take().unwrap();
+            if let Err(e) = self.begin_capture(from_page, encoder) {
+                self.status = format!("{e:#}");
+                host::message(self.main, &self.status);
+            }
+        }
+    }
+    fn begin_capture(&mut self, from_page: bool, encoder: Option<PathBuf>) -> Result<()> {
+        ensure!(!self.busy, "Termine l’opération en cours.");
+        let (mic, pc) = (self.mic, self.pc);
+        let opts = self.store.prefs.clone();
         self.record_title = None;
-        self.mic = mic;
-        self.pc = pc;
-        self.video = encoder.is_some();
+        self.quiet_since = None;
         let ctrl = Arc::new(capture::Control::default());
         self.rec = Some(ctrl.clone());
         self.last_live = 0;
@@ -560,4 +1095,22 @@ impl Studio {
         }
         Ok(())
     }
+}
+
+/// The sources of a capture about to start, checked by prepare_capture.
+struct Prepared {
+    mic: bool,
+    pc: bool,
+    encoder: Option<PathBuf>,
+    sources: String,
+    warnings: String,
+}
+
+/// The beginning of a dictated text, short enough for the island.
+fn short(text: &str) -> String {
+    let mut out: String = text.chars().take(40).collect();
+    if text.chars().count() > 40 {
+        out.push('…');
+    }
+    out
 }

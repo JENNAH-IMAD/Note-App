@@ -74,15 +74,17 @@ pub fn message(h: HWND, text: &str) {
         modal(h, "Informations", text, Kind::Info);
     }
 }
+/// Footer band under every dialog: the buttons sit on a soft tint, as on a sheet.
+const FOOTER: i32 = 72;
 fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
     let (w, h) = (c.w, c.h);
     c.round(0, 0, w, h, 0, WHITE);
+    c.round(0, h - FOOTER, w, FOOTER, 0, PAPER);
+    c.round(0, h - FOOTER, w, 1, 0, FAINT);
     if kind.recording() {
-        c.round(22, 20, 42, 42, 12, 0xffeeeb);
-        let record_color = theme::text(RED, c.dark);
-        c.round(32, 30, 22, 22, 11, record_color);
-        c.round(34, 32, 18, 18, 9, 0xffeeeb);
-        c.round(37, 35, 12, 12, 6, record_color);
+        // The record light on a black island disc, like the capture card.
+        c.round(22, 20, 42, 42, 21, if c.dark { 0x000000 } else { INK });
+        c.round(36, 34, 14, 14, 7, 0xd70015);
         c.txt(78, 16, w - 98, "Démarrer l’enregistrement ?", 20, true, INK);
         c.txt(
             78,
@@ -93,8 +95,8 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
             false,
             DIM,
         );
-        c.round(22, 82, w - 44, 48, 9, PAPER);
-        c.symbol("audio", [46, 106], 20, PINE);
+        c.round(22, 82, w - 44, 48, 14, PAPER);
+        c.symbol("audio", [46, 106], 20, INK);
         c.txt(68, 94, w - 100, title, 15, true, INK);
         c.txt(
             22,
@@ -106,29 +108,28 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
             INK,
         );
         if kind == Kind::CaptureDetails {
-            c.round(22, 177, w - 44, h - 251, 8, FAINT);
-            c.round(23, 178, w - 46, h - 253, 7, PAPER);
+            c.round(22, 177, w - 44, h - 251, 14, FAINT);
+            c.round(23, 178, w - 46, h - 253, 13, PAPER);
         }
-        c.round(0, h - 69, w, 1, 0, FAINT);
         return;
     }
     if matches!(kind, Kind::Purge | Kind::Confirm | Kind::Info) {
         let danger = kind == Kind::Purge;
-        c.round(22, 19, 42, 42, 12, if danger { 0xffeeeb } else { 0xe3effb });
+        // Round badge: red for deletions, neutral otherwise.
+        c.round(22, 19, 42, 42, 21, if danger { 0xffeeeb } else { SOFT });
         c.symbol(
             if danger {
                 "trash"
             } else if kind == Kind::Info {
                 "chat"
             } else {
-                "tasks"
+                "tick"
             },
             [43, 40],
-            22,
-            if danger { RED } else { PINE },
+            20,
+            if danger { RED } else { INK },
         );
-        c.txt(78, 25, w - 98, title, 20, true, INK);
-        c.round(0, h - 72, w, 1, 0, FAINT);
+        c.txt(78, 25, w - 98, title, 19, true, INK);
         return;
     }
     let accent = match kind {
@@ -139,7 +140,7 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
     };
     c.round(0, 0, w, 57, 0, WHITE);
     c.round(0, 56, w, 1, 0, FAINT);
-    c.round(22, 12, 36, 36, 6, accent);
+    c.round(22, 12, 36, 36, 18, accent);
     c.icon(
         [22, 12, 36, 36],
         match kind {
@@ -188,7 +189,7 @@ fn panel(c: &mut Canvas, title: &str, kind: Kind, focus: bool) {
     }
 }
 fn draw_button(c: &mut Canvas, label: &str, primary: bool, pressed: bool, focused: bool) {
-    c.round(0, 0, c.w, c.h, 0, WHITE);
+    c.round(0, 0, c.w, c.h, 0, PAPER);
     if pressed {
         c.hover = "button".into()
     }
@@ -427,7 +428,7 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
         SendMessageW(field, 0xc5, 2_000_000, 0);
         EnableWindow(owner, 0);
         #[cfg(not(test))]
-        ShowWindow(wnd, SW_SHOW);
+        appear(wnd, px(10));
         SetFocus(if kind.cautious() {
             no
         } else if readonly {
@@ -589,4 +590,52 @@ pub(super) unsafe extern "system" fn askproc(h: HWND, m: u32, w: WPARAM, l: LPAR
         return 0;
     }
     DefWindowProcW(h, m, w, l)
+}
+/// Shows a dialog as macOS does: it fades in while rising 10 px, in 180 ms.
+#[cfg(not(test))]
+unsafe fn appear(wnd: HWND, rise: i32) {
+    let mut rc: RECT = zeroed();
+    GetWindowRect(wnd, &mut rc);
+    let style = GetWindowLongPtrW(wnd, GWL_EXSTYLE);
+    SetWindowLongPtrW(wnd, GWL_EXSTYLE, style | WS_EX_LAYERED as isize);
+    SetLayeredWindowAttributes(wnd, 0, 0, LWA_ALPHA);
+    SetWindowPos(
+        wnd,
+        null_mut(),
+        rc.left,
+        rc.top + rise,
+        0,
+        0,
+        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+    );
+    ShowWindow(wnd, SW_SHOW);
+    UpdateWindow(wnd);
+    let start = std::time::Instant::now();
+    loop {
+        let t = (start.elapsed().as_secs_f32() / 0.18).min(1.);
+        let e = 1. - (1. - t).powi(3);
+        SetLayeredWindowAttributes(wnd, 0, (e * 255.) as u8, LWA_ALPHA);
+        let y = rc.top + ((1. - e) * rise as f32).round() as i32;
+        SetWindowPos(
+            wnd,
+            null_mut(),
+            rc.left,
+            y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+        if t >= 1. {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(12));
+    }
+    // Back to a normal window: the text field and the buttons draw as before.
+    SetWindowLongPtrW(wnd, GWL_EXSTYLE, style);
+    RedrawWindow(
+        wnd,
+        null(),
+        null_mut(),
+        RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME | RDW_UPDATENOW,
+    );
 }

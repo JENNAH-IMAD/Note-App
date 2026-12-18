@@ -18,6 +18,9 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "startup"; Description: "Ouvrir Appel Studio au demarrage de Windows"; Flags: unchecked
 [Files]
 Source: "..\target\release\AppelStudio.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "install-stt.ps1"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "stt_worker.py"; DestDir: "{app}\scripts"; Flags: ignoreversion
+Source: "..\docs\STT.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\Appel Studio"; Filename: "{app}\AppelStudio.exe"
 Name: "{userstartup}\Appel Studio"; Filename: "{app}\AppelStudio.exe"; Tasks: startup

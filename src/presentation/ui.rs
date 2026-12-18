@@ -28,37 +28,104 @@ fn lang(s: &str) -> &'static str {
 fn toggle(c: &mut Canvas, x: i32, y: i32, w: i32, id: &str, label: &str, on: bool) {
     let hot = c.hit(id, [x, y, w, 43]);
     c.txt(x, y + 9, w - 57, label, 14, true, INK);
-    source_switch(c, x + w, y, on, hot);
+    source_switch(c, id, x + w, y, on, hot);
 }
-fn source_switch(c: &mut Canvas, right: i32, y: i32, on: bool, hot: bool) {
-    c.round(
-        right - 45,
-        y + 10,
-        43,
-        24,
-        12,
-        if on {
-            if hot {
-                0x145892
-            } else {
-                PINE
-            }
-        } else {
-            if c.dark {
-                0x636363
-            } else {
-                0x898985
-            }
-        },
+/// Switch: the knob slides with a spring and the track fades to its colour.
+fn source_switch(c: &mut Canvas, id: &str, right: i32, y: i32, on: bool, hot: bool) {
+    let left = right - 42;
+    let knob = c.glide_x(
+        &format!("switch:{id}"),
+        [left + if on { 19 } else { 0 }, y + 13, 18, 18],
     );
-    c.round(
-        right - 42 + if on { 19 } else { 0 },
-        y + 13,
-        18,
-        18,
-        9,
-        ON_ACCENT,
-    );
+    let lit = if hot { PINE_HOT } else { PINE };
+    let off = if c.dark { 0x636363 } else { 0x898985 };
+    let progress = ((knob[0] - left) as f32 / 19.).clamp(0., 1.);
+    c.round(right - 45, y + 10, 43, 24, 12, mix(off, lit, progress));
+    c.round(knob[0], knob[1], 18, 18, 9, ON_ACCENT);
+}
+/// The choice of a segmented control, drawn under its labels: a black capsule
+/// (raised grey in the dark theme) that glides to a new choice. Returns where
+/// it is this frame.
+fn segment_pill(c: &mut Canvas, group: &str, r: [i32; 4]) -> [i32; 4] {
+    let r = c.glide_x(&format!("segment:{group}"), r);
+    let bg = if c.dark { 0x4a4a4e } else { 0x1d1d1e };
+    c.round(r[0], r[1], r[2], r[3], r[3] / 2, bg);
+    r
+}
+/// Segment of a segmented control, over the choice capsule `pill`; the hovered
+/// option gets a soft capsule.
+fn segment(c: &mut Canvas, id: &str, r: [i32; 4], label: &str, on: bool, pill: [i32; 4]) {
+    let hot = c.hit(id, r);
+    let center = r[0] + r[2] / 2;
+    let under = center >= pill[0] && center < pill[0] + pill[2];
+    if c.focus == id {
+        c.round(r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, (r[3] + 4) / 2, PINE);
+        if under {
+            let bg = if c.dark { 0x4a4a4e } else { 0x1d1d1e };
+            c.round(r[0], r[1], r[2], r[3], r[3] / 2, bg);
+        }
+    }
+    if !under && (hot || c.focus == id) {
+        let bg = if c.dark { 0x343437 } else { 0xe4e4e8 };
+        c.round(r[0], r[1], r[2], r[3], r[3] / 2, bg);
+    }
+    c.mid(r, label, 13, on, if under { ON_ACCENT } else { INK });
+}
+/// Unavailable action: a flat capsule with muted text and no click zone.
+fn disabled(c: &mut Canvas, r: [i32; 4], label: &str) {
+    c.round(r[0], r[1], r[2], r[3], r[3] / 2, SOFT);
+    c.mid(r, label, 13, true, DIM);
+}
+/// Small status badge: tinted capsule with bold text. `tone`: 0 neutral, 1 success,
+/// 2 warning, 3 error. Returns its width.
+fn badge(c: &mut Canvas, right: i32, y: i32, label: &str, tone: u8) -> i32 {
+    let w = c.width_of(label, 12, true) + 20;
+    let (bg, fg) = match (tone, c.dark) {
+        (1, false) => (0xe3f5ea, 0x116432),
+        (1, true) => (0x1d3a28, 0x6fdc95),
+        (2, false) => (0xfdf0dc, 0x8a4f0c),
+        (2, true) => (0x45331a, 0xffc982),
+        (3, false) => (0xfde8e6, 0xa8322a),
+        (3, true) => (0x4a2125, 0xff9b93),
+        (_, false) => (0xefeff2, 0x55555b),
+        (_, true) => (0x323235, 0xc0c0c6),
+    };
+    c.round(right - w, y, w, 24, 12, bg);
+    c.mid([right - w, y, w, 24], label, 12, true, fg);
+    w
+}
+/// Island notification timing, in seconds: spring open, hold, fold back.
+const TOAST_IN: f32 = 0.45;
+const TOAST_HOLD: f32 = 3.2;
+const TOAST_OUT: f32 = 0.35;
+/// Dynamic Island palette. Always dark, whatever the theme. None of these values is
+/// remapped by `theme`, so they render identically in light and dark mode.
+mod island {
+    /// Unfolded panel size, in logical pixels.
+    pub const PANEL_W: i32 = 390;
+    pub const PANEL_H: i32 = 276;
+    /// Backdrop outside the island shape, only visible in previews.
+    pub const DESK: u32 = 0x2c2c2e;
+    pub const BG: u32 = 0x000000;
+    pub const RAISED: u32 = 0x1c1c1f;
+    pub const LINE: u32 = 0x2a2a2d;
+    pub const HOVER: u32 = 0x3a3a3d;
+    pub const SELECTED: u32 = 0x58585d;
+    pub const TEXT: u32 = 0xf5f5f6;
+    pub const MUTED: u32 = 0x98989e;
+    pub const ACCENT: u32 = 0x8e80ff;
+    pub const ACCENT_BG: u32 = 0x262242;
+    pub const REC: u32 = 0xd70015;
+    pub const REC_HOT: u32 = 0xb00012;
+    pub const LIVE: u32 = 0xff453a;
+    pub const HOLD: u32 = 0xff9f0a;
+    pub const READY: u32 = 0x30d158;
+    pub const WARN: u32 = 0xff6961;
+    pub const WARN_BG: u32 = 0x3b1416;
+    /// Light capsule for the main "Enregistrer" action, with dark text.
+    pub const PILL: u32 = 0xe9e9ee;
+    pub const PILL_HOT: u32 = 0xfdfdfe;
+    pub const PILL_TEXT: u32 = 0x111113;
 }
 mod mini;
 impl Studio {
@@ -95,7 +162,7 @@ impl Studio {
             &format!("{count} / {total}"),
             14,
             true,
-            if count > 0 { PINE } else { DIM },
+            if count > 0 { INK } else { DIM },
         );
         let mut right = x + w;
         let mut action = |id: &str, label: &str, bw: i32, kind: i32| {
@@ -158,7 +225,218 @@ impl Studio {
             );
         }
     }
+    /// Black capsule shared by the main window and Mini Studio: the capture is always
+    /// shown the same way, whatever the theme. Keeps the "pause" and "record" commands.
+    fn capture_island(&self, c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
+        let Some(ctrl) = &self.rec else { return };
+        let paused = ctrl.paused.load(Relaxed);
+        let starting = !ctrl.started.load(Relaxed);
+        let theme = c.dark;
+        c.dark = true;
+        let mid = y + h / 2;
+        c.round(x, y, w, h, h / 2, island::BG);
+        self.capture_light(c, x + 19, mid);
+        let time = if starting {
+            "···".to_string()
+        } else {
+            clock(self.elapsed() as f64)
+        };
+        c.txt(x + 33, mid - 11, 54, &time, 14, true, island::TEXT);
+        for (i, level) in self.meter.iter().rev().take(12).enumerate() {
+            let height = if paused || starting {
+                4
+            } else {
+                4 + ((*level).clamp(0, 100) / 12) * 2
+            }
+            .min(h - 12);
+            c.round(
+                x + 92 + (11 - i as i32) * 4,
+                mid - height / 2,
+                2,
+                height,
+                1,
+                if paused {
+                    island::HOLD
+                } else {
+                    aurora(1. - i as f32 / 11.)
+                },
+            );
+        }
+        let dx = x + w - 154;
+        let hot = c.hit("discard", [dx, y + 2, h - 4, h - 4]);
+        c.round(
+            dx,
+            y + 2,
+            h - 4,
+            h - 4,
+            (h - 4) / 2,
+            if hot { island::WARN_BG } else { island::RAISED },
+        );
+        c.symbol("trash", [dx + (h - 4) / 2, mid], 14, island::WARN);
+        let px = x + w - 118;
+        let hot = c.hit("pause", [px, y + 2, h - 4, h - 4]);
+        c.round(
+            px,
+            y + 2,
+            h - 4,
+            h - 4,
+            (h - 4) / 2,
+            if hot { island::HOVER } else { island::RAISED },
+        );
+        c.symbol(
+            if paused { "play" } else { "pause" },
+            [px + (h - 4) / 2, mid],
+            15,
+            island::TEXT,
+        );
+        let sx = x + w - 82;
+        let hot = c.hit("record", [sx, y + 2, 78, h - 4]);
+        c.round(
+            sx,
+            y + 2,
+            78,
+            h - 4,
+            (h - 4) / 2,
+            if hot { island::REC_HOT } else { island::REC },
+        );
+        c.round(sx + 12, mid - 4, 8, 8, 2, ON_ACCENT);
+        c.mid([sx + 22, y + 2, 52, h - 4], "Arrêter", 13, true, ON_ACCENT);
+        c.dark = theme;
+    }
+    /// Black capsule shown in the status bar while a job runs: a moving dot, a label
+    /// and the cancel action, so long work reads like the island's live activity.
+    fn work_island(&self, c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
+        let theme = c.dark;
+        c.dark = true;
+        let mid = y + h / 2;
+        c.round(x, y, w, h, h / 2, island::BG);
+        // Three dots that light up in turn, driven by the status tick.
+        let phase = self.pulse_frame as i32 / 2 % 3;
+        for i in 0..3 {
+            c.round(
+                x + 14 + i * 10,
+                mid - 3,
+                6,
+                6,
+                3,
+                if i == phase {
+                    island::ACCENT
+                } else {
+                    island::HOVER
+                },
+            );
+        }
+        c.txt(x + 50, mid - 10, 70, "Traitement", 13, true, island::TEXT);
+        let bx = x + w - 92;
+        let hot = c.hit("cancel", [bx, y + 2, 88, h - 4]);
+        c.round(
+            bx,
+            y + 2,
+            88,
+            h - 4,
+            (h - 4) / 2,
+            if hot { island::WARN_BG } else { island::RAISED },
+        );
+        c.mid([bx, y + 2, 88, h - 4], "Annuler", 13, true, island::WARN);
+        c.dark = theme;
+    }
+    /// How long the notification stays open. A voice order being understood
+    /// waits for Whisper; the answer replaces it as soon as it comes.
+    fn toast_hold(&self) -> f32 {
+        match &self.toast {
+            Some((text, _, 3)) if text.ends_with('…') => 16.,
+            _ => TOAST_HOLD,
+        }
+    }
+    /// Notification has fully shrunk away.
+    pub(crate) fn toast_over(&self) -> bool {
+        self.toast
+            .as_ref()
+            .is_none_or(|t| t.1.elapsed().as_secs_f32() >= self.toast_hold() + TOAST_OUT)
+    }
+    /// Notification is growing or shrinking, so it needs 60 Hz repaints.
+    pub(crate) fn toast_moving(&self) -> bool {
+        self.toast.as_ref().is_some_and(|t| {
+            let e = t.1.elapsed().as_secs_f32();
+            !(TOAST_IN + 0.05..=self.toast_hold() - 0.05).contains(&e)
+        })
+    }
+    /// Text of the notification while it is visible.
+    pub(crate) fn toast_text(&self) -> Option<&str> {
+        (!self.toast_over())
+            .then(|| self.toast.as_ref().map(|t| t.0.as_str()))
+            .flatten()
+    }
+    /// Island notification at the top of the content: a black pill that springs open
+    /// from a dot, holds for three seconds, then folds back.
+    fn draw_toast(&self, c: &mut Canvas, left: i32) {
+        let Some((text, at, tone)) = &self.toast else {
+            return;
+        };
+        let e = at.elapsed().as_secs_f32();
+        let hold = self.toast_hold();
+        let grow = if e < TOAST_IN {
+            // easeOutBack: overshoots a little, like the island.
+            let p = e / TOAST_IN - 1.;
+            1. + 2.4 * p * p * p + 1.4 * p * p
+        } else if e < hold {
+            1.
+        } else {
+            let q = ((e - hold) / TOAST_OUT).clamp(0., 1.);
+            1. - q * q * q
+        };
+        if grow <= 0.02 {
+            return;
+        }
+        let theme = c.dark;
+        c.dark = true;
+        let room = c.w - left - 120;
+        let tw = c.width_of(text, 14, true).min(room - 70);
+        let full = tw + 70;
+        let w = (36. + (full - 36) as f32 * grow).round() as i32;
+        let h = (30. + 14. * grow.min(1.)).round() as i32;
+        let x = left + (c.w - left - w) / 2;
+        let y = 50;
+        // A hairline ring keeps the pill readable on the dark theme.
+        c.round(x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, island::LINE);
+        c.round(x, y, w, h, h / 2, island::BG);
+        if grow > 0.7 {
+            let (bg, fg, icon) = match tone {
+                1 => (0x0c3a1c, island::READY, "tick"),
+                2 => (island::WARN_BG, island::WARN, "trash"),
+                // The voice: what was heard, what is understood.
+                3 => (island::ACCENT_BG, island::ACCENT, "rec"),
+                _ => (island::ACCENT_BG, island::ACCENT, "clock"),
+            };
+            let mid = y + h / 2;
+            c.round(x + 10, mid - 12, 24, 24, 12, bg);
+            c.symbol(icon, [x + 22, mid], 13, fg);
+            c.txt(
+                x + 44,
+                mid - 11,
+                (w - 58).max(0),
+                text,
+                14,
+                true,
+                island::TEXT,
+            );
+        }
+        c.dark = theme;
+    }
     pub fn draw(&mut self, c: &mut Canvas) {
+        self.draw_page(c);
+        let side = if self.deck.large {
+            0
+        } else if self.compact {
+            54
+        } else if c.w < 1030 {
+            206
+        } else {
+            262
+        };
+        self.draw_toast(c, side);
+    }
+    fn draw_page(&mut self, c: &mut Canvas) {
         let (w, h) = (c.w, c.h);
         c.dark = self.store.prefs.dark;
         let side = if self.compact {
@@ -215,43 +493,18 @@ impl Studio {
             c.txt(
                 side + 20,
                 end + 11,
-                avail - if self.rec.is_some() { 300 } else { 165 },
+                avail - if self.rec.is_some() { 340 } else { 250 },
                 &self.status,
                 13,
                 false,
                 DIM,
             );
             if self.busy {
-                if let Some(ctrl) = &self.rec {
-                    self.capture_light(c, w - 277, end + 22);
-                    c.txt(
-                        w - 260,
-                        end + 10,
-                        65,
-                        &clock(self.elapsed() as f64),
-                        14,
-                        true,
-                        if ctrl.paused.load(Relaxed) { DIM } else { INK },
-                    );
-                    c.tool(
-                        "pause",
-                        if ctrl.paused.load(Relaxed) {
-                            "play"
-                        } else {
-                            "pause"
-                        },
-                        w - 172,
-                        end + 6,
-                        INK,
-                    );
+                if self.rec.is_some() {
+                    self.capture_island(c, w - 336, end + 6, 320, 32);
+                } else {
+                    self.work_island(c, w - 236, end + 6, 220, 32);
                 }
-                let recording = self.rec.is_some();
-                c.button(
-                    if recording { "record" } else { "cancel" },
-                    [w - 128, end + 7, 108, 29],
-                    if recording { "Arrêter" } else { "Annuler" },
-                    3,
-                );
             }
         }
         if self.in_session() {
@@ -345,7 +598,7 @@ impl Studio {
                     &format!("{} / {n}", self.picked.len()),
                     13,
                     true,
-                    PINE,
+                    if self.picked.is_empty() { DIM } else { INK },
                 );
                 top + 130
             } else {
@@ -499,7 +752,7 @@ impl Studio {
                 } else {
                     "Options…"
                 },
-                0,
+                2,
             );
             let m = self.m();
             let current = m.brief.as_ref().map(|b| b.language.as_str()).unwrap_or("");
@@ -527,10 +780,10 @@ impl Studio {
                     label,
                     if tw < 82 { 12 } else { 14 },
                     on,
-                    if on || hot { PINE } else { DIM },
+                    if on || hot { INK } else { DIM },
                 );
                 if on {
-                    c.round(bx + 4, top + 90, tw - 8, 3, 1, PINE);
+                    c.round(bx + 10, top + 89, tw - 20, 3, 1, INK);
                 }
             }
             top += 104;
@@ -559,35 +812,20 @@ impl Studio {
             if self.tab == 0 {
                 let bw = ((size - 132) / 4).min(92);
                 c.txt(left + 18, top + 4, 88, "Langue", 13, true, DIM);
-                c.round(left + size - 22 - 4 * bw, top - 2, bw * 4 + 6, 36, 9, PAPER);
-                for (i, (id, label)) in [
+                c.round(left + size - 22 - 4 * bw, top - 2, bw * 4 + 6, 36, 18, SOFT);
+                let langs = [
                     ("ary", "الدارجة"),
                     ("fr", "Français"),
                     ("en", "English"),
                     ("mix", "Mixte"),
-                ]
-                .into_iter()
-                .enumerate()
-                {
-                    let r = [left + size - 19 - bw * (4 - i as i32), top + 1, bw, 30];
-                    let hot = c.hit(&format!("lang:{id}"), r);
-                    if id == target || hot {
-                        c.round(
-                            r[0],
-                            r[1],
-                            bw,
-                            30,
-                            7,
-                            if id == target { PINE } else { SOFT },
-                        );
-                    }
-                    c.mid(
-                        r,
-                        label,
-                        13,
-                        id == target,
-                        if id == target { WHITE } else { INK },
-                    );
+                ];
+                let at = |i: usize| [left + size - 19 - bw * (4 - i as i32), top + 1, bw, 30];
+                let pill = langs
+                    .iter()
+                    .position(|l| l.0 == target)
+                    .map_or([0; 4], |i| segment_pill(c, "lang", at(i)));
+                for (i, (id, label)) in langs.into_iter().enumerate() {
+                    segment(c, &format!("lang:{id}"), at(i), label, id == target, pill);
                 }
                 top += 46;
                 if changed && !m.demo {

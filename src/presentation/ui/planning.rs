@@ -334,8 +334,13 @@ impl Studio {
                 .filter(|(_, _, _, p, due, _)| p.contains(*due, d))
                 .count();
             let selected = d == day;
+            // Selected day in island ink; today in red, as on a phone calendar.
             let bg = if selected {
-                PINE
+                if c.dark {
+                    0x4a4a4e
+                } else {
+                    INK
+                }
             } else if hot || d == today {
                 SOFT
             } else if d.month() == day.month() {
@@ -343,16 +348,16 @@ impl Studio {
             } else {
                 PAPER
             };
-            c.round(xx + 2, yy + 1, step - 4, row - 2, 8, bg);
+            c.round(xx + 2, yy + 1, step - 4, row - 2, 12, bg);
             c.mid(
                 [xx + 2, yy, step - if n > 0 { 28 } else { 4 }, row],
                 &d.day().to_string(),
                 15,
                 selected || d == today,
                 if selected {
-                    WHITE
+                    ON_ACCENT
                 } else if d == today {
-                    PINE
+                    RED
                 } else if d.month() == day.month() {
                     INK
                 } else {
@@ -365,15 +370,19 @@ impl Studio {
                     yy + row / 2 - 11,
                     26,
                     22,
-                    8,
-                    if selected { 0x13518c } else { SOFT },
+                    11,
+                    match (selected, c.dark) {
+                        (true, false) => 0x48484a,
+                        (true, true) => 0x6a6a70,
+                        _ => SOFT,
+                    },
                 );
                 c.mid(
                     [xx + step - 33, yy + row / 2 - 11, 26, 22],
                     &n.to_string(),
                     12,
                     true,
-                    if selected { WHITE } else { PINE },
+                    if selected { ON_ACCENT } else { INK },
                 );
             }
         }
@@ -410,15 +419,10 @@ impl Studio {
         for (i, j, a, p, due, s) in selected {
             let hot = c.hit(&format!("task:{i}:{j}"), [x, y, w, 72]);
             c.panel(x, y, w, 72);
-            c.txt(
-                x + 16,
-                y + 7,
-                w - 165,
-                &a.title,
-                16,
-                true,
-                if hot { PINE } else { INK },
-            );
+            if hot {
+                c.round(x + 1, y + 1, w - 2, 70, 15, PAPER);
+            }
+            c.txt(x + 16, y + 9, w - 165, &a.title, 16, true, INK);
             let alarm = p
                 .alarm
                 .filter(|dt| !p.notified && dt.date() == day)
@@ -443,7 +447,13 @@ impl Studio {
                 false,
                 DIM,
             );
-            c.txt(x + w - 137, y + 8, 120, s, 14, true, PINE);
+            let tone = match s.as_str() {
+                "Terminé" => 1,
+                "En retard" => 3,
+                "En cours" => 2,
+                _ => 0,
+            };
+            badge(c, x + w - 16, y + 12, s, tone);
             y += 81;
         }
         y

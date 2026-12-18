@@ -28,8 +28,12 @@ const WHISPER_SHA: &str = "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e19
 const MODEL_URL: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin";
 const MODEL_SHA: &str = "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2";
-const FF_URL: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
-const FF_SHA: &str = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256";
+// Gyan.dev FFmpeg 9.1 essentials, GitHub mirror. Pinned so a compromised host cannot
+// serve an archive together with a matching checksum. Hash computed locally and
+// matched against the digest GitHub publishes for this release asset.
+const FF_URL: &str =
+    "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip";
+const FF_SHA: &str = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd";
 const OLLAMA_URL: &str =
     "https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-windows-amd64.zip";
 const OLLAMA_SHA: &str = "8c07d3b7cdc20d8d5a5e129b44f2001e1bd55a06623c448ddcfa91673103f0a8";
@@ -111,14 +115,9 @@ fn find(root: &Path, key: &str, name: &str) -> Option<PathBuf> {
             return Some(p);
         }
     }
-    if name == BIN {
-        return None;
-    }
-    // Ignore empty / relative PATH entries, never search the working directory implicitly.
-    env::split_paths(&env::var_os("PATH")?)
-        .filter(|d| d.is_absolute())
-        .map(|d| d.join(name))
-        .find(|p| p.is_file())
+    // Never fall back to PATH: a user-writable PATH entry could supply an executable
+    // that would then receive meeting audio. Only managed, verified installs are used.
+    None
 }
 
 /// Cached paths only. No network, subprocess, hash check, or directory creation.
@@ -374,20 +373,11 @@ fn install(
     let tmp = tempdir_in(root)?;
     let version = tmp.path().join("version");
     fs::create_dir(&version)?;
-    let meta = tmp.path().join("checksum");
     let (url, sha, max) = match name {
-        BIN => (MODEL_URL, MODEL_SHA.to_owned(), 4 * GIB),
-        ASR => (WHISPER_URL, WHISPER_SHA.to_owned(), 128 * 1024 * 1024),
-        FF => {
-            download(FF_SHA, &meta, "Version de FFmpeg", 4096, report, cancel)?;
-            let raw = fs::read_to_string(&meta)?;
-            (
-                FF_URL,
-                digest(raw.split_whitespace().next().unwrap_or_default())?,
-                400 * 1024 * 1024,
-            )
-        }
-        LLM => (OLLAMA_URL, OLLAMA_SHA.to_owned(), 3 * GIB),
+        BIN => (MODEL_URL, MODEL_SHA, 4 * GIB),
+        ASR => (WHISPER_URL, WHISPER_SHA, 128 * 1024 * 1024),
+        FF => (FF_URL, FF_SHA, 400 * 1024 * 1024),
+        LLM => (OLLAMA_URL, OLLAMA_SHA, 3 * GIB),
         _ => bail!("Moteur inconnu"),
     };
     let package = if name == BIN {
@@ -397,7 +387,7 @@ fn install(
     };
     download(url, &package, key, max, report, cancel)?;
     report(&format!("{key} · contrôle SHA-256…"));
-    verify(&package, &sha, cancel)?;
+    verify(&package, sha, cancel)?;
     if name != BIN {
         report(&format!("{key} · extraction…"));
         extract(
@@ -638,7 +628,7 @@ mod tests {
     use super::*;
     #[test]
     fn valid_vendor_digest() {
-        for expected in [WHISPER_SHA, OLLAMA_SHA, MODEL_SHA] {
+        for expected in [WHISPER_SHA, OLLAMA_SHA, MODEL_SHA, FF_SHA] {
             assert_eq!(digest(expected).unwrap(), expected);
         }
         assert!(digest("sha256:xyz").is_err());

@@ -5,6 +5,7 @@ use std::{
     mem::{size_of, zeroed},
     path::PathBuf,
     ptr::{null, null_mut},
+    time::{Duration, Instant},
 };
 use windows_sys::Win32::{
     Foundation::*,
@@ -66,6 +67,8 @@ pub fn redraw(h: HWND) {
 }
 #[path = "host/frame.rs"]
 mod chrome;
+#[cfg(test)]
+mod crawl;
 mod dialog;
 mod inline;
 pub(crate) use chrome::caption_action;
@@ -98,6 +101,10 @@ pub fn copy(h: HWND, text: &str) -> anyhow::Result<()> {
     }
 }
 pub fn folder(h: HWND, p: &std::path::Path) {
+    // Tests never open Explorer on the user's desktop.
+    if cfg!(test) {
+        return;
+    }
     unsafe {
         let _ = ShellExecuteW(
             h,
@@ -110,6 +117,10 @@ pub fn folder(h: HWND, p: &std::path::Path) {
     }
 }
 pub fn file(h: HWND, ext: &str, name: &str) -> Option<PathBuf> {
+    // The file picker is modal and would wait for a person: tests cancel it.
+    if cfg!(test) {
+        return None;
+    }
     unsafe {
         let save = !ext.is_empty();
         let mut dialog: OPENFILENAMEW = zeroed();
@@ -240,8 +251,13 @@ pub unsafe fn show(h: HWND, on: bool) {
 /// Both views share Studio and the main window's timer. Only one is visible.
 pub unsafe fn switch_view(s: &mut Studio, floating: bool) {
     KillTimer(s.main, ISLAND_TIMER);
-    s.island_step = 0;
-    s.expanded = floating && s.rec.is_none();
+    s.island_running = false;
+    s.island_t = 0.;
+    s.island_v = 0.;
+    s.island_dismissed = false;
+    // Opening the island unfolds it briefly, then it folds back into a pill.
+    s.island_hold = floating.then(|| Instant::now() + Duration::from_millis(2200));
+    s.expanded = false;
     s.hover.clear();
     s.down.clear();
     s.key_focus.clear();
@@ -250,40 +266,143 @@ pub unsafe fn switch_view(s: &mut Studio, floating: bool) {
         position(s, true);
         show(s.mini, true);
         show(s.main, false);
+        animate_island(s, false);
     } else {
         show(s.main, true);
         show(s.mini, false);
     }
 }
-const ISLAND_TIMER: usize = 7;
-// Symmetric steps preserve the centre of the capsule on fractional DPI screens.
-const ISLAND_WIDTHS: [i32; 12] = [130, 134, 144, 162, 186, 214, 238, 258, 272, 280, 284, 286];
-unsafe fn animate_island(s: &mut Studio, frame: bool) {
-    if s.rec.is_none() || s.expanded || IsWindowVisible(s.mini) == 0 {
-        if frame {
-            KillTimer(s.main, ISLAND_TIMER);
+/// 60 Hz redraw while a page transition or a hover fade is under way.
+const MOTION_TIMER: usize = 11;
+const PAGE_MOTION: Duration = Duration::from_millis(420);
+const HOVER_MOTION: Duration = Duration::from_millis(140);
+/// What the main window showed last: a page change starts a transition from it.
+#[derive(Default)]
+struct Motion {
+    view: (i32, i32, usize, usize, usize, bool),
+    frame: Vec<u32>,
+    size: (i32, i32),
+    since: Option<Instant>,
+    hover: String,
+    hover_since: Option<Instant>,
+}
+thread_local! {static MOTION: RefCell<Motion> = RefCell::new(Motion::default());}
+/// Applies the transitions to the freshly drawn main frame; true while one runs.
+fn animate_frame(s: &Studio, c: &mut Canvas, size: (i32, i32)) -> bool {
+    MOTION.with_borrow_mut(|m| {
+        let now = Instant::now();
+        let view = (
+            s.page as i32,
+            s.planner as i32,
+            s.tab,
+            s.doc,
+            s.index,
+            s.detail.is_some(),
+        );
+        // A page, tab or document change, not a resize or the first frame.
+        if view != m.view && m.size == size && !m.frame.is_empty() {
+            m.since = Some(now);
+        } else if m.size != size {
+            m.since = None;
         }
-        s.island_step = 0;
+        m.view = view;
+        let mut running = false;
+        if let Some(t0) = m.since {
+            let t = t0.elapsed().as_secs_f32() / PAGE_MOTION.as_secs_f32();
+            if t < 1. {
+                // Below the tab strip, right of the sidebar.
+                let left = s.side_width.max(0);
+                c.reveal(&m.frame, [left, 40, c.w - left, c.h - 40], t);
+                running = true;
+            } else {
+                m.since = None;
+            }
+        }
+        if !running {
+            // Snapshot only settled frames: a transition always starts from a clean one.
+            c.snapshot_into(&mut m.frame);
+        }
+        m.size = size;
+        running
+    })
+}
+/// Hover fade progress for the hovered control (0 when it was just entered).
+fn hover_mix(hover: &str) -> (f32, bool) {
+    MOTION.with_borrow_mut(|m| {
+        if m.hover != hover {
+            m.hover = hover.to_owned();
+            m.hover_since = Some(Instant::now());
+        }
+        let t = m.hover_since.map_or(1., |t0| {
+            t0.elapsed().as_secs_f32() / HOVER_MOTION.as_secs_f32()
+        });
+        let t = t.min(1.);
+        (1. - (1. - t) * (1. - t), t < 1.)
+    })
+}
+const ISLAND_TIMER: usize = 7;
+/// 60 Hz redraw of the main window while an island notification moves.
+const TOAST_TIMER: usize = 9;
+/// Starts the notification animation; the timer stops itself when it is over.
+pub fn animate_toast(main: HWND) {
+    unsafe { SetTimer(main, TOAST_TIMER, 16, None) };
+}
+/// Time the island stays unfolded after the cursor leaves it.
+const ISLAND_GRACE: Duration = Duration::from_millis(380);
+fn stop_island(s: &mut Studio) {
+    if s.island_running {
+        unsafe { KillTimer(s.main, ISLAND_TIMER) };
+        s.island_running = false;
+    }
+}
+/// Drives the Dynamic Island morph. `frame` is a 60 Hz animation tick; otherwise the
+/// call only checks whether the island must open or close and starts the animation.
+unsafe fn animate_island(s: &mut Studio, frame: bool) {
+    if IsWindowVisible(s.mini) == 0 {
+        stop_island(s);
         return;
     }
     let mut pt: POINT = zeroed();
     GetCursorPos(&mut pt);
-    let inside = WindowFromPoint(pt) == s.mini || !s.key_focus.is_empty() || !s.down.is_empty();
-    let goal = if inside { ISLAND_WIDTHS.len() - 1 } else { 0 };
-    if s.island_step == goal {
-        if frame {
-            KillTimer(s.main, ISLAND_TIMER);
-        }
-    } else if !frame {
-        SetTimer(s.main, ISLAND_TIMER, 16, None);
-    } else {
-        if inside {
-            s.island_step += 1;
-        } else {
-            s.island_step -= 1;
-        }
-        position(s, false);
+    let over = WindowFromPoint(pt) == s.mini;
+    if !over {
+        s.island_dismissed = false;
     }
+    let now = Instant::now();
+    if (over && !s.island_dismissed) || !s.key_focus.is_empty() || !s.down.is_empty() {
+        let grace = now + ISLAND_GRACE;
+        s.island_hold = Some(s.island_hold.map_or(grace, |t| t.max(grace)));
+    }
+    // The 3-2-1 before a capture is shown unfolded, like a live activity.
+    let open = s.expanded || s.countdown.is_some() || s.island_hold.is_some_and(|t| now < t);
+    let goal = if open { 1. } else { 0. };
+    let settled = (s.island_t - goal).abs() < 0.002 && s.island_v.abs() < 0.02;
+    if !frame {
+        if !settled && !s.island_running {
+            s.island_running = true;
+            SetTimer(s.main, ISLAND_TIMER, 16, None);
+        } else if settled {
+            // Applies size changes that need no animation, such as a capture starting.
+            position(s, false);
+        }
+        return;
+    }
+    if settled {
+        s.island_t = goal;
+        s.island_v = 0.;
+        stop_island(s);
+    } else {
+        // Under-damped spring (damping ratio ~0.7): fast, with a small Apple-like bounce.
+        let dt = 1. / 60.;
+        let accel = 240. * (goal - s.island_t) - 22. * s.island_v;
+        s.island_v += accel * dt;
+        s.island_t = (s.island_t + s.island_v * dt).clamp(-0.08, 1.08);
+    }
+    position(s, false);
+}
+/// Starts the island animation after a command changed its state.
+pub unsafe fn morph(s: &mut Studio) {
+    animate_island(s, false);
 }
 
 pub unsafe fn position(s: &Studio, center: bool) {
@@ -301,36 +420,25 @@ pub unsafe fn position(s: &Studio, center: bool) {
         &mut monitor,
     );
     let area = monitor.rcWork;
-    let tiny = s.rec.is_some() && !s.expanded;
-    let width = ISLAND_WIDTHS[s.island_step];
-    let w = ((if tiny { width as f32 } else { 390. }) * k / 2.).round() as i32 * 2;
-    let ht = (if tiny {
-        36. + (width - 130) as f32 * 20. / 156.
-    } else if s.expanded {
-        276.
-    } else {
-        60.
-    } * k)
-        .round() as i32;
+    // The island hangs from the top centre of the screen and morphs in place.
+    let ((cw, ch), (ew, eh)) = s.island_size();
+    let t = s.island_t;
+    let w = (((cw + (ew - cw) * t) * k) / 2.).round() as i32 * 2;
+    let ht = ((ch + (eh - ch) * t) * k).round() as i32;
+    let radius = (s.island_radius(t) * k).round() as i32;
+    let (x, y) = ((area.left + area.right - w) / 2, area.top);
     let mut r: RECT = zeroed();
     GetWindowRect(h, &mut r);
-    let (x, y) = if center {
-        (
-            (area.left + area.right - w) / 2,
-            area.top + (10. * k) as i32,
-        )
-    } else {
-        (
-            ((r.left + r.right - w) / 2)
-                .min(area.right - w)
-                .max(area.left),
-            r.top.min(area.bottom - ht).max(area.top),
-        )
-    };
-    let radius = if tiny { ht } else { (28. * k).round() as i32 };
+    if IsWindowVisible(h) != 0
+        && (r.left, r.top, r.right - r.left, r.bottom - r.top) == (x, y, w, ht)
+    {
+        return;
+    }
+    // Flat top edge against the screen border, rounded bottom corners: the region
+    // starts above the window so its upper corners are cut away.
     SetWindowRgn(
         h,
-        CreateRoundRectRgn(0, 0, w + 1, ht + 1, radius, radius),
+        CreateRoundRectRgn(0, -radius * 2, w + 1, ht + 1, radius * 2, radius * 2),
         1,
     );
     SetWindowPos(
@@ -397,12 +505,29 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         String::new()
                     };
                     c.focus = s.key_focus.clone();
+                    if s.over == h {
+                        c.pressed.clone_from(&s.down);
+                    }
+                    // Only the window under the cursor tracks the hover fade.
+                    let (mix, fading) = if s.over == h {
+                        hover_mix(&c.hover)
+                    } else {
+                        (1., false)
+                    };
+                    c.hover_mix = mix;
+                    c.motion = !cfg!(test);
+                    let mut moving = fading;
                     if mini {
                         s.draw_mini(&mut c);
                         s.mini_hits = std::mem::take(&mut c.hits);
                     } else {
                         s.draw(&mut c);
                         s.hits = std::mem::take(&mut c.hits);
+                        moving |= animate_frame(s, &mut c, (rect.right, rect.bottom));
+                    }
+                    moving |= c.moving;
+                    if moving && !cfg!(test) {
+                        SetTimer(s.main, MOTION_TIMER, 16, None);
                     }
                     BitBlt(dc, 0, 0, rect.right, rect.bottom, c.dc, 0, 0, SRCCOPY);
                     if !mini {
@@ -441,9 +566,39 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     animate_island(s, true);
                     return;
                 }
+                if w == MOTION_TIMER {
+                    // One frame per tick; the next paint re-arms the timer if still moving.
+                    KillTimer(s.main, MOTION_TIMER);
+                    redraw(s.main);
+                    redraw(s.mini);
+                    return;
+                }
+                if w == TOAST_TIMER {
+                    // Repaints only while the notification grows or shrinks.
+                    if s.toast_over() {
+                        KillTimer(s.main, TOAST_TIMER);
+                        s.toast = None;
+                        redraw(s.main);
+                        redraw(s.mini);
+                    } else if s.toast_moving() {
+                        redraw(s.main);
+                    }
+                    return;
+                }
                 if w == 1 {
                     animate_island(s, false);
                     inline::flush(s, false);
+                    if s.search_due
+                        .is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(250))
+                    {
+                        s.search_due = None;
+                        s.search_hits = if s.search.trim().is_empty() {
+                            vec![]
+                        } else {
+                            crate::data::search(&s.root, &s.search).unwrap_or_default()
+                        };
+                        redraw(s.main);
+                    }
                     s.tick();
                     if s.link.is_some() {
                         s.mobile_tick(!inline::handle().is_null());
@@ -460,10 +615,33 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             0
         }
+        WAKE_MESSAGE => {
+            // A double click or « Appel Studio »: the Studio comes to the front.
+            // An order keeps the screen as it is; the island answers.
+            if crate::platform::voice::comes_forward(w) {
+                tray(h, false);
+                if !cfg!(test) {
+                    come_forward();
+                }
+                queue("open".into());
+            }
+            if let Some(command) = crate::platform::voice::command(w) {
+                queue(command);
+            }
+            0
+        }
         WM_HOTKEY => {
             with(|s| {
                 if s.rec.is_some() {
-                    queue(if w == 97 { "marker" } else { "snap" }.into())
+                    queue(
+                        match w {
+                            97 => "marker:quick",
+                            99 => "pause",
+                            100 => "record",
+                            _ => "snap",
+                        }
+                        .into(),
+                    )
                 }
             });
             0
@@ -498,7 +676,6 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             0
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_MOUSEMOVE | WM_LBUTTONUP => {
-            let mut drag = false;
             with(|s| {
                 let mini = s.mini == h;
                 let hits = if mini { &s.mini_hits } else { &s.hits };
@@ -517,7 +694,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     },
                 ));
                 if m == WM_MOUSEMOVE {
-                    if mini && s.island_step == 0 {
+                    if mini {
                         animate_island(s, false);
                     }
                     if s.hover != target || s.over != h {
@@ -533,10 +710,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     inline::finish(s);
                     s.key_focus.clear();
                     s.down = target;
+                    redraw(h);
                     if s.down.starts_with("block-menu:") {
                         SetCapture(h);
                     }
-                    drag = mini && s.down.is_empty() && y <= 60;
                 } else if m == WM_LBUTTONDBLCLK && mini && target.is_empty() {
                     position(s, true)
                 } else if m == WM_LBUTTONUP {
@@ -557,13 +734,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         }
                         queue(target)
                     }
-                    s.down.clear()
+                    s.down.clear();
+                    redraw(h);
                 }
             });
-            if drag {
-                ReleaseCapture();
-                SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
-            }
             0
         }
         WM_KEYDOWN => {
@@ -678,7 +852,13 @@ impl Drop for Instance {
         }
     }
 }
-pub fn acquire_instance() -> anyhow::Result<Instance> {
+/// Sent by a second launch (double click, voice) to the Studio already open.
+const WAKE_MESSAGE: u32 = WM_APP + 21;
+/// Set when the voice listener opened this Studio: the signal of voice::signal,
+/// sent as the wparam of the wake message to a Studio already open.
+pub static WOKEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// None when the Studio is already open: it has been brought to the front.
+pub fn acquire_instance() -> anyhow::Result<Option<Instance>> {
     unsafe {
         let handle = CreateMutexW(null(), 0, wide("Local\\AppelStudio.Rust.v1").as_ptr());
         if handle.is_null() {
@@ -686,9 +866,28 @@ pub fn acquire_instance() -> anyhow::Result<Instance> {
         }
         let exists = GetLastError() == ERROR_ALREADY_EXISTS;
         let instance = Instance(handle);
-        anyhow::ensure!(!exists, "Appel Studio est déjà ouvert.");
-        Ok(instance)
+        if !exists {
+            return Ok(Some(instance));
+        }
+        let open = FindWindowW(name().as_ptr(), null());
+        anyhow::ensure!(!open.is_null(), "Appel Studio est déjà ouvert.");
+        let voice = WOKEN.load(std::sync::atomic::Ordering::Relaxed);
+        PostMessageW(open, WAKE_MESSAGE, voice, 0);
+        Ok(None)
     }
+}
+/// Windows only lets the active app take the front. A tap on Alt counts as
+/// input for this process, as when the user clicks the taskbar.
+unsafe fn come_forward() {
+    let mut keys: [INPUT; 2] = zeroed();
+    for (i, k) in keys.iter_mut().enumerate() {
+        k.r#type = INPUT_KEYBOARD;
+        k.Anonymous.ki.wVk = VK_MENU;
+        if i == 1 {
+            k.Anonymous.ki.dwFlags = KEYEVENTF_KEYUP;
+        }
+    }
+    SendInput(2, keys.as_ptr(), size_of::<INPUT>() as i32);
 }
 pub fn run(mut s: Studio) -> anyhow::Result<()> {
     unsafe {
@@ -811,7 +1010,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 assert!(s.page == Page::Settings);
                 for expanded in [false, true] {
                     s.expanded = expanded;
-                    let mut c = Canvas::new(780, if expanded { 552 } else { 120 }, 2.);
+                    let mut c = Canvas::new(780, 552, 2.);
                     s.draw_mini(&mut c);
                     for (x, id) in [(295, "open"), (328, "more"), (361, "exit")] {
                         let hits: Vec<_> = c.hits.iter().filter(|a| a.has(x, 30)).collect();
@@ -820,12 +1019,17 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     }
                     assert!(c.hits.iter().any(|a| a.id == toggle_command(true)));
                 }
+                // The resting pill is one zone that keeps the island unfolded.
+                let mut pill = Canvas::new(464, 76, 2.);
+                s.draw_mini(&mut pill);
+                assert_eq!(pill.hits.len(), 1);
+                assert_eq!(pill.hits[0].id, "more");
                 let ctrl = std::sync::Arc::new(crate::capture::Control::default());
                 s.rec = Some(ctrl.clone());
                 s.expanded = true;
                 let mut draw = |frame| {
                     s.pulse_frame = frame;
-                    let mut c = Canvas::new(390, 60, 1.);
+                    let mut c = Canvas::new(390, 276, 1.);
                     s.draw_mini(&mut c);
                     (GetPixel(c.dc, 64, 20), GetPixel(c.dc, 56, 20))
                 };
@@ -845,19 +1049,19 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 s.draw_mini(&mut narrow);
                 assert_eq!(narrow.hits.len(), 1);
                 assert!(narrow.hits[0].has(65, 18));
-                let mut strip = Canvas::new(429, 84, 1.5);
+                let mut strip = Canvas::new(780, 552, 2.);
                 s.draw_mini(&mut strip);
                 for (id, x) in [
-                    ("pause", 144),
-                    ("record", 184),
-                    ("more", 260),
-                    ("open", 224),
+                    ("pause", 185),
+                    ("record", 238),
+                    ("more", 327),
+                    ("open", 293),
                 ] {
                     assert_eq!(
                         strip
                             .hits
                             .iter()
-                            .filter(|hit| hit.has(x, 22) && hit.id == id)
+                            .filter(|hit| hit.has(x, 30) && hit.id == id)
                             .count(),
                         1
                     );
@@ -938,6 +1142,114 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                         );
                     }
                 }
+                // Discarding a capture: refusing the question keeps it running, and a
+                // confirmed discard leaves neither a meeting nor a file behind.
+                use std::sync::atomic::Ordering::Relaxed;
+                let meetings = s.store.meetings.len();
+                let medias = s.root.join("medias");
+                std::fs::create_dir_all(&medias).unwrap();
+                s.file = medias.join("jetee.wav");
+                let shot = s.file.with_extension("12.png");
+                for f in [
+                    s.file.clone(),
+                    s.file.with_extension("micro.wav"),
+                    s.file.with_extension("pc.wav"),
+                    shot.clone(),
+                ] {
+                    std::fs::write(f, b"x").unwrap();
+                }
+                s.pending_items.push(crate::Evidence {
+                    file: Some(shot.clone()),
+                    ..Default::default()
+                });
+                s.page = Page::Record;
+                s.rec = Some(Default::default());
+                s.busy = true;
+                for (width, height) in [(930, 610), (1260, 805)] {
+                    let mut c = Canvas::new(width, height, 1.);
+                    s.draw(&mut c);
+                    for id in ["discard", "record", "pause", "marker"] {
+                        assert_eq!(
+                            c.hits.iter().filter(|hit| hit.id == id).count(),
+                            // The card and the status bar capsule both offer it.
+                            if id == "marker" { 1 } else { 2 },
+                            "{id} à {width}"
+                        );
+                    }
+                }
+                s.act("discard").unwrap();
+                let ctrl = s.rec.clone().unwrap();
+                assert!(!ctrl.stop.load(Relaxed) && !ctrl.paused.load(Relaxed));
+                assert!(!s.record_discard);
+                s.record_discard = true;
+                ctrl.stop.store(true, Relaxed);
+                let file = s.file.clone();
+                s.finish(Ok(crate::Done::Recorded(file.clone()))).unwrap();
+                assert!(s.rec.is_none() && !s.busy && s.pending_items.is_empty());
+                assert_eq!(s.store.meetings.len(), meetings);
+                assert_eq!(std::fs::read_dir(&medias).unwrap().count(), 0);
+                assert!(s.status.starts_with("Enregistrement supprimé"));
+                assert!(s.toast.as_ref().is_some_and(|t| t.2 == 2));
+                // The record button cancels a running 3-2-1 without starting anything.
+                s.countdown = Some((Instant::now(), false, None));
+                assert_eq!(s.countdown_left(), Some(3));
+                s.act("record").unwrap();
+                assert!(s.countdown.is_none() && s.rec.is_none() && !s.busy);
+                // So does "Annuler le démarrage", which sends "discard".
+                s.countdown = Some((Instant::now(), false, None));
+                s.act("discard").unwrap();
+                assert!(s.countdown.is_none() && s.rec.is_none() && !s.busy);
+                // The duration limit stops and saves with the proposed title, unasked.
+                let ctrl = std::sync::Arc::new(crate::capture::Control::default());
+                ctrl.started.store(true, Relaxed);
+                s.rec = Some(ctrl.clone());
+                std::fs::write(&s.file, vec![0u8; 44 + 32_000 * 60]).unwrap();
+                s.store.prefs.max_minutes = 1;
+                s.capture_limits();
+                assert!(ctrl.stop.load(Relaxed) && s.record_title.is_some());
+                s.store.prefs.max_minutes = 0;
+                s.record_title = None;
+                s.rec = None;
+                s.busy = false;
+                std::fs::remove_file(&s.file).unwrap();
+                // Dictated words: a note and a task are added, nothing is removed.
+                use crate::platform::voice::Dictation;
+                let pages = s.store.pages.len();
+                s.dictate(Dictation::Note("rappeler Sara pour le devis".into()))
+                    .unwrap();
+                assert_eq!(s.store.pages.len(), pages + 1);
+                let page = s.store.pages.last().unwrap();
+                assert!(page.title.starts_with("Note vocale"));
+                assert_eq!(page.blocks[0].text, "rappeler Sara pour le devis");
+                let tasks = s.store.personal.manual.len();
+                let tomorrow =
+                    (chrono::Local::now().date_naive() + chrono::Days::new(1)).to_string();
+                s.dictate(Dictation::Task {
+                    title: "envoyer le devis".into(),
+                    due: Some(tomorrow.clone()),
+                })
+                .unwrap();
+                let task = s.store.personal.manual.last().unwrap();
+                assert_eq!(s.store.personal.manual.len(), tasks + 1);
+                assert_eq!(task.due.as_deref(), Some(tomorrow.as_str()));
+                // A title without a meeting changes nothing.
+                s.dictate(Dictation::Title("Point hebdo".into())).unwrap();
+                assert!(s.record_title.is_none());
+                // With one, it stops and names it.
+                let ctrl = std::sync::Arc::new(crate::capture::Control::default());
+                s.rec = Some(ctrl.clone());
+                s.dictate(Dictation::Title("Point hebdo".into())).unwrap();
+                assert!(ctrl.stop.load(Relaxed));
+                assert_eq!(s.record_title.as_deref(), Some("Point hebdo"));
+                // Windows already stopped it: the name replaces the proposed one.
+                s.dictate(Dictation::Title("Revue client".into())).unwrap();
+                assert_eq!(s.record_title.as_deref(), Some("Revue client"));
+                s.record_title = None;
+                s.rec = None;
+                // A question about nothing in the meetings asks no model.
+                s.dictate(Dictation::Ask("zzqx inconnu wkp ?".into()))
+                    .unwrap();
+                assert!(!s.busy && !s.voice_asked);
             });
             inline::check_editor(main);
             with(|s| {
@@ -1063,12 +1375,30 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     s.check_link().unwrap();
                 }
             });
+            // Every page, every visible control: no click may crash the app.
+            with(|s| {
+                let (report, crashes) = crawl::every_button(s);
+                let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("target")
+                    .join("clics.txt");
+                let _ = std::fs::write(&out, &report);
+                assert_eq!(crashes, 0, "{report}");
+            });
             PostQuitMessage(0);
         }
         if !cfg!(test) && compact {
             with(|s| switch_view(s, true))
         } else if !cfg!(test) {
             show(main, true)
+        }
+        let woken = WOKEN.load(std::sync::atomic::Ordering::Relaxed);
+        if !cfg!(test) && woken != 0 {
+            // Started from the background: an input tap lets the window take the front.
+            come_forward();
+            SetForegroundWindow(main);
+            if let Some(command) = crate::platform::voice::command(woken) {
+                queue(command);
+            }
         }
         let mut shortcuts = false;
         let mut msg = zeroed();
@@ -1096,7 +1426,8 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                     }
                     if !cfg!(test) && shortcuts != s.rec.is_some() {
                         shortcuts = s.rec.is_some();
-                        for (id, key) in [(97, 77), (98, 80)] {
+                        // Ctrl+Maj+M repère, P image, Espace pause, Fin arrêter.
+                        for (id, key) in [(97, 77), (98, 80), (99, 0x20), (100, 0x23)] {
                             if shortcuts {
                                 if RegisterHotKey(
                                     main,

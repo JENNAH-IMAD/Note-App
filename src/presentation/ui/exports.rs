@@ -47,7 +47,8 @@ impl Studio {
                     &format!("export:{id}"),
                     [x + 18 + j as i32 * b, y + 56, b - 9, 39],
                     label,
-                    if j == 0 { 1 } else { 0 },
+                    // Equal formats: none of them looks pre-selected.
+                    2,
                 );
             }
             y += 130

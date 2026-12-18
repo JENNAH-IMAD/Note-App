@@ -56,6 +56,15 @@ impl Studio {
             true,
             INK,
         );
+        // A faint aurora haze behind the greeting: the page opens with the light of the voice.
+        c.glow(
+            [x + w / 3, y - 50, w * 2 / 3 + 40, 150],
+            x + w - 140,
+            y + 10,
+            360,
+            if c.dark { 0.24 } else { 0.16 },
+            WHITE,
+        );
         if c.hit("calendar:today", [x + w - 184, y + 9, 184, 31]) {
             c.round(x + w - 184, y + 9, 184, 31, 5, SOFT);
         }
@@ -165,23 +174,41 @@ impl Studio {
         }
         for (i, (_, id, ic, title, snippet, kind)) in recent.iter().enumerate() {
             let xx = x + i as i32 * (cw + gap);
-            let hot = c.hit(id, [xx, y, cw, 135]);
-            c.round(xx, y, cw, 110, 10, if hot { PINE } else { FAINT });
-            c.round(
-                xx + 1,
-                y + 1,
-                cw - 2,
-                108,
-                9,
-                if hot { SOFT } else { WHITE },
-            );
-            c.symbol(
-                ic,
-                [xx + 24, y + 25],
-                20,
-                if id == "mini" { PINE } else { DIM },
-            );
-            c.txt(xx + 44, y + 13, cw - 54, kind, 13, false, DIM);
+            let hot = c.hit(id, [xx, y, cw, 116]);
+            // The record shortcut is a small live activity: black, with the red light.
+            if id == "mini" {
+                let theme = c.dark;
+                c.dark = true;
+                let face = if hot { island::RAISED } else { island::BG };
+                c.round(xx, y, cw, 116, 18, face);
+                // The light of the voice rises from the corner, as on the phone and the site.
+                c.glow([xx - 60, y - 60, cw + 120, 236], xx + cw - 6, y - 18, 170, 0.62, face);
+                c.round(xx + 14, y + 14, 30, 30, 10, island::RAISED);
+                if self.rec.is_some() {
+                    self.capture_light(c, xx + 29, y + 29);
+                } else {
+                    c.round(xx + 23, y + 23, 12, 12, 6, island::REC);
+                }
+                c.txt(xx + 54, y + 18, cw - 64, kind, 12, false, island::MUTED);
+                let (title, sub) = if self.rec.is_some() {
+                    (clock(self.elapsed() as f64), "Capture en cours".to_string())
+                } else {
+                    (title.to_string(), snippet.to_string())
+                };
+                c.txt(xx + 16, y + 56, cw - 32, &title, 17, true, island::TEXT);
+                c.txt(xx + 16, y + 82, cw - 32, &sub, 13, false, island::MUTED);
+                // The aurora of the identity underlines the main action.
+                c.aurora_round(xx + 16, y + 106, cw - 32, 3, 2);
+                c.dark = theme;
+                continue;
+            }
+            c.panel(xx, y, cw, 116);
+            if hot {
+                c.round(xx + 1, y + 1, cw - 2, 114, 15, PAPER);
+            }
+            c.round(xx + 14, y + 14, 30, 30, 10, if hot { WHITE } else { SOFT });
+            c.symbol(ic, [xx + 29, y + 29], 16, INK);
+            c.txt(xx + 54, y + 18, cw - 64, kind, 12, false, DIM);
             let meeting = id
                 .strip_prefix("select:")
                 .and_then(|i| i.parse::<usize>().ok())
@@ -203,10 +230,10 @@ impl Studio {
             } else {
                 snippet.lines().next().unwrap_or_default()
             };
-            c.txt(xx + 14, y + 43, cw - 28, title, 17, true, INK);
-            c.txt(xx + 14, y + 74, cw - 28, sub, 13, false, DIM);
+            c.txt(xx + 16, y + 56, cw - 32, title, 17, true, INK);
+            c.txt(xx + 16, y + 82, cw - 32, sub, 13, false, DIM);
         }
-        y += 132;
+        y += 136;
         let count = self
             .store
             .meetings
@@ -237,23 +264,94 @@ impl Studio {
                 );
             }
         }
-        let bw = (w - 20) / 3;
-        for (k, (cmd, label, num)) in [
-            ("planner:review", "À valider", count),
-            ("page:urgent", "Urgentes ou en retard", late),
-            ("dayhome", "Aujourd’hui", due),
+        // Three counters as tiles: a large figure, its label and an arrow on hover.
+        let bw = (w - 28) / 3;
+        for (k, (cmd, icon, label, num, alert)) in [
+            ("planner:review", "tick", "À valider", count, false),
+            (
+                "page:urgent",
+                "clock",
+                "Urgentes ou en retard",
+                late,
+                late > 0,
+            ),
+            ("dayhome", "calendar", "Aujourd’hui", due, false),
         ]
-        .iter()
+        .into_iter()
         .enumerate()
         {
-            c.button(
-                cmd,
-                [x + k as i32 * (bw + 10), y, bw, 36],
-                &format!("{label}    {num}"),
-                2,
+            let bx = x + k as i32 * (bw + 14);
+            let hot = c.hit(cmd, [bx, y, bw, 72]);
+            c.panel(bx, y, bw, 72);
+            if hot {
+                c.round(bx + 1, y + 1, bw - 2, 70, 15, PAPER);
+            }
+            // Counts up when the Accueil opens, rolls when the number changes.
+            let shown = c.count(&format!("count:{cmd}"), num as i32);
+            c.txt(
+                bx + 18,
+                y + 9,
+                bw - 70,
+                &shown.to_string(),
+                26,
+                true,
+                if alert { RED } else { INK },
+            );
+            c.txt(bx + 18, y + 44, bw - 36, label, 13, false, DIM);
+            c.round(
+                bx + bw - 48,
+                y + 16,
+                32,
+                32,
+                16,
+                if hot { WHITE } else { SOFT },
+            );
+            c.symbol(
+                if hot { "expand" } else { icon },
+                [bx + bw - 32, y + 32],
+                15,
+                if alert { RED } else { INK },
             );
         }
-        y += 61;
+        y += 96;
+        // Offers the voice launch until it is on or put off.
+        if !self.store.prefs.voice_hint_hidden && !cfg!(test) && !crate::platform::voice::enabled()
+        {
+            c.panel(x, y, w, 68);
+            c.round(x + 14, y + 14, 40, 40, 20, INK);
+            c.symbol(
+                "rec",
+                [x + 34, y + 34],
+                17,
+                if c.dark { 0x111113 } else { WHITE },
+            );
+            c.txt(
+                x + 68,
+                y + 13,
+                w - 330,
+                "« Appel Studio » : ouvre, lance ou arrête une réunion à la voix",
+                15,
+                true,
+                INK,
+            );
+            c.txt(
+                x + 68,
+                y + 37,
+                w - 330,
+                "Français, anglais, arabe et darija · reconnaissance sur ce PC",
+                13,
+                false,
+                DIM,
+            );
+            c.button(
+                "voice-later",
+                [x + w - 236, y + 16, 106, 36],
+                "Plus tard",
+                0,
+            );
+            c.button("voice", [x + w - 120, y + 16, 104, 36], "Activer", 1);
+            y += 86;
+        }
         section(c, [x, y, w], "tasks", "Mes tâches");
         if c.hit("all-open", [x + w - 112, y - 3, 112, 31]) {
             c.round(x + w - 112, y - 3, 112, 31, 5, SOFT);
@@ -333,23 +431,8 @@ impl Studio {
             "Tout afficher",
             2,
         );
-        y += 36;
-        let media = self.store.recent_media();
-        if media.is_empty() {
-            c.txt(
-                x,
-                y,
-                w,
-                "Aucun enregistrement pour le moment.",
-                14,
-                false,
-                DIM,
-            );
-            y += 48;
-        }
-        for (i, m) in media.into_iter().take(5) {
-            y += self.recording_row(c, x, y, w, i, m);
-        }
+        y += 38;
+        y += self.recording_list(c, x, y, w, 5);
         let mut first = true;
         for (i, m) in self
             .store

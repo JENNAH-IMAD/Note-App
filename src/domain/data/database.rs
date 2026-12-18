@@ -37,7 +37,7 @@ pub(super) fn write(path: &Path, s: &Store) -> Result<()> {
     let mut put=t.prepare("INSERT INTO records VALUES(?1,?2,?3,?4) ON CONFLICT(kind,pos) DO UPDATE SET body=excluded.body,digest=excluded.digest WHERE records.digest<>excluded.digest")?;
     let mut add = |kind: &str, i: usize, bytes: Vec<u8>| -> Result<bool> {
         let hash = Sha256::digest(&bytes);
-        Ok(put.execute(params![kind, i, bytes, &hash[..]])? != 0)
+        Ok(put.execute(params![kind, i as i64, bytes, &hash[..]])? != 0)
     };
     add(
         "meta",
@@ -77,16 +77,19 @@ pub(super) fn write(path: &Path, s: &Store) -> Result<()> {
             }
             t.execute(
                 "INSERT OR REPLACE INTO library(rowid,pos,content) VALUES(?1,?2,?3)",
-                params![i + 1, i, body],
+                params![i as i64 + 1, i as i64, body],
             )?;
         }
     }
     drop(put);
     t.execute(
         "DELETE FROM records WHERE (kind='meeting' AND pos>=?1) OR (kind='page' AND pos>=?2)",
-        params![s.meetings.len(), s.pages.len()],
+        params![s.meetings.len() as i64, s.pages.len() as i64],
     )?;
-    t.execute("DELETE FROM library WHERE rowid>?1", [s.meetings.len()])?;
+    t.execute(
+        "DELETE FROM library WHERE rowid>?1",
+        [s.meetings.len() as i64],
+    )?;
     t.commit()?;
     Ok(())
 }
@@ -104,7 +107,7 @@ pub(super) fn read(path: &Path) -> Result<Store> {
             Sha256::digest(&bytes)[..] == r.get::<_, Vec<u8>>(3)?,
             "Données endommagées"
         );
-        let i: usize = r.get(1)?;
+        let i = usize::try_from(r.get::<_, i64>(1)?).context("Position invalide")?;
         match r.get::<_, String>(0)?.as_str() {
             "messages" => s.messages = serde_json::from_slice(&bytes)?,
             "meta" => {
@@ -133,15 +136,35 @@ pub(super) fn read(path: &Path) -> Result<Store> {
     );
     Ok(s)
 }
+/// The preferences alone, without reading the library (the voice listener).
+pub fn prefs(root: &Path) -> Result<Prefs> {
+    let c = open(&root.join("studio.db"))?;
+    let (bytes, digest): (Vec<u8>, Vec<u8>) = c.query_row(
+        "SELECT body,digest FROM records WHERE kind='meta' AND pos=0",
+        [],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    ensure!(
+        Sha256::digest(&bytes)[..] == digest[..],
+        "Données endommagées"
+    );
+    use serde::de::IgnoredAny as Skip;
+    let (prefs, ..): (Prefs, Skip, Skip, Skip, Skip, Skip) = serde_json::from_slice(&bytes)?;
+    Ok(prefs)
+}
 pub fn search(root: &Path, text: &str) -> Result<Vec<usize>> {
     let c = open(&root.join("studio.db"))?;
     let mut q =
         c.prepare("SELECT pos FROM library WHERE library MATCH ?1 ORDER BY rank LIMIT 100")?;
     let pattern = format!("\"{}\"*", text.replace('"', "\"\""));
     let hits = q
-        .query_map([pattern], |r| r.get(0))?
+        .query_map([pattern], |r| r.get::<_, i64>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(hits)
+    // Negative positions cannot come from write(); skip them rather than wrap around.
+    Ok(hits
+        .into_iter()
+        .filter_map(|p| usize::try_from(p).ok())
+        .collect())
 }
 #[test]
 fn migrate_and_detect_damage() -> Result<()> {
@@ -165,5 +188,21 @@ fn migrate_and_detect_damage() -> Result<()> {
     assert_eq!(fs::read(root.join("avant-sqlite/studio.json"))?, bytes);
     open(&root.join("studio.db"))?.execute("UPDATE records SET body=x'00' WHERE pos=3", [])?;
     assert!(Store::load(root).is_err());
+    Ok(())
+}
+#[test]
+fn listener_reads_only_the_preferences() -> Result<()> {
+    let d = tempfile::tempdir()?;
+    let root = d.path();
+    let mut s = Store::default();
+    s.prefs.speech = "ma".into();
+    s.meetings.push(demo());
+    s.save(root)?;
+    assert_eq!(prefs(root)?.speech, "ma");
+    // A damaged record is not trusted.
+    open(&root.join("studio.db"))?
+        .execute("UPDATE records SET body=x'00' WHERE kind='meta'", [])?;
+    assert!(prefs(root).is_err());
+    assert!(prefs(&root.join("absente")).is_err());
     Ok(())
 }

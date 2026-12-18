@@ -108,8 +108,14 @@ impl Studio {
         }
         let btn = if width < 730 { 139 } else { 170 };
         let bx = right - btn;
+        let mut lead = sx + 88;
+        // Throw the capture away without saving it, when the bar has room.
+        if recording && bx - (lead + 112) >= 90 {
+            c.button("discard", [lead + 8, bar_y, 104, 38], "Supprimer", 3);
+            lead += 112;
+        }
         if recording {
-            let start = (sx + 88 + bx) / 2 - 36;
+            let start = (lead + bx) / 2 - 36;
             self.capture_light(c, start + 10, bar_y + 19);
             c.mid(
                 [start + 22, bar_y, 52, 38],
@@ -406,7 +412,7 @@ impl Studio {
             136,
             32,
             16,
-            if hot { 0xe7e7e4 } else { SOFT },
+            if hot { 0xe3e6ee } else { SOFT },
         );
         c.mid([left + bar - 146, y + 9, 136, 32], outline, 14, true, INK);
     }

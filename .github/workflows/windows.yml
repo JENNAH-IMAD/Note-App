@@ -6,8 +6,13 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      # Actions pinned to commit SHAs. Dependabot proposes updates.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup component add clippy rustfmt
+      - name: Audit des dépendances (RustSec)
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
       - run: ./scripts/verify.ps1
       - shell: pwsh
         run: |
@@ -17,7 +22,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item target/release/AppelStudio.exe dist/
           Get-FileHash dist/*.exe | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content dist/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Appel-Studio-Windows
           path: dist/

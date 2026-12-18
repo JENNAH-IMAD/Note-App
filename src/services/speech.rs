@@ -1,6 +1,7 @@
 //! Local speech recognition. All times stay on the original 16 kHz clock.
 //! FFmpeg only converts unsupported media. Capture WAVs go straight to Whisper.
 use anyhow::{bail, ensure, Context, Result};
+pub mod optional;
 use regex::{Regex, RegexBuilder};
 use std::{
     collections::HashMap,
@@ -204,13 +205,125 @@ impl Lexicon {
     }
 }
 
+pub const LANGUAGES: &[(&str, &str)] = &[
+    ("auto", "Automatique"),
+    ("ma", "Mix Maroc"),
+    ("ary", "Darija marocaine"),
+    ("ar", "العربية"),
+    ("fr", "Français"),
+    ("en", "English"),
+    ("de", "Deutsch"),
+    ("ru", "Русский"),
+    ("uk", "Українська"),
+    ("sq", "Shqip"),
+    ("es", "Español"),
+    ("it", "Italiano"),
+    ("pt", "Português"),
+    ("nl", "Nederlands"),
+    ("tr", "Türkçe"),
+    ("zh", "中文"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("hi", "हिन्दी"),
+    ("pl", "Polski"),
+    ("ro", "Română"),
+    ("yue", "廣東話"),
+    ("af", "Afrikaans"),
+    ("am", "Amharic"),
+    ("hy", "Armenian"),
+    ("as", "Assamese"),
+    ("az", "Azerbaijani"),
+    ("ba", "Bashkir"),
+    ("eu", "Basque"),
+    ("be", "Belarusian"),
+    ("bn", "Bengali"),
+    ("bs", "Bosnian"),
+    ("br", "Breton"),
+    ("bg", "Bulgarian"),
+    ("ca", "Catalan"),
+    ("hr", "Croatian"),
+    ("cs", "Czech"),
+    ("da", "Danish"),
+    ("et", "Estonian"),
+    ("fo", "Faroese"),
+    ("fi", "Finnish"),
+    ("gl", "Galician"),
+    ("ka", "Georgian"),
+    ("el", "Greek"),
+    ("gu", "Gujarati"),
+    ("ht", "Haitian creole"),
+    ("ha", "Hausa"),
+    ("he", "Hebrew"),
+    ("hu", "Hungarian"),
+    ("is", "Icelandic"),
+    ("id", "Indonesian"),
+    ("jw", "Javanese"),
+    ("kn", "Kannada"),
+    ("kk", "Kazakh"),
+    ("km", "Khmer"),
+    ("lo", "Lao"),
+    ("la", "Latin"),
+    ("lv", "Latvian"),
+    ("ln", "Lingala"),
+    ("lt", "Lithuanian"),
+    ("lb", "Luxembourgish"),
+    ("mk", "Macedonian"),
+    ("mg", "Malagasy"),
+    ("ms", "Malay"),
+    ("ml", "Malayalam"),
+    ("mt", "Maltese"),
+    ("mi", "Maori"),
+    ("mr", "Marathi"),
+    ("mn", "Mongolian"),
+    ("my", "Myanmar"),
+    ("ne", "Nepali"),
+    ("no", "Norwegian"),
+    ("nn", "Nynorsk"),
+    ("oc", "Occitan"),
+    ("ps", "Pashto"),
+    ("fa", "Persian"),
+    ("pa", "Punjabi"),
+    ("sa", "Sanskrit"),
+    ("sr", "Serbian"),
+    ("sn", "Shona"),
+    ("sd", "Sindhi"),
+    ("si", "Sinhala"),
+    ("sk", "Slovak"),
+    ("sl", "Slovenian"),
+    ("so", "Somali"),
+    ("su", "Sundanese"),
+    ("sw", "Swahili"),
+    ("sv", "Swedish"),
+    ("tl", "Tagalog"),
+    ("tg", "Tajik"),
+    ("ta", "Tamil"),
+    ("tt", "Tatar"),
+    ("te", "Telugu"),
+    ("th", "Thai"),
+    ("bo", "Tibetan"),
+    ("tk", "Turkmen"),
+    ("ur", "Urdu"),
+    ("uz", "Uzbek"),
+    ("vi", "Vietnamese"),
+    ("cy", "Welsh"),
+    ("yi", "Yiddish"),
+    ("yo", "Yoruba"),
+];
+
+pub fn language_name(code: &str) -> Option<&'static str> {
+    LANGUAGES
+        .iter()
+        .find_map(|(key, label)| (*key == code).then_some(*label))
+}
+
 fn lang(code: &str) -> Result<&'static str> {
     match code {
         "auto" | "ma" => Ok("auto"),
         "ary" | "ar" => Ok("ar"),
-        "fr" => Ok("fr"),
-        "en" => Ok("en"),
-        _ => bail!("Langue non reconnue. Choisis Auto, Darija, arabe, français ou anglais."),
+        _ => LANGUAGES
+            .iter()
+            .find_map(|(key, _)| (*key == code).then_some(*key))
+            .context("Langue non reconnue. Choisis Automatique pour détecter une autre langue."),
     }
 }
 

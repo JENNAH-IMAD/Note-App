@@ -266,14 +266,20 @@ impl Studio {
         let code = uid().replace('-', "");
         let (link, address) = Link::start(&code)?;
         self.link = Some(link);
-        host::message(self.main,&format!("Ouvre {address}\n\nCode privé de cette session\n{code}\n\nSur un autre appareil, utilise une adresse HTTPS privée configurée sur le PC. Coupe la liaison après utilisation."));
+        host::message(self.main,&format!("Ouvre {address}\n\nCode privé de cette session\n{code}\n\nSur un autre appareil, utilise une adresse HTTPS privée configurée sur le PC. Le code expire après 8 heures et est révoqué après 10 essais incorrects. Coupe la liaison après utilisation."));
         Ok(())
     }
     pub(crate) fn mobile_tick(&mut self, editing: bool) {
         let Some(link) = &mut self.link else { return };
         if !matches!(link.child.try_wait(), Ok(None)) {
+            let reason = fs::read_to_string(link.dir.path().join("closed")).unwrap_or_default();
             self.link = None;
-            self.status = "Liaison interrompue".into();
+            self.status = match reason.as_str() {
+                "locked" => "Liaison coupée après des codes incorrects",
+                "expired" => "Code de liaison expiré. Réactive la liaison.",
+                _ => "Liaison interrompue",
+            }
+            .into();
             host::redraw(self.main);
             return;
         }

@@ -3,13 +3,14 @@ pub fn surface(c: u32, dark: bool) -> u32 {
     if !dark {
         return c;
     }
+    // The night of the identity: window, cards, controls and hover.
     match c {
-        INK => 0xf0eeeb,
-        PAPER => 0x202020,
-        WHITE => 0x191919,
-        FAINT => 0x333333,
-        SOFT | 0xf4f3ff => 0x2c2c2c,
-        0xe7e7e4 | 0xbdbdb8 => 0x393939,
+        INK => 0xf3f3f7,
+        PAPER => 0x0a0a0f,
+        WHITE => 0x15151c,
+        FAINT => 0x2c2c37,
+        SOFT | 0xf4f3ff => 0x22222b,
+        0xe3e6ee | 0xbfc2cc => 0x34343f,
         0xe2efdc => 0x244333,
         0xfdebd3 => 0x503823,
         0xe3effb => 0x203c57,
@@ -22,9 +23,9 @@ pub fn text(c: u32, dark: bool) -> u32 {
         return c;
     }
     match c {
-        INK => 0xf0eeeb,
-        DIM | 0x52576a => 0xaaa9a6,
-        PINE => 0x85c0fa,
+        INK => 0xf3f3f7,
+        DIM | 0x52576a => 0x9c9dad,
+        PINE => 0x8e80ff,
         RED => 0xffa49e,
         0x16755d => 0x67e4c0,
         0x90561c => 0xffc982,

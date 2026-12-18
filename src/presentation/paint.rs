@@ -1,18 +1,30 @@
 use std::{collections::HashMap, mem::zeroed, path::Path, ptr::null_mut};
 use windows_sys::Win32::{Foundation::*, Graphics::Gdi::*};
 
-pub const INK: u32 = 0x252522;
-pub const PINE: u32 = 0x1669b2;
-pub const MINT: u32 = 0xcfe6fe;
-pub const SOFT: u32 = 0xefefed;
-pub const DIM: u32 = 0x696963;
-pub const FAINT: u32 = 0xe9e9e7;
-pub const PAPER: u32 = 0xf8f8f7;
+// The identity shared with the site and the phone app: a deep ink, cool
+// greys and an iris accent that keeps 4.5:1 with white text and on SOFT.
+pub const INK: u32 = 0x0f1015;
+pub const PINE: u32 = 0x5b4df5;
+pub const MINT: u32 = 0xeeedff;
+pub const SOFT: u32 = 0xeceef3;
+pub const DIM: u32 = 0x62646f;
+pub const FAINT: u32 = 0xe4e6ee;
+pub const PAPER: u32 = 0xf4f5f8;
+/// Hover shade of the accent.
+pub const PINE_HOT: u32 = 0x4a3ce0;
 pub const ON_ACCENT: u32 = 0xfefeff;
 pub const WHITE: u32 = 0xffffff;
 pub const RED: u32 = 0xb33a32;
-pub const DARK: u32 = 0x242423;
-pub const TILE: u32 = 0x383837;
+pub const DARK: u32 = 0x1a1a22;
+pub const TILE: u32 = 0x2a2a35;
+/// The aurora of the identity, from blue to orange: `t` from 0 to 1. The same
+/// in both themes, like the island.
+pub fn aurora(t: f32) -> u32 {
+    const STOPS: [u32; 4] = [0x3e7bfa, 0x7a5cfa, 0xd95bd0, 0xff8a4c];
+    let t = t.clamp(0., 1.) * 3.;
+    let i = (t as usize).min(2);
+    mix(STOPS[i], STOPS[i + 1], t - i as f32)
+}
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
@@ -50,8 +62,131 @@ pub struct Canvas {
     pub hits: Vec<Hit>,
     pub hover: String,
     pub focus: String,
+    /// Progress of the hover fade on the hovered control, from 0 to 1.
+    pub hover_mix: f32,
+    /// Live window: selections glide (false in renders and tests, which stay still).
+    pub motion: bool,
+    /// Set while a glide runs: the window asks for another frame.
+    pub moving: bool,
+    /// Control held down by the mouse: it sinks slightly until released.
+    pub pressed: String,
     clip: (i32, i32),
     dirty: bool,
+}
+/// A selection moving to its new place (menu row, tab underline, segment, switch knob).
+struct Glide {
+    from: [f32; 4],
+    to: [i32; 4],
+    since: std::time::Instant,
+    /// Spring with overshoot; false: plain ease out (numbers).
+    spring: bool,
+}
+thread_local! {
+    static GLIDES: std::cell::RefCell<HashMap<String, Glide>> = std::cell::RefCell::new(HashMap::new());
+}
+/// Length of a glide, in seconds.
+const GLIDE: f32 = 0.34;
+/// Spring: fast start, a slight overshoot, then rest (ease-out back).
+pub fn spring(t: f32) -> f32 {
+    let t = t.clamp(0., 1.) - 1.;
+    let c1 = 1.1;
+    1. + (c1 + 1.) * t * t * t + c1 * t * t
+}
+impl Glide {
+    fn at(&self, now: std::time::Instant) -> ([i32; 4], bool) {
+        let t = now.duration_since(self.since).as_secs_f32() / GLIDE;
+        if t >= 1. {
+            return (self.to, false);
+        }
+        let e = if self.spring {
+            spring(t)
+        } else {
+            1. - (1. - t).powi(3)
+        };
+        let r = std::array::from_fn(|i| {
+            (self.from[i] + (self.to[i] as f32 - self.from[i]) * e).round() as i32
+        });
+        (r, true)
+    }
+}
+impl Canvas {
+    /// Where the selection `key` is drawn this frame: it glides to `to` when
+    /// that changes. Renders and tests get `to` at once.
+    pub fn glide(&mut self, key: &str, to: [i32; 4]) -> [i32; 4] {
+        self.glide_on(key, to, false)
+    }
+    /// Same, sideways only: on a page that scrolls, the selection follows the
+    /// scroll at once and only its moves from left to right are animated.
+    pub fn glide_x(&mut self, key: &str, to: [i32; 4]) -> [i32; 4] {
+        self.glide_on(key, to, true)
+    }
+    fn glide_on(&mut self, key: &str, to: [i32; 4], sideways: bool) -> [i32; 4] {
+        if !self.motion {
+            return to;
+        }
+        let now = std::time::Instant::now();
+        let (r, moving) = GLIDES.with_borrow_mut(|g| {
+            let e = g.entry(key.to_owned()).or_insert(Glide {
+                from: to.map(|v| v as f32),
+                to,
+                since: now - std::time::Duration::from_secs(1),
+                spring: true,
+            });
+            if sideways && (e.to[0], e.to[2]) == (to[0], to[2]) {
+                // Scrolled, not moved: follow at once.
+                e.from[1] = to[1] as f32;
+                e.from[3] = to[3] as f32;
+                e.to = to;
+            } else if e.to != to {
+                // From where it is now, so a new click mid-way stays smooth.
+                e.from = e.at(now).0.map(|v| v as f32);
+                if sideways {
+                    e.from[1] = to[1] as f32;
+                    e.from[3] = to[3] as f32;
+                }
+                e.to = to;
+                e.since = now;
+            }
+            e.at(now)
+        });
+        self.moving |= moving;
+        r
+    }
+    /// A number that counts up to `value` the first time it is shown, and
+    /// rolls to its new value when it changes.
+    pub fn count(&mut self, key: &str, value: i32) -> i32 {
+        if !self.motion {
+            return value;
+        }
+        let now = std::time::Instant::now();
+        let to = [value, 0, 0, 0];
+        let (r, moving) = GLIDES.with_borrow_mut(|g| {
+            let e = g.entry(key.to_owned()).or_insert(Glide {
+                from: [0.; 4],
+                to,
+                since: now,
+                spring: false,
+            });
+            if e.to != to {
+                e.from = e.at(now).0.map(|v| v as f32);
+                e.to = to;
+                e.since = now;
+            }
+            e.at(now)
+        });
+        self.moving |= moving;
+        r[0]
+    }
+}
+/// Mixes two colours; `t` 0 gives `a`, 1 gives `b`.
+pub fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let t = (t.clamp(0., 1.) * 256.) as u32;
+    let mut out = 0;
+    for shift in [0, 8, 16] {
+        let (x, y) = ((a >> shift) & 255, (b >> shift) & 255);
+        out |= ((x * (256 - t) + y * t) >> 8) << shift;
+    }
+    out
 }
 impl Canvas {
     pub fn new(sw: i32, sh: i32, k: f32) -> Self {
@@ -83,6 +218,10 @@ impl Canvas {
                 hits: vec![],
                 hover: String::new(),
                 focus: String::new(),
+                hover_mix: 1.,
+                motion: false,
+                moving: false,
+                pressed: String::new(),
                 clip: (0, sh),
                 dirty: false,
             }
@@ -160,9 +299,208 @@ impl Canvas {
             }
         }
     }
+    /// Composites `src` at logical (x, y) with an opacity, and keeps its click zones.
+    /// Pixels still showing `keep` (the backdrop outside a rounded shape) stay intact.
+    pub fn blend_from(&mut self, src: &Canvas, x: i32, y: i32, alpha: f32, keep: u32) {
+        unsafe { GdiFlush() };
+        self.dirty = false;
+        let a = (alpha.clamp(0., 1.) * 255.).round() as u32;
+        let (dx, dy) = (self.px(x), self.px(y));
+        for j in 0..src.sh {
+            let ty = dy + j;
+            if ty < self.clip.0.max(0) || ty >= self.clip.1.min(self.sh) {
+                continue;
+            }
+            for i in 0..src.sw {
+                let tx = dx + i;
+                if tx < 0 || tx >= self.sw {
+                    continue;
+                }
+                // Both rectangles were bounds-checked above.
+                unsafe {
+                    let d = &mut *self.ptr.add((ty * self.sw + tx) as usize);
+                    if *d & 0xffffff == keep {
+                        continue;
+                    }
+                    let s = *src.ptr.add((j * src.sw + i) as usize);
+                    let mut out = 0;
+                    for shift in [0, 8, 16] {
+                        out |= ((((s >> shift) & 255) * a + ((*d >> shift) & 255) * (255 - a))
+                            / 255)
+                            << shift;
+                    }
+                    *d = out;
+                }
+            }
+        }
+        for hit in &src.hits {
+            let [hx, hy, hw, hh] = hit.r;
+            self.hit(&hit.id, [hx + x, hy + y, hw, hh]);
+        }
+    }
+    /// Copy of the finished frame, for the next page transition.
+    #[cfg(test)]
+    pub fn snapshot(&mut self) -> Vec<u32> {
+        let mut frame = Vec::new();
+        self.snapshot_into(&mut frame);
+        frame
+    }
+    /// Same as `snapshot`, reusing the buffer of the previous copy.
+    pub fn snapshot_into(&mut self, frame: &mut Vec<u32>) {
+        unsafe { GdiFlush() };
+        self.dirty = false;
+        // The DIB holds exactly sw × sh pixels.
+        let pixels = unsafe { std::slice::from_raw_parts(self.ptr, (self.sw * self.sh) as usize) };
+        frame.clear();
+        frame.extend_from_slice(pixels);
+    }
+    /// Page transition inside the logical rectangle `area`: the old page fades
+    /// into the background, then the new one rises from 18 px lower and fades
+    /// in as a cascade, the top first and each lower band a little later, so
+    /// the two pages never read on top of each other. `t` runs from 0 to 1.
+    pub fn reveal(&mut self, previous: &[u32], area: [i32; 4], t: f32) {
+        if previous.len() != (self.sw * self.sh) as usize {
+            return;
+        }
+        let x0 = self.px(area[0]).clamp(0, self.sw);
+        let x1 = self.px(area[0] + area[2]).clamp(0, self.sw);
+        let y0 = self.px(area[1]).clamp(0, self.sh);
+        let y1 = self.px(area[1] + area[3]).clamp(0, self.sh);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        unsafe { GdiFlush() };
+        self.dirty = false;
+        let t = t.clamp(0., 1.);
+        // The old page is gone after 35 %.
+        let out = (1. - t / 0.35).max(0.);
+        let wo = (out * out * 256.) as i32;
+        let rise = self.px(18) as f32;
+        let span = (y1 - y0).max(1) as f32;
+        // The page background, read where pages draw nothing: the bottom-right corner.
+        let bg = unsafe { *self.ptr.add(((y1 - 1) * self.sw + x1 - 1) as usize) };
+        // Bottom-up, so each row still reads the untouched rows above it.
+        for j in (y0..y1).rev() {
+            // Each band starts up to 28 % later than the top one; ease out cubic.
+            let lag = 0.28 * (j - y0) as f32 / span;
+            let e = 1. - (1. - ((t - 0.12 - lag) / 0.6).clamp(0., 1.)).powi(3);
+            let wn = (e * 256.) as i32;
+            let from = (j - ((1. - e) * rise).round() as i32).max(y0);
+            for i in x0..x1 {
+                // Both coordinates were clamped to the bitmap above.
+                unsafe {
+                    let new = *self.ptr.add((from * self.sw + i) as usize);
+                    let old = previous[(j * self.sw + i) as usize];
+                    let mut px = 0;
+                    for s in [0, 8, 16] {
+                        let b = (bg >> s & 255) as i32;
+                        let (n, o) = ((new >> s & 255) as i32 - b, (old >> s & 255) as i32 - b);
+                        px |= ((b + ((n * wn + o * wo) >> 8)).clamp(0, 255) as u32) << s;
+                    }
+                    *self.ptr.add((j * self.sw + i) as usize) = px;
+                }
+            }
+        }
+    }
+    /// A rounded shape filled with the aurora from left to right, as the
+    /// halo of the main actions. Its corners are smoothed like `round`.
+    pub fn aurora_round(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32) {
+        if w <= 0 || h <= 0 {
+            return;
+        }
+        let (x1, y1, x2, y2) = (self.px(x), self.px(y), self.px(x + w), self.px(y + h));
+        let l = x1.max(0);
+        let rr = x2.min(self.sw);
+        if l >= rr || y1 >= self.clip.1 || y2 <= self.clip.0 {
+            return;
+        }
+        if self.dirty {
+            unsafe {
+                GdiFlush();
+            }
+            self.dirty = false
+        }
+        let radius = self.px(r).min((x2 - x1) / 2).min((y2 - y1) / 2).max(0);
+        let span = (x2 - x1).max(1) as f32;
+        for j in y1.max(self.clip.0)..y2.min(self.clip.1) {
+            let dy = radius - (j - y1).min(y2 - 1 - j);
+            let edge = if dy > 0 {
+                let a = radius as f32;
+                a - (a * a - (dy as f32 - 0.5).powi(2)).max(0.).sqrt()
+            } else {
+                0.
+            };
+            let a = l.max(x1 + edge as i32);
+            let b = rr.min(x2 - edge as i32);
+            if a >= b {
+                continue;
+            }
+            let cover = 1.0 - edge.fract();
+            for i in a..b {
+                let color = aurora((i - x1) as f32 / span);
+                // The row is inside the DIB: a and b are clamped to it above.
+                let p = unsafe { &mut *self.ptr.add((j * self.sw + i) as usize) };
+                *p = if edge > 0. && (i == a || i == b - 1) {
+                    mix(*p, color, cover)
+                } else {
+                    color
+                };
+            }
+        }
+    }
+    /// A soft aurora light centred on (`cx`, `cy`), fading out at `radius`,
+    /// within the rectangle `area`. Only pixels of the `on` surface take it:
+    /// text, icons and rounded edges already drawn stay crisp.
+    pub fn glow(&mut self, area: [i32; 4], cx: i32, cy: i32, radius: i32, strength: f32, on: u32) {
+        let on = theme::surface(on, self.dark);
+        let [x, y, w, h] = area;
+        let (x1, y1) = (self.px(x).max(0), self.px(y).max(self.clip.0));
+        let (x2, y2) = (self.px(x + w).min(self.sw), self.px(y + h).min(self.clip.1));
+        let (cx, cy, r) = (
+            self.px(cx) as f32,
+            self.px(cy) as f32,
+            self.px(radius).max(1) as f32,
+        );
+        if x1 >= x2 || y1 >= y2 {
+            return;
+        }
+        if self.dirty {
+            unsafe {
+                GdiFlush();
+            }
+            self.dirty = false
+        }
+        for j in y1..y2 {
+            for i in x1..x2 {
+                let (dx, dy) = (i as f32 - cx, j as f32 - cy);
+                let d = (dx * dx + dy * dy).sqrt() / r;
+                if d >= 1. {
+                    continue;
+                }
+                // The row is inside the DIB: the area is clamped to it above.
+                let p = unsafe { &mut *self.ptr.add((j * self.sw + i) as usize) };
+                if *p != on {
+                    continue;
+                }
+                // The light fades out before the edges of the area: never a hard line.
+                let feather = self.px(56).max(1) as f32;
+                let ex = ((i - x1).min(x2 - 1 - i) as f32 / feather).min(1.);
+                let ey = ((j - y1).min(y2 - 1 - j) as f32 / feather).min(1.);
+                let falloff = (1. - d) * (1. - d) * ex * ey;
+                // Blue at the left of the light, orange at its right, as the aurora.
+                let color = aurora(0.5 + dx / (2. * r));
+                *p = mix(*p, color, strength * falloff);
+            }
+        }
+    }
+    /// Card: 16 px corners, a hairline and, in the light theme, a soft drop shadow.
     pub fn panel(&mut self, x: i32, y: i32, w: i32, h: i32) {
-        self.round(x, y, w, h, 7, FAINT);
-        self.round(x + 1, y + 1, w - 2, h - 2, 6, WHITE)
+        if !self.dark {
+            self.round(x - 1, y + 1, w + 2, h + 3, 18, 0xeef0f5);
+            self.round(x, y + 1, w, h + 1, 17, 0xe3e5ee);
+        }
+        self.round(x, y, w, h, 16, FAINT);
+        self.round(x + 1, y + 1, w - 2, h - 2, 15, WHITE)
     }
     #[allow(
         clippy::too_many_arguments,
@@ -321,25 +659,46 @@ impl Canvas {
     pub fn button(&mut self, id: &str, r: [i32; 4], s: &str, kind: i32) {
         let [x, y, w, h] = r;
         let hot = self.hit(id, r);
-        let (bg, fg, border) = match kind {
-            1 => (if hot { 0x145892 } else { PINE }, WHITE, PINE),
-            2 => (if hot { 0xe7e7e4 } else { SOFT }, INK, SOFT),
-            3 => (if hot { 0xffe2df } else { 0xfff0ed }, RED, 0xffddd6),
-            4 => (if hot { 0x424667 } else { TILE }, WHITE, 0x454863),
-            5 => (if hot { 0xa9a3fa } else { MINT }, DARK, MINT),
-            _ => (
-                if hot { PAPER } else { WHITE },
-                INK,
-                if hot { 0xbdbdb8 } else { FAINT },
-            ),
+        let dark = self.dark;
+        let colours = |hot: bool| {
+            // Primary actions use the island ink: black in light mode, white in dark mode.
+            let ink = match (dark, hot) {
+                (false, false) => INK,
+                (false, true) => 0x3a3a3c,
+                (true, false) => 0xe8e8ed,
+                (true, true) => 0xfefefe,
+            };
+            let (bg, fg, border) = match kind {
+                1 => (ink, if dark { 0x111113 } else { WHITE }, ink),
+                2 => (if hot { 0xe3e6ee } else { SOFT }, INK, SOFT),
+                3 => (if hot { 0xffe2df } else { 0xfff0ed }, RED, 0xffddd6),
+                4 => (if hot { 0x424667 } else { TILE }, WHITE, 0x454863),
+                5 => (if hot { 0xa9a3fa } else { MINT }, DARK, MINT),
+                _ => (
+                    if hot { PAPER } else { WHITE },
+                    INK,
+                    if hot { 0xbfc2cc } else { FAINT },
+                ),
+            };
+            (theme::surface(bg, dark), fg, theme::surface(border, dark))
         };
-        let corner = if kind >= 4 && self.w <= 400 {
-            h / 2
-        } else if h >= 34 {
-            8
+        // The hovered button eases from its resting colours to its hover colours.
+        let (bg, fg, border) = if hot && self.hover_mix < 1. {
+            let ((b0, _, r0), (b1, f, r1)) = (colours(false), colours(true));
+            (mix(b0, b1, self.hover_mix), f, mix(r0, r1, self.hover_mix))
         } else {
-            6
+            colours(hot)
         };
+        // Held down: the button sinks 1 px on each side and darkens a little.
+        let (x, y, w, h, bg) = if hot && self.pressed == id {
+            let shade = if dark { WHITE } else { 0x000000 };
+            (x + 1, y + 1, w - 2, h - 2, mix(bg, shade, 0.09))
+        } else {
+            (x, y, w, h, bg)
+        };
+        let r = [x, y, w, h];
+        // Every action is a capsule, like the island controls.
+        let corner = if kind >= 4 && self.w > 400 { 10 } else { h / 2 };
         self.round(
             x,
             y,
@@ -348,9 +707,9 @@ impl Canvas {
             corner,
             if id == self.focus {
                 if self.dark {
-                    0x85c0fa
+                    0x8e80ff
                 } else {
-                    0x08457b
+                    PINE_HOT
                 }
             } else {
                 border
@@ -401,7 +760,7 @@ impl Canvas {
     }
     pub fn tool(&mut self, id: &str, icon: &'static str, x: i32, y: i32, color: u32) {
         if self.hit(id, [x, y, 30, 30]) {
-            self.round(x, y, 30, 30, 5, SOFT);
+            self.round(x, y, 30, 30, 15, SOFT);
         }
         self.symbol(icon, [x + 15, y + 15], 18, color);
     }
@@ -545,4 +904,50 @@ impl Canvas {
             SetStretchBltMode(self.dc, old_mode);
         }
     }
+}
+#[test]
+fn page_transition_goes_from_old_to_new_frame() {
+    let mut old = Canvas::new(40, 40, 1.);
+    old.round(0, 0, 40, 40, 0, 0x000000);
+    let before = old.snapshot();
+    let frame = |t: f32| {
+        let mut c = Canvas::new(40, 40, 1.);
+        c.round(0, 0, 40, 40, 0, 0xffffff);
+        c.reveal(&before, [10, 0, 30, 40], t);
+        c.snapshot()
+    };
+    let (start, middle, end) = (frame(0.), frame(0.1), frame(1.));
+    // Left of the area: always the new frame. Inside: old at 0, new at 1, fading early on.
+    assert_eq!(start[20 * 40 + 5] & 0xffffff, 0xffffff);
+    assert_eq!(start[20 * 40 + 25] & 0xffffff, 0x000000);
+    assert_eq!(end[20 * 40 + 25] & 0xffffff, 0xffffff);
+    let grey = middle[20 * 40 + 25] & 255;
+    assert!(grey > 64 && grey < 192, "{grey}");
+    assert_eq!(mix(0x000000, 0xffffff, 0.5) & 255, 127);
+}
+#[test]
+fn selections_glide_and_numbers_count() {
+    let mut c = Canvas::new(40, 40, 1.);
+    // Renders and tests: no motion, the target at once.
+    assert_eq!(c.glide("test-still", [5, 0, 10, 2]), [5, 0, 10, 2]);
+    c.motion = true;
+    assert_eq!(c.glide("test-glide", [0, 0, 10, 2]), [0, 0, 10, 2]);
+    assert!(!c.moving, "a first appearance does not move");
+    let mid = c.glide("test-glide", [100, 0, 10, 2]);
+    assert!(c.moving && mid[0] < 100, "{mid:?}");
+    // Sideways: a scroll follows at once, a move to the side glides.
+    c.glide_x("test-side", [0, 0, 10, 2]);
+    assert_eq!(c.glide_x("test-side", [0, 50, 10, 2]), [0, 50, 10, 2]);
+    assert!(c.glide_x("test-side", [80, 50, 10, 2])[0] < 80);
+    // The spring overshoots a little, then rests exactly on the target.
+    assert!((0..10).any(|i| spring(0.5 + i as f32 * 0.04) > 1.0));
+    assert_eq!(spring(1.), 1.);
+    assert!(spring(0.).abs() < 1e-4);
+    // A number counts up from zero the first time.
+    assert!(c.count("test-count", 40) < 40);
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    c.moving = false;
+    assert_eq!(c.glide("test-glide", [100, 0, 10, 2]), [100, 0, 10, 2]);
+    assert_eq!(c.count("test-count", 40), 40);
+    assert!(!c.moving);
 }

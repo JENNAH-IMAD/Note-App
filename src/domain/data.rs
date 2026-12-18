@@ -79,6 +79,20 @@ pub struct Prefs {
     pub exclusions: String,
     pub distance: u32,
     pub minimum: usize,
+    /// Shows 3-2-1 in the island before the capture starts.
+    pub countdown: bool,
+    /// Stops and saves the capture after this many silent minutes; 0 turns it off.
+    pub silence_stop: u64,
+    /// Stops and saves the capture after this many minutes; 0 means no limit.
+    pub max_minutes: u64,
+    /// Endpoint id of the chosen microphone; empty follows the Windows default.
+    pub microphone: String,
+    /// Name shown for the chosen microphone.
+    pub microphone_name: String,
+    /// "Plus tard" on the home card that offers the voice launch.
+    pub voice_hint_hidden: bool,
+    /// The island says its voice answers aloud.
+    pub spoken: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -95,6 +109,13 @@ impl Default for Prefs {
             interval: 30,
             distance: 6,
             minimum: 8,
+            countdown: true,
+            silence_stop: 15,
+            max_minutes: 0,
+            microphone: String::new(),
+            microphone_name: String::new(),
+            voice_hint_hidden: false,
+            spoken: true,
             exclusions: "KeePass,Bitwarden,1Password,Banque,Password Manager".into(),
         }
     }
@@ -105,7 +126,23 @@ pub mod calendar;
 mod database;
 mod migration;
 mod storage;
-pub use database::search;
+pub use database::{prefs, search};
+/// The library of the Studio: `%LOCALAPPDATA%\AppelStudio\Rust`, or the
+/// restored copy that bibliotheque.txt names.
+pub fn live_root() -> Result<PathBuf> {
+    let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Dossier local absent")?)
+        .join("AppelStudio");
+    let n = fs::read_to_string(base.join("bibliotheque.txt")).unwrap_or_default();
+    if n.starts_with("restauration-") && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        ensure!(
+            base.join(&n).join("studio.db").is_file(),
+            "Restauration introuvable"
+        );
+        Ok(base.join(n))
+    } else {
+        Ok(base.join("Rust"))
+    }
+}
 pub fn uid() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -198,7 +235,7 @@ mod retrieval;
 mod tasks;
 pub(crate) use exports::{export, Lang};
 pub use planning::*;
-pub use retrieval::sources;
+pub use retrieval::{followup_sources, sources};
 impl Meeting {
     pub fn replace_segments(&mut self, rows: Vec<Evidence>) {
         let old: BTreeSet<_> = self

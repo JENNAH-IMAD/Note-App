@@ -33,8 +33,8 @@ impl Priority {
     pub fn label(self) -> &'static str {
         match self {
             Self::Urgent => "Urgente",
-            Self::First => "P1 · En premier",
-            Self::Second => "P2 · Ensuite",
+            Self::First => "Prioritaire",
+            Self::Second => "Ensuite",
             Self::Flexible => "Flexible",
         }
     }

@@ -17,21 +17,19 @@ fn row(
     indent: i32,
 ) {
     let hot = c.hit(id, [8, y, side - 23, 30]);
-    if hot || active {
-        c.round(8, y, side - 23, 30, 5, if active { 0xefefed } else { SOFT });
+    // The selection itself is drawn by the sidebar, gliding from row to row.
+    if hot && !active {
+        c.round(8, y, side - 23, 30, 8, SOFT);
     }
     let compact = side < 80;
     let cx = if compact { side / 2 } else { 24 + indent };
+    // The open page wears the iris accent, as on the site and the phone.
     c.symbol(
         icon,
         [cx, y + 15],
         18,
         if active {
-            if c.dark {
-                0x68b6ff
-            } else {
-                PINE
-            }
+            PINE
         } else if hot {
             INK
         } else {
@@ -90,28 +88,15 @@ impl Studio {
         c.tool("compact", "open", 35, 0, DIM);
         c.tool("page:home", "inbox", side - 67, 0, DIM);
         c.tool("new-page", "compose", side - 37, 0, DIM);
-        let hot = c.hit("search", [4, 35, side - 16, 32]);
-        c.round(
-            4,
-            35,
-            side - 16,
-            32,
-            8,
-            if hot {
-                DIM
-            } else {
-                if c.dark {
-                    0x3b3b3b
-                } else {
-                    0xe0e0de
-                }
-            },
-        );
-        c.round(5, 36, side - 18, 30, 7, PAPER);
+        // Search: a white capsule with its glass, like the island controls.
+        let hot = c.hit("search", [8, 35, side - 23, 32]);
+        c.round(8, 35, side - 23, 32, 16, if hot { 0xbfc2cc } else { FAINT });
+        c.round(9, 36, side - 25, 30, 15, WHITE);
+        c.symbol("search", [25, 51], 14, DIM);
         c.txt(
-            13,
+            37,
             40,
-            side - 81,
+            side - 103,
             if side < 220 {
                 "Rechercher"
             } else {
@@ -122,17 +107,17 @@ impl Studio {
             DIM,
         );
         c.round(
-            side - 61,
-            42,
-            43,
-            19,
-            4,
+            side - 64,
+            41,
+            44,
+            20,
+            10,
             if c.dark { 0x353535 } else { SOFT },
         );
-        c.mid([side - 61, 42, 43, 19], "Ctrl K", 12, true, DIM);
+        c.mid([side - 64, 41, 44, 20], "Ctrl K", 11, true, DIM);
         let mut y = 77;
         let step = if h < 650 { 30 } else { 33 };
-        for (id, ic, label, on) in [
+        let items = [
             (
                 "page:dashboard",
                 "dashboard",
@@ -182,10 +167,33 @@ impl Studio {
                 self.page == Page::Export,
             ),
             ("trash", "trash", "Corbeille", self.page == Page::Trash),
-        ] {
-            if matches!(id, "page:all" | "memory-shortcut") {
-                c.round(14, y + 5, side - 30, 1, 0, FAINT);
-                y += 12;
+        ];
+        // Named groups instead of bare dividers.
+        let group = |id: &str| match id {
+            "page:all" => Some("Bibliothèque"),
+            "page:tasks" => Some("Planifier"),
+            "memory-shortcut" => Some("Outils"),
+            _ => None,
+        };
+        let gap = if h < 650 { 22 } else { 28 };
+        // The selection first, under the rows: it glides to the page just opened.
+        let mut at = y;
+        for (id, _, _, on) in &items {
+            at += if group(id).is_some() { gap } else { 0 };
+            if *on {
+                let r = c.glide("sidebar", [8, at, side - 23, 30]);
+                // A raised white card, with a soft shadow in the light theme.
+                if !c.dark {
+                    c.round(r[0], r[1] + 1, r[2], r[3] + 1, 9, 0xe3e5ee);
+                }
+                c.round(r[0], r[1], r[2], r[3], 8, WHITE);
+            }
+            at += step;
+        }
+        for (id, ic, label, on) in items {
+            if let Some(group) = group(id) {
+                c.txt(16, y + gap - 21, side - 32, group, 11, true, DIM);
+                y += gap;
             }
             row(c, side, y, id, ic, label, on, 0);
             y += step;
@@ -260,15 +268,71 @@ impl Studio {
             self.side_max = 0;
             self.side_scroll = 0;
         }
-        c.round(0, h - 42, side, 1, 0, FAINT);
-        if c.hit("pages:footer", [5, h - 37, side - 89, 33]) {
-            c.round(5, h - 37, side - 89, 32, 5, SOFT);
+        c.round(0, h - 46, side, 1, 0, FAINT);
+        // Footer island: opens Mini Studio; during a capture, it is the live activity.
+        let (ix, iy, iw, ih) = (8, h - 40, side - 54, 34);
+        let hot = c.hit("mini", [ix, iy, iw, ih]);
+        let theme = c.dark;
+        c.dark = true;
+        if theme {
+            c.round(ix - 1, iy - 1, iw + 2, ih + 2, ih / 2 + 1, island::HOVER);
         }
-        c.mark(10, h - 31, 22);
-        c.txt(38, h - 32, side - 122, "Appel Studio", 13, true, INK);
-
-        c.tool("mini", "mini", side - 70, h - 35, DIM);
-        c.tool("page:prefs", "prefs", side - 37, h - 35, DIM);
+        c.round(
+            ix,
+            iy,
+            iw,
+            ih,
+            ih / 2,
+            if hot { island::RAISED } else { island::BG },
+        );
+        let mid = iy + ih / 2;
+        if let Some(ctrl) = &self.rec {
+            self.capture_light(c, ix + 18, mid);
+            c.txt(
+                ix + 32,
+                mid - 11,
+                56,
+                &clock(self.elapsed() as f64),
+                13,
+                true,
+                island::TEXT,
+            );
+            let paused = ctrl.paused.load(Relaxed);
+            let bars = ((iw - 104) / 4).clamp(0, 16);
+            for (i, level) in self.meter.iter().rev().take(bars as usize).enumerate() {
+                let height = if paused {
+                    4
+                } else {
+                    (4 + (*level).clamp(0, 100) / 6).min(ih - 14)
+                };
+                c.round(
+                    ix + iw - 16 - i as i32 * 4,
+                    mid - height / 2,
+                    2,
+                    height,
+                    1,
+                    if paused {
+                        island::HOLD
+                    } else {
+                        aurora(1. - i as f32 / (bars - 1).max(1) as f32)
+                    },
+                );
+            }
+        } else {
+            c.round(ix + 13, mid - 5, 10, 10, 5, island::REC);
+            c.txt(
+                ix + 31,
+                mid - 11,
+                iw - 62,
+                "Mini Studio",
+                13,
+                true,
+                island::TEXT,
+            );
+            c.symbol("mini", [ix + iw - 19, mid], 15, island::MUTED);
+        }
+        c.dark = theme;
+        c.tool("page:prefs", "prefs", side - 40, h - 38, DIM);
         self.view().info(self).1
     }
 }

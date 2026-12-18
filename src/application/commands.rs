@@ -154,17 +154,23 @@ impl Studio {
             }
             "mic-source" if self.rec.is_none() => self.mic = !self.mic,
             "mini" => unsafe { host::switch_view(self, true) },
+            // Pins the island open, or folds it back. Folding ignores the hover until
+            // the cursor leaves, otherwise the panel would reopen under the pointer.
             "more" => unsafe {
                 self.expanded = !self.expanded;
-                self.island_step = 0;
+                if !self.expanded {
+                    self.island_hold = None;
+                    self.island_dismissed = true;
+                }
                 self.key_focus.clear();
-                host::position(self, false)
+                host::morph(self)
             },
             "open" | "hide-mini" => unsafe { host::switch_view(self, false) },
             "record" => self.record(false)?,
             "doc-record" if self.page == Page::Document && self.rec.is_none() => {
                 self.record(true)?
             }
+            "discard" if self.rec.is_some() || self.countdown.is_some() => self.discard()?,
             "pause" => {
                 if let Some(c) = &self.rec {
                     c.paused.fetch_xor(true, Relaxed);
@@ -179,16 +185,34 @@ impl Studio {
                     self.mic = !self.mic
                 }
             }
+            // The button asks for a name; the keyboard shortcut ("marker:quick") does not,
+            // so it never interrupts. The time is taken before the question opens.
             "marker" if self.rec.is_some() => {
                 let start = self.rec.as_ref().unwrap().position.load(Relaxed);
+                let text = if param == "quick" {
+                    "Important".to_string()
+                } else {
+                    let owner = if unsafe { IsWindowVisible(h) } != 0 {
+                        h
+                    } else {
+                        mini
+                    };
+                    match host::input(owner, "Nom du repère", "Important", false) {
+                        Some(t) if !t.trim().is_empty() => t.trim().to_owned(),
+                        _ => return Ok(()),
+                    }
+                };
                 self.pending_items.push(Evidence {
                     id: uid(),
                     start,
                     kind: "repère".into(),
-                    text: "Important".into(),
+                    text: text.clone(),
                     ..Default::default()
                 });
-                self.status = format!("Repère ajouté · {}", clock(start as f64 / 1000.));
+                self.notify(
+                    format!("Repère « {text} » · {}", clock(start as f64 / 1000.)),
+                    0,
+                );
             }
             "snap" => {
                 if host::confirm(
@@ -481,6 +505,100 @@ self.tab=0; self.scroll=0;
                 }
             }
             "mini-auto" => self.store.prefs.mini = !self.store.prefs.mini,
+            "voice-heard" => self.notify("« Appel Studio » · je t’écoute", 3),
+            "voice-help" => host::message(h, crate::platform::voice::HELP),
+            // An order of the voice listener: « said:start », « said:wait »…
+            "said" => self.voice_order(param)?,
+            "voice-later" => {
+                self.store.prefs.voice_hint_hidden = true;
+                self.save()?;
+            }
+            "voice" => {
+                let on = !crate::platform::voice::enabled();
+                if on
+                    && !host::confirm(
+                        self.main,
+                        "Dis « Appel Studio » pour ouvrir le Studio, même fermé. Une petite écoute démarre avec Windows et garde le micro ouvert : Windows affiche l’icône du micro en permanence. La reconnaissance reste sur ce PC, rien n’est enregistré ni envoyé.",
+                    )
+                {
+                    return Ok(());
+                }
+                crate::platform::voice::set(on)?;
+                self.notify(
+                    if on {
+                        "Dis « Appel Studio » pour ouvrir le Studio"
+                    } else {
+                        "Lancement à la voix désactivé"
+                    },
+                    if on { 1 } else { 2 },
+                );
+            }
+            "voice-spoken" => {
+                self.store.prefs.spoken = !self.store.prefs.spoken;
+                self.save()?;
+            }
+            "countdown" => {
+                self.store.prefs.countdown = !self.store.prefs.countdown;
+                self.save()?;
+            }
+            "silence-stop" | "max-duration" => {
+                let silence = cmd == "silence-stop";
+                let values: &[u64] = if silence {
+                    &[0, 5, 10, 15, 30, 60]
+                } else {
+                    &[0, 30, 60, 90, 120, 180]
+                };
+                let labels = values
+                    .iter()
+                    .map(|&v| match v {
+                        0 if silence => "Jamais".to_string(),
+                        0 => "Sans limite".to_string(),
+                        v if !silence && v >= 60 && v % 60 == 0 => format!("{} h", v / 60),
+                        v if !silence && v > 60 => format!("{} h {}", v / 60, v % 60),
+                        v => format!("{v} min"),
+                    })
+                    .collect::<Vec<_>>();
+                let p = &mut self.store.prefs;
+                let current = if silence {
+                    p.silence_stop
+                } else {
+                    p.max_minutes
+                };
+                let at = values.iter().position(|&v| v == current);
+                if let Some(k) = host::choose(h, &labels, at) {
+                    if silence {
+                        p.silence_stop = values[k];
+                    } else {
+                        p.max_minutes = values[k];
+                    }
+                    self.save()?;
+                }
+            }
+            "microphone" => {
+                let list = capture::microphones()?;
+                let mut labels = vec!["Micro par défaut de Windows".to_string()];
+                labels.extend(list.iter().map(|(_, name)| name.clone()));
+                let p = &mut self.store.prefs;
+                let at = if p.microphone.is_empty() {
+                    Some(0)
+                } else {
+                    list.iter()
+                        .position(|(id, _)| *id == p.microphone)
+                        .map(|i| i + 1)
+                };
+                if let Some(k) = host::choose(h, &labels, at) {
+                    if k == 0 {
+                        p.microphone.clear();
+                        p.microphone_name.clear();
+                    } else {
+                        let (id, name) = list[k - 1].clone();
+                        p.microphone = id;
+                        p.microphone_name = name;
+                    }
+                    capture::use_microphone(&p.microphone);
+                    self.save()?;
+                }
+            }
             "lang" if matches!(param, "ary" | "fr" | "en" | "mix") => {
                 self.store.prefs.lang = param.into();
                 for m in &mut self.store.meetings {
@@ -500,6 +618,40 @@ self.tab=0; self.scroll=0;
                 .into();
             }
             "speech" => self.store.prefs.speech = param.into(),
+            "speech-language" => {
+                let common = &speech::LANGUAGES[..21];
+                let mut choices: Vec<_> = common.iter().map(|(_, label)| *label).collect();
+                choices.push("Rechercher une autre langue…");
+                let current = common
+                    .iter()
+                    .position(|(key, _)| *key == self.store.prefs.speech);
+                if let Some(index) = host::choose(h, &choices, current) {
+                    if let Some((code, _)) = common.get(index) {
+                        self.act(&format!("speech:{code}"))?;
+                    } else if let Some(query) = host::input(
+                        h,
+                        "Nom de la langue ou code (ex. sw pour Swahili)",
+                        "",
+                        false,
+                    ) {
+                        let query = query.trim().to_lowercase();
+                        let matches: Vec<_> = speech::LANGUAGES
+                            .iter()
+                            .filter(|(code, label)| {
+                                *code == query || label.to_lowercase().contains(&query)
+                            })
+                            .collect();
+                        ensure!(!matches.is_empty(), "Langue introuvable. Le mode Automatique peut la détecter si Whisper la prend en charge.");
+                        let labels: Vec<_> = matches
+                            .iter()
+                            .map(|(code, label)| format!("{label} · {code}"))
+                            .collect();
+                        if let Some(index) = host::choose(h, &labels, None) {
+                            self.act(&format!("speech:{}", matches[index].0))?;
+                        }
+                    }
+                }
+            }
             "mode" => self.store.prefs.mode = param.into(),
             "field" => {
                 let p = &mut self.store.prefs;
@@ -606,6 +758,32 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                     self.show_exchange(self.exchanges[k].clone());
                 }
             }
+            "assistant-save" => {
+                ensure!(!self.answer.is_empty(), "Pose d’abord une question.");
+                if host::confirm(h, "Créer une note avec la réponse et ses sources ?") {
+                    self.apply_dictation(
+                        crate::platform::voice::Dictation::Note(self.answer.clone()),
+                        None,
+                    )?;
+                }
+            }
+            "ask" | "ask-followup" if self.page == Page::Memory => {
+                if let Some(input) = host::input(
+                    h,
+                    if cmd == "ask-followup" {
+                        "Continuer sur les mêmes réunions"
+                    } else {
+                        "Écris une question ou une commande"
+                    },
+                    "",
+                    true,
+                ) {
+                    let input = input.trim();
+                    if !input.is_empty() {
+                        self.assistant_input(input, cmd == "ask-followup")?;
+                    }
+                }
+            }
             "find" | "ask" | "ask-session" => {
                 let memory = self.page == Page::Memory;
                 if let Some(q) = host::input(
@@ -642,16 +820,8 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                             data::sources(&self.store, &t)
                         };
                         ensure!(!sources.trim().is_empty(), "Aucun extrait trouvé.");
-                        let lang = self.store.prefs.lang.clone();
-                        self.job(move |tx, c| {
-                            engines::ensure_ollama(&mut |v| note(&tx, v), &c)?;
-                            let answer = ai::ask(&t, &sources, &lang, &c)?;
-                            Ok(Done::Answer(Exchange {
-                                question: t,
-                                answer,
-                                passages: sources,
-                            }))
-                        });
+                        self.voice_asked = false;
+                        self.ask_job(t, sources, None);
                     }
                 }
             }
@@ -814,7 +984,32 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                         .media
                         .clone()
                         .context("Importe un média ou ajoute du texte.")?;
-                    if self.m().transcript.is_empty()||host::confirm(h,"Remplacer le texte, les coupes et le brief par une nouvelle transcription ?"){self.transcribe(path,cmd=="analyze");}
+                    let engine = if cmd == "transcribe" {
+                        use speech::optional::Engine;
+                        let options: Vec<_> = Engine::ALL
+                            .iter()
+                            .map(|engine| {
+                                if engine.ready() {
+                                    engine.label().to_owned()
+                                } else {
+                                    format!("{} · à installer", engine.label())
+                                }
+                            })
+                            .collect();
+                        let Some(index) = host::choose(h, &options, Some(0)) else {
+                            return Ok(());
+                        };
+                        let engine = Engine::ALL[index];
+                        ensure!(engine.ready(), "Installe ce moteur avec le script install-stt.ps1 et le guide STT du projet.");
+                        ensure!(engine.accepts(&self.store.prefs.speech),
+                            "Ce moteur est spécialisé en darija. Choisis Mix Maroc dans Réglages ou sélectionne Whisper.");
+                        engine
+                    } else {
+                        speech::optional::Engine::Whisper
+                    };
+                    if self.m().transcript.is_empty()||host::confirm(h,"Remplacer le texte, les coupes et le brief après une transcription réussie ?"){
+                        self.transcribe_with(path,cmd=="analyze",engine);
+                    }
                 } else {
                     self.analyze()
                 }

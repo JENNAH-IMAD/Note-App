@@ -12,10 +12,17 @@ impl Studio {
             ("notes", "Notes", Planner::Notes),
             ("review", "À valider", Planner::Review),
         ];
+        let widths = [73, 86, 88, 100, 76, 94];
         let mut offset = x;
         c.round(x, y + 39, size, 1, 0, FAINT);
+        // The underline slides to the tab just chosen.
+        if let Some(i) = tabs.iter().position(|t| t.2 == self.planner) {
+            let left = x + widths[..i].iter().sum::<i32>() + i as i32;
+            let r = c.glide_x("planner-tab", [left, y + 38, widths[i], 2]);
+            c.round(r[0], r[1], r[2], 2, 0, INK);
+        }
         for (i, (id, label, mode)) in tabs.into_iter().enumerate() {
-            let tw = [73, 86, 88, 100, 76, 94][i];
+            let tw = widths[i];
             let selected = self.planner == mode;
             let hot = c.hit(&format!("planner:{id}"), [offset, y, tw, 38]);
             if hot {
@@ -29,9 +36,6 @@ impl Studio {
                 fg,
             );
             c.txt(offset + 29, y + 5, tw - 30, label, 14, selected, fg);
-            if selected {
-                c.round(offset, y + 38, tw, 2, 0, INK);
-            }
             offset += tw + 1;
         }
         c.button(
@@ -471,11 +475,8 @@ impl Studio {
     }
 }
 fn short_priority(p: Priority) -> &'static str {
-    match p {
-        Priority::First => "P1",
-        Priority::Second => "P2",
-        _ => p.label(),
-    }
+    // One vocabulary everywhere: no bare "P1" codes that need a legend.
+    p.label()
 }
 fn tag(c: &mut Canvas, x: i32, y: i32, s: &str) {
     let (bg, fg) = match s {

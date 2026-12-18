@@ -73,18 +73,46 @@ impl Studio {
         ] {
             c.panel(x, y, size, 94);
             c.txt(x + 17, y + 11, size - 30, title, 15, true, INK);
-            let bw = (size - 28) / opts.len() as i32;
+            // Segmented control: a soft track, the choice drawn as a black island pill.
+            c.round(x + 17, y + 43, size - 34, 39, 20, SOFT);
+            let bw = (size - 40) / opts.len() as i32;
+            let at = |k: usize| [x + 20 + k as i32 * bw, y + 46, bw, 33];
+            let pill = opts
+                .iter()
+                .position(|(code, _)| *code == sel)
+                .map_or([0; 4], |k| segment_pill(c, key, at(k)));
             for (k, (code, name)) in opts.iter().enumerate() {
-                c.button(
-                    &format!("{key}:{code}"),
-                    [x + 17 + k as i32 * bw, y + 44, bw - 7, 35],
-                    name,
-                    if *code == sel { 1 } else { 0 },
-                )
+                segment(c, &format!("{key}:{code}"), at(k), name, *code == sel, pill);
             }
             y += 105;
         }
-        c.panel(x, y, size, 214);
+        c.panel(x, y, size, 53);
+        c.txt(
+            x + 17,
+            y + 17,
+            size - 205,
+            speech::language_name(&p.speech).unwrap_or("Automatique"),
+            14,
+            true,
+            INK,
+        );
+        c.button(
+            "speech-language",
+            [x + size - 181, y + 9, 164, 34],
+            "Changer la langue",
+            0,
+        );
+        y += 65;
+        // While the voice launch is on, the listener says what it hears.
+        let voice = if cfg!(test) || !crate::platform::voice::enabled() {
+            None
+        } else {
+            Some(crate::platform::voice::status().map_or_else(
+                || ("L’écoute démarre…".to_owned(), 2),
+                |s| s.summary(chrono::Local::now().naive_local()),
+            ))
+        };
+        c.panel(x, y, size, 354);
         toggle(
             c,
             x + 17,
@@ -93,6 +121,55 @@ impl Studio {
             "mini-auto",
             "Démarrer en mode Mini Studio",
             p.mini,
+        );
+        y += 49;
+        // The registry is the truth: the listener starts with Windows.
+        toggle(
+            c,
+            x + 17,
+            y + 4,
+            size - 34,
+            "voice",
+            "Commandes vocales « Appel Studio »",
+            !cfg!(test) && crate::platform::voice::enabled(),
+        );
+        y += 49;
+        // What the listener hears, and the orders it understands.
+        let room = size - 52 - 168;
+        if let Some((line, tone)) = voice {
+            let dot = match tone {
+                1 => 0x34c759,
+                2 => 0xff9f0a,
+                _ => 0xff3b30,
+            };
+            c.round(x + 19, y - 6, 8, 8, 4, dot);
+            c.txt(x + 34, y - 13, room, &line, 13, false, DIM);
+        } else {
+            c.txt(
+                x + 17,
+                y - 13,
+                room + 17,
+                "Lance, mets en pause, arrête ou annule une réunion à la voix",
+                13,
+                false,
+                DIM,
+            );
+        }
+        c.button(
+            "voice-help",
+            [x + size - 175, y - 10, 158, 32],
+            "Voir les commandes",
+            0,
+        );
+        y += 42;
+        toggle(
+            c,
+            x + 17,
+            y - 4,
+            size - 34,
+            "voice-spoken",
+            "Réponses parlées aux commandes vocales",
+            p.spoken,
         );
         y += 49;
         for (id, title, v) in [
@@ -119,6 +196,64 @@ impl Studio {
             y += 52;
         }
         y += 25;
+        c.txt(x, y, size, "Capture", 17, true, INK);
+        y += 33;
+        c.panel(x, y, size, 206);
+        toggle(
+            c,
+            x + 17,
+            y + 4,
+            size - 34,
+            "countdown",
+            "Compte à rebours 3-2-1 avant la capture",
+            p.countdown,
+        );
+        y += 49;
+        let silence = match p.silence_stop {
+            0 => "Jamais".to_string(),
+            v => format!("Après {v} min sans son · sauvegarde"),
+        };
+        let longest = match p.max_minutes {
+            0 => "Sans limite".to_string(),
+            v if v % 60 == 0 => format!("{} h", v / 60),
+            v if v > 60 => format!("{} h {}", v / 60, v % 60),
+            v => format!("{v} min"),
+        };
+        let microphone = if p.microphone.is_empty() {
+            "Micro par défaut de Windows"
+        } else {
+            p.microphone_name.as_str()
+        };
+        for (id, title, value, action) in [
+            ("microphone", "Microphone", microphone, "Choisir"),
+            (
+                "silence-stop",
+                "Arrêt automatique",
+                silence.as_str(),
+                "Modifier",
+            ),
+            (
+                "max-duration",
+                "Durée maximale",
+                longest.as_str(),
+                "Modifier",
+            ),
+        ] {
+            c.txt(x + 17, y + 8, 198, title, 14, true, INK);
+            c.txt(x + 218, y + 8, size - 338, value, 14, false, DIM);
+            c.button(id, [x + size - 106, y + 2, 89, 34], action, 0);
+            y += 50;
+        }
+        y += 18;
+        y += c.wrap(
+            x,
+            y,
+            size,
+            "Pendant une capture  ·  Ctrl+Maj+M repère  ·  Ctrl+Maj+P image  ·  Ctrl+Maj+Espace pause  ·  Ctrl+Maj+Fin arrêter et enregistrer",
+            13,
+            DIM,
+        );
+        y += 26;
         c.txt(x, y, size, "Moteurs locaux", 17, true, INK);
         if let Some(free) = host::free_space(&self.root) {
             c.txt(

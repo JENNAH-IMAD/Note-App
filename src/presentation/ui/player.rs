@@ -15,7 +15,7 @@ impl Studio {
                     .media
                     .as_deref()
                     .is_some_and(media::player::video_path);
-        let accent = if c.dark { 0x55aaff } else { PINE };
+        let accent = INK;
         let bg = if c.dark { 0x242526 } else { 0xf4f6f8 };
         let border = if c.dark { 0x34373a } else { 0xe4e8ed };
         let label = if s.error {
@@ -100,7 +100,7 @@ impl Studio {
             if c.hit("deck:screen", [x, y, w, picture]) && !s.playing && s.frame.is_some() {
                 let cx = x + w / 2;
                 let cy = y + picture / 2;
-                c.round(cx - 23, cy - 23, 46, 46, 23, 0x176ac1);
+                c.round(cx - 23, cy - 23, 46, 46, 23, 0x000000);
                 c.symbol("play", [cx, cy], 24, ON_ACCENT);
             }
             y += picture;
@@ -113,13 +113,19 @@ impl Studio {
             40,
             40,
             20,
-            if hot { 0x125999 } else { 0x176bc4 },
+            // Island ink: black in light mode, white in dark mode.
+            match (c.dark, hot) {
+                (false, false) => INK,
+                (false, true) => 0x3a3a3c,
+                (true, false) => 0xe8e8ed,
+                (true, true) => 0xfefefe,
+            },
         );
         c.symbol(
             if s.playing { "pause" } else { "play" },
             [x + 31, cy],
             21,
-            ON_ACCENT,
+            if c.dark { 0x111113 } else { ON_ACCENT },
         );
         let wide = w >= 486;
         let a = x + if wide { 149 } else { 64 };
@@ -230,7 +236,7 @@ impl Studio {
         let mut rows: Vec<_> = m.items.iter().filter(|v| v.kind == "segment").collect();
         rows.sort_by_key(|r| r.start);
         let active = rows.iter().rposition(|r| r.start <= state.ms);
-        let accent = if c.dark { 0x69b5ff } else { PINE };
+        let accent = INK;
         let mut slot = None;
         for (i, row) in rows.into_iter().enumerate() {
             let from = row.start / 40000 * 40000;

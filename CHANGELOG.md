@@ -1,5 +1,62 @@
 # Journal des modifications
 
+## 1.2.1 · Commandes vocales, identité commune et site du 18 décembre 2026
+
+- Commandes vocales après « Appel Studio » : lancer une réunion (audio, ou avec l’écran), mettre en pause, reprendre, ajouter un repère, arrêter et enregistrer, annuler, nouvelle note. En français et en anglais, Windows les comprend aussitôt, d’une traite (« Appel Studio, lance une réunion ») ou après le signal de l’île. En arabe et en darija (lettres arabes ou latines), la phrase passe par Whisper Large v3, sur le PC, dans la langue de transcription choisie dans Paramètres : quelques secondes, le modèle étant préchargé dès « Appel Studio ».
+- Sécurité des commandes : une réunion lancée à la voix démarre toujours après le décompte 3-2-1 (« annule » l’arrête avant tout enregistrement) ; « annule » pendant une capture demande confirmation avant de supprimer ; seule la lecture préférée de Windows compte, jamais une alternative.
+- L’île répond à chaque commande avec une icône micro (« je t’écoute », « je réfléchis… », réunion lancée, pause, repère, arrêt, commande non comprise). Le Studio ne passe pas devant la réunion en cours : seule « nouvelle note » l’ouvre.
+- Paramètres : « Commandes vocales « Appel Studio » », dernière commande comprise et bouton « Voir les commandes » dans les quatre langues.
+- Une écoute d’une version précédente du Studio est remplacée automatiquement après une mise à jour.
+- Identité commune au PC, au téléphone et au site : encre profonde, gris froids, accent iris (#5b4df5) et dégradé aurora (bleu, violet, rose, orange). Sur le PC : barres de niveau aurora, halo aurora autour de « Démarrer la capture » et de « Enregistrer » dans l’île, filet aurora sous la carte Enregistrer de l’Accueil, sélection du menu en carte blanche avec icône iris, interrupteurs et focus iris, thème sombre bleuté.
+- Mobile : même identité (carte Enregistrer noire avec halo, accents iris, barre d’onglets noire flottante, bouton Enregistrer aurora) et logo du Studio dans l’en-tête.
+- Mobile autonome : l’app ne se relie plus au Studio du PC (plus de code de liaison, de bibliothèque du PC ni d’« Envoyer au PC ») ; chaque appareil garde son propre système. Android n’accepte plus que les autorités de certification du système.
+- Transcription sur le téléphone avec Whisper (whisper.cpp), hors ligne, en détection automatique, français, anglais, arabe ou darija : modèle Rapide (60 Mo) ou Précis (190 Mo) téléchargé une fois et vérifié par SHA-256, texte horodaté, points clés, tâches proposées, copier, partager, créer une note, retranscrire, et option de transcription après chaque enregistrement. L’APK ne contient plus que les architectures des téléphones (ARM 32 et 64 bits) ; l’iPhone demande iOS 15.6.
+- PC : dictée après « Appel Studio » par Whisper local — note (« note : … »), tâche personnelle avec échéance (« tâche : … demain »), titre donné à l’arrêt (« arrête et appelle-la Point hebdo »), question posée à Mémoire (Ollama local, réponse sourcée par les réunions, conservée dans le fil). Les mots passent du listener au Studio par un fichier lu une seule fois sous 30 s (protocole d’écoute 3). La génération reste du texte : aucune action n’est tirée d’une réponse ; l’annulation garde sa confirmation. Réponses de l’île lues par les voix de Windows, interrupteur dans Paramètres.
+- Mobile : assistant « Appel Studio », à la voix ou par écrit (bouton micro de l’en-tête, carte de l’Accueil), en français, anglais, arabe et darija, entièrement sur le téléphone (Whisper pour écouter, voix du téléphone pour répondre). Il lance une réunion vocale ou avec l’écran (Android) avec un titre dicté et un décompte 3-2-1 annulable, met en pause, reprend, pose des repères nommés, arrête en donnant le titre (« arrête et appelle-la Point hebdo ») ou annule avec confirmation ; il crée des notes et des tâches dictées avec leur échéance (demain, vendredi…) et répond aux questions locales (tâches du jour ou en retard, résumé de la dernière réunion, recherche). Mode mains libres et réponses parlées réglables. Les repères s’affichent dans la réunion et relancent la lecture à leur moment (base mobile en version 2, données conservées).
+- Site de présentation dans `site/` : fonctionnement, commandes vocales dans les quatre langues, aperçu interactif du PC et du téléphone (clair et sombre, voix simulée) et téléchargements Windows, Android et iPhone. `scripts/site.ps1` y copie l’installateur et l’APK et écrit leurs tailles et empreintes SHA-256.
+
+## 1.2.1 · Sécurité et finitions du 17 décembre 2026
+
+- Lancement à la voix : dans Paramètres, « Ouvrir le Studio en disant « Appel Studio » » démarre une petite écoute avec Windows (reconnaissance vocale hors ligne de Windows, aucun son enregistré ni envoyé). Elle ouvre le Studio, ou le ramène au premier plan s’il est déjà ouvert.
+- Relancer AppelStudio.exe alors qu’il est déjà ouvert ramène la fenêtre au lieu d’afficher « déjà ouvert ».
+- Carte « Ouvre le Studio en disant « Appel Studio » » sur l’Accueil : Activer en un clic, ou Plus tard pour la masquer.
+- Animations : les pages entrent en cascade (l’ancienne s’efface, la nouvelle monte de haut en bas en 420 ms) ; la sélection du menu latéral, le soulignement des onglets, la pastille des sélecteurs et le bouton des interrupteurs glissent avec un ressort ; les boutons s’enfoncent au clic et passent en douceur à leur couleur de survol ; les compteurs de l’Accueil défilent ; les alertes et dialogues apparaissent en fondu avec une légère montée.
+- Lancement à la voix fiabilisé : un second moteur anglais reconnaît « Apple Studio » prononcé à l’anglaise, la phrase compte aussi parmi les alternatives et dans la dictée, le Studio ouvert par la voix passe au premier plan et répond « je suis là ». Paramètres montre l’état de l’écoute (micro qui capte, dernière détection et sa confiance). Une écoute d’une version précédente est remplacée au lancement du Studio, et relancée si le micro se coupe.
+- Menus d’options : une icône par action (renommer, note, ouvrir, supprimer en rouge) et coche du choix actuel à droite.
+- Application mobile native en Flutter pour Android et iPhone (`mobile/app`) : notes, tâches, réunions et corbeille hors ligne, capture au micro avec île noire (Pause, Supprimer, Arrêter) qui continue écran éteint sur Android, lecteur, partage, import, et liaison avec le Studio du PC (consulter, cocher, écrire, écouter, envoyer une réunion à transcrire). APK construite par `scripts/mobile.ps1` ; l’iPhone se compile sur un Mac (workflow manuel « Application iPhone »).
+- Mobile : onglet Accueil (salutation, accès rapides, compteurs, tâches à venir, derniers enregistrements, notes récentes), feuille « Nouvelle capture » comme la page Capture du PC (Micro ou Écran, micro sur la vidéo, décompte 3-2-1, bulle flottante), capture de l’écran en MP4 sur Android, bulle flottante par-dessus les autres applis avec Pause, Arrêter et Ouvrir, lecture vidéo des captures d’écran, récupération d’une capture interrompue, transitions entre onglets et listes qui apparaissent en cascade.
+- Code de liaison mobile valable 8 heures et révoqué après 10 essais incorrects, avec un délai croissant entre les essais. Le Studio indique la raison de la coupure.
+- FFmpeg 9.1 épinglé par empreinte SHA-256, comme Whisper et Ollama. Les moteurs ne sont plus cherchés dans le PATH, seulement dans le dossier géré par l’application.
+- Dépendances mises à jour (`rusqlite` 0.44 avec SQLite corrigé, `zip` 9.9, `serde_json` 1.0.157). Audit RustSec et Dependabot ajoutés à l’intégration continue, actions épinglées par empreinte.
+- Recherche : la requête plein texte attend une pause dans la frappe au lieu de s’exécuter à chaque touche.
+- Le bouton « Partager », qui copiait seulement le contenu, devient « Copier ». Les priorités s’affichent en toutes lettres : Urgente, Prioritaire, Ensuite, Flexible.
+- Noms fictifs dans les données de démonstration et les captures de la documentation.
+- Style inspiré de macOS : neutres et gris système Apple en clair et en sombre, bleu système, boutons pleins en pilule, panneaux et survols plus arrondis.
+- Mini Studio en Dynamic Island : toujours noire, pilule au repos, panneau arrondi une fois dépliée, bouton « Enregistrer » clair avec point rouge.
+- L’île est ancrée en haut au centre de l’écran et ne se déplace plus. Elle s’ouvre au survol avec une animation à ressort (léger rebond), le contenu apparaît en fondu pendant que la forme grandit, puis elle se replie 380 ms après la sortie du curseur. Au lancement, elle reste ouverte 2,2 s pour se présenter.
+- Le bouton cadenas « Garder ouvert » épingle le panneau ; la flèche « Replier » le referme.
+- « Supprimer » arrête une capture sans la sauvegarder, après confirmation. Il efface l’audio, la vidéo, les pistes séparées, les repères et les images de la session. Le bouton est dans l’île, sur la page Enregistrer, dans la barre d’une nouvelle réunion et dans la capsule de la barre d’état.
+- La page Enregistrer devient une carte noire « Live Activity » : statut, chrono, niveau sonore et toutes les commandes de capture (Pause, Repère, Supprimer, Arrêter et enregistrer).
+- Un traitement en cours s’affiche dans une capsule noire animée avec « Annuler ».
+- Notifications en île : une pilule noire s’ouvre en ressort en haut de la fenêtre (transcription prête, compte rendu prêt, enregistrement sauvegardé ou supprimé, repère ajouté), reste 3 secondes puis se replie. Quand seule l’île est visible, elle affiche la notification.
+- Compte à rebours 3-2-1 dans l’île avant chaque capture, annulable. Il se désactive dans Paramètres › Capture.
+- Arrêt automatique après un silence (15 min par défaut, réglable ou désactivable) et durée maximale facultative. Dans les deux cas la capture est sauvegardée.
+- Repères nommés : le bouton Repère demande un nom ; le raccourci clavier ajoute toujours « Important » sans interrompre.
+- Raccourcis pendant une capture : Ctrl+Maj+Espace pause, Ctrl+Maj+Fin arrêter et enregistrer, en plus de Ctrl+Maj+M et Ctrl+Maj+P.
+- Choix du microphone dans Paramètres › Capture ; le micro par défaut de Windows est repris s’il est débranché.
+- Design global : bouton « Enregistrer » en pilule noire sur chaque page (chrono et niveau en direct pendant une capture), carte d’accès rapide noire sur l’accueil, sélecteurs segmentés dans les paramètres.
+- Système visuel unifié : cartes arrondies avec ombre douce, boutons en capsule, action principale en noir (blanc en thème sombre), un seul sélecteur segmenté partout, onglets soulignés en noir, fil d’Ariane discret au lieu du titre en double.
+- Page Enregistrer refaite : sources en pastilles cliquables sur la carte de capture, onde sonore propre, options regroupées en liste (images, capture PNG, dossier, réglages), derniers enregistrements dans une carte avec badges de statut.
+- Menu latéral : groupes nommés (Bibliothèque, Planifier, Outils), sélection en noir, recherche en capsule, mini île en bas qui ouvre Mini Studio et montre la capture en direct.
+- Menus déroulants arrondis (Windows 11) avec bordure au thème, lignes plus aérées et survol rouge pâle sur les suppressions ; bouton « Options… » en capsule pleine.
+- Montage : actions grisées tant qu’aucun passage n’est sélectionné ou sans historique, passages en cartes avec badge Conservé ou Exclu. Exports : formats égaux, sans faux choix présélectionné.
+- Test automatique « tous les boutons » : chaque page, en clair et en sombre, chaque contrôle visible est cliqué puis l’écran redessiné ; rapport dans target/clics.txt.
+- Alertes et menus : icône ronde, pied de fenêtre teinté, bouton principal noir, actions de suppression en rouge, choix courant coché en noir.
+- Lecteur : bouton lecture et barre de progression à l’encre de l’île, horodatages assortis.
+- Calendrier : jour choisi en noir, aujourd’hui en rouge, statuts des tâches en badges.
+- Accueil : compteurs en tuiles chiffrées, cartes d’accès rapide harmonisées, état vide illustré.
+- Pendant une capture, la barre d’état de la fenêtre principale affiche la même île noire avec chrono, niveau sonore, pause et arrêt.
+
 ## 1.2.1 · 17 décembre 2026
 
 - Réduction automatique en capsule avec niveau sonore, durée, indicateur de pause et commandes au survol.

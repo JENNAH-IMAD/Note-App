@@ -25,6 +25,7 @@ use std::{
         Arc,
     },
     thread,
+    time::Instant,
 };
 use windows_sys::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
 #[derive(PartialEq, Clone, Copy)]
@@ -62,6 +63,8 @@ pub(crate) struct Exchange {
     question: String,
     answer: String,
     passages: String,
+    #[serde(default)]
+    previous_question: Option<String>,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Planner {
@@ -87,6 +90,8 @@ struct Studio {
     pending_y: Option<i32>,
     search_hits: Vec<usize>,
     search: String,
+    /// Last keystroke in the search field. The full-text query runs once typing pauses.
+    search_due: Option<std::time::Instant>,
     planner: Planner,
     detail: Option<(usize, usize)>,
     calendar_day: chrono::NaiveDate,
@@ -134,6 +139,16 @@ struct Studio {
     pending_items: Vec<Evidence>,
     record_doc: Option<usize>,
     record_title: Option<String>,
+    /// The pending answer was asked by voice: the island says it.
+    voice_asked: bool,
+    /// Set when the running capture is thrown away instead of saved.
+    record_discard: bool,
+    /// Capture confirmed and waiting for the 3-2-1: start time, page link, encoder.
+    countdown: Option<(Instant, bool, Option<PathBuf>)>,
+    /// When the captured sound last fell silent, for the automatic stop.
+    quiet_since: Option<Instant>,
+    /// Island notification: text, when it appeared, tone (0 info, 1 done, 2 removed).
+    toast: Option<(String, Instant, u8)>,
     mic: bool,
     pc: bool,
     video: bool,
@@ -141,7 +156,15 @@ struct Studio {
     history: Vec<Vec<edit::Clip>>,
     redo: Vec<Vec<edit::Clip>>,
     pulse_frame: usize,
-    island_step: usize,
+    /// Dynamic Island morph: 0 is the compact pill, 1 the unfolded panel. A spring
+    /// drives it, so it briefly overshoots like the Apple animation.
+    island_t: f32,
+    island_v: f32,
+    /// The island stays open until this instant (hover grace, intro on opening).
+    island_hold: Option<std::time::Instant>,
+    /// Set after "Replier": hovering does not reopen until the cursor leaves.
+    island_dismissed: bool,
+    island_running: bool,
     meter: Vec<i32>,
     file: PathBuf,
     job_index: usize,
@@ -169,6 +192,9 @@ fn main() {
     }
 }
 fn run() -> Result<()> {
+    if !cfg!(test) && std::env::args().nth(1).as_deref() == Some(platform::voice::ARG) {
+        return platform::voice::listen();
+    }
     if std::env::args().nth(1).as_deref() == Some("--empty-library") {
         let dir = PathBuf::from(std::env::args_os().nth(2).context("Dossier absent")?);
         fs::create_dir(&dir)?;
@@ -187,24 +213,27 @@ fn run() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     // Acquire before touching the real library, including its first migration.
     let isolated = cfg!(test) || preview.is_some();
-    let _instance = (!isolated).then(host::acquire_instance).transpose()?;
+    // Opened by the voice listener: say it was heard, or do the order.
+    if !isolated && std::env::args().nth(1).as_deref() == Some(platform::voice::WOKEN) {
+        let what = std::env::args().nth(2);
+        host::WOKEN.store(
+            platform::voice::signal(what.as_deref()),
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+    let _instance = if isolated {
+        None
+    } else {
+        // Already open: the open Studio comes to the front instead.
+        match host::acquire_instance()? {
+            Some(instance) => Some(instance),
+            None => return Ok(()),
+        }
+    };
     let root = if isolated {
         tmp.path().join("test")
     } else {
-        let base = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("Dossier local absent")?)
-            .join("AppelStudio");
-        let n = fs::read_to_string(base.join("bibliotheque.txt")).unwrap_or_default();
-        if n.starts_with("restauration-")
-            && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        {
-            ensure!(
-                base.join(&n).join("studio.db").is_file(),
-                "Restauration introuvable"
-            );
-            base.join(n)
-        } else {
-            base.join("Rust")
-        }
+        data::live_root()?
     };
     fs::create_dir_all(root.join("medias"))?;
     if !isolated
@@ -245,6 +274,7 @@ fn run() -> Result<()> {
         pending_y: None,
         search_hits: vec![],
         search: String::new(),
+        search_due: None,
         main: null_mut(),
         mini: null_mut(),
         hits: vec![],
@@ -293,6 +323,11 @@ fn run() -> Result<()> {
         pending_items: vec![],
         record_doc: None,
         record_title: None,
+        voice_asked: false,
+        record_discard: false,
+        countdown: None,
+        quiet_since: None,
+        toast: None,
         mic: true,
         pc: true,
         video: false,
@@ -300,7 +335,11 @@ fn run() -> Result<()> {
         history: vec![],
         redo: vec![],
         pulse_frame: 0,
-        island_step: 0,
+        island_t: 0.,
+        island_v: 0.,
+        island_hold: None,
+        island_dismissed: false,
+        island_running: false,
         meter: vec![0; 37],
         file: PathBuf::new(),
         job_index: 0,
@@ -365,6 +404,18 @@ fn run() -> Result<()> {
                 c.png(&p.join(format!("{id}-{w}.png")))?
             }
         }
+        // A page transition caught a third of the way, Accueil to Tâches.
+        let mut before = Vec::new();
+        s.page = Page::Dashboard;
+        let mut c = Canvas::new(1260, 805, 1.);
+        s.draw(&mut c);
+        c.snapshot_into(&mut before);
+        s.page = Page::Tasks;
+        let mut c = Canvas::new(1260, 805, 1.);
+        s.draw(&mut c);
+        let left = s.side_width.max(0);
+        c.reveal(&before, [left, 40, 1260 - left, 765], 0.35);
+        c.png(&p.join("Transition.png"))?;
         s.page = Page::Tasks;
         s.planner = Planner::Review;
         let mut m = Meeting {
@@ -484,7 +535,12 @@ fn run() -> Result<()> {
         }
         for exp in [true, false] {
             s.expanded = exp;
-            let mut c = Canvas::new(780, if exp { 552 } else { 120 }, 2.);
+            // Unfolded panel, or the resting pill.
+            let mut c = if exp {
+                Canvas::new(780, 552, 2.)
+            } else {
+                Canvas::new(464, 76, 2.)
+            };
             s.draw_mini(&mut c);
             c.png(&p.join(format!("Mini-{exp}.png")))?;
             if exp {
@@ -502,11 +558,10 @@ fn run() -> Result<()> {
                 for paused in [false, true] {
                     ctrl.paused.store(paused, Relaxed);
                     s.expanded = false;
-                    s.island_step = 0;
-                    for (i, v) in [20, 48, 94, 30, 67, 51, 23].iter().enumerate() {
-                        s.meter[30 + i] = *v;
+                    for (i, v) in [35, 20, 48, 94, 30, 67, 51, 23, 60].iter().enumerate() {
+                        s.meter[28 + i] = *v;
                     }
-                    let mut strip = Canvas::new(260, 72, 2.);
+                    let mut strip = Canvas::new(424, 76, 2.);
                     s.draw_mini(&mut strip);
                     strip.png(&p.join(if paused {
                         "Barre-pause.png"
@@ -514,7 +569,8 @@ fn run() -> Result<()> {
                         "Barre-direct.png"
                     }))?;
                     if !paused {
-                        let mut wide = Canvas::new(572, 112, 2.);
+                        // Frame of the morph, 70 % of the way from pill to panel.
+                        let mut wide = Canvas::new(672, 410, 2.);
                         s.draw_mini(&mut wide);
                         wide.png(&p.join("Barre-commandes.png"))?;
                     }
@@ -531,9 +587,38 @@ fn run() -> Result<()> {
                 s.store.prefs.dark = false;
             }
         }
-        let mut bar = Canvas::new(390, 60, 1.);
+        let mut bar = Canvas::new(232, 38, 1.);
         s.draw_mini(&mut bar);
         bar.png(&p.join("Mini-100.png"))?;
+        // 3-2-1 before a capture, in the island and on the capture page.
+        s.countdown = Some((Instant::now(), false, None));
+        s.expanded = true;
+        let mut count = Canvas::new(390, 276, 1.);
+        s.draw_mini(&mut count);
+        count.png(&p.join("Mini-decompte.png"))?;
+        s.expanded = false;
+        s.page = Page::Record;
+        let mut count = Canvas::new(1260, 805, 1.);
+        s.draw(&mut count);
+        count.png(&p.join("Capture-decompte.png"))?;
+        s.countdown = None;
+        // Island notification, held open, in the window and in the resting pill.
+        let shown = Instant::now()
+            .checked_sub(std::time::Duration::from_secs(1))
+            .unwrap_or_else(Instant::now);
+        for (text, tone) in [
+            ("Transcription prête", 1),
+            ("Enregistrement supprimé · rien n’a été sauvegardé", 2),
+        ] {
+            s.toast = Some((text.into(), shown, tone));
+            let mut note = Canvas::new(1260, 805, 1.);
+            s.draw(&mut note);
+            note.png(&p.join(format!("Notification-{tone}.png")))?;
+        }
+        let mut pill = Canvas::new(464, 76, 2.);
+        s.draw_mini(&mut pill);
+        pill.png(&p.join("Mini-notification.png"))?;
+        s.toast = None;
         s.page = Page::Dashboard;
         for title in [
             "Revue du calendrier",
@@ -710,7 +795,7 @@ fn run() -> Result<()> {
         doc.meetings = vec!["test-audio".into(), "test-screen".into()];
         let room = doc.session.as_mut().unwrap();
         room.name = "Point de lancement".into();
-        room.participants = "Imad, Mohamed".into();
+        room.participants = "Nadia, Karim".into();
         room.notes = "Valider le budget et confirmer la date de présentation.".into();
         s.store.pages[0].favorite = true;
         s.page = Page::Document;
@@ -830,6 +915,9 @@ fn run() -> Result<()> {
             }
         }
         return Ok(());
+    }
+    if !isolated {
+        platform::voice::heal();
     }
     host::run(s)
 }

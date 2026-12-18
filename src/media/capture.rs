@@ -12,6 +12,7 @@ use std::{
     time::Duration,
 };
 use windows::Win32::{
+    Devices::FunctionDiscovery::PKEY_Device_FriendlyName,
     Media::Audio::*,
     System::{
         Com::*,
@@ -234,6 +235,48 @@ pub fn check_storage(folder: &Path) -> Result<()> {
     );
     Ok(())
 }
+/// Endpoint id of the microphone to record; empty follows the Windows default.
+static MICROPHONE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Chooses the microphone used by the next diagnosis and capture.
+pub fn use_microphone(id: &str) {
+    if let Ok(mut current) = MICROPHONE.lock() {
+        id.clone_into(&mut current);
+    }
+}
+/// Active microphones as (endpoint id, friendly name), in Windows order.
+pub fn microphones() -> Result<Vec<(String, String)>> {
+    thread::spawn(|| {
+        let _com = Com::init()?;
+        unsafe {
+            let devices: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let list = devices.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
+            let mut found = vec![];
+            for i in 0..list.GetCount()? {
+                let device = list.Item(i)?;
+                let raw = device.GetId()?;
+                let id = raw.to_string();
+                CoTaskMemFree(Some(raw.0 as _));
+                let name = device
+                    .OpenPropertyStore(STGM_READ)
+                    .and_then(|p| p.GetValue(&PKEY_Device_FriendlyName))
+                    .map(|v| v.to_string())
+                    .unwrap_or_default();
+                if let Ok(id) = id {
+                    let name = if name.trim().is_empty() {
+                        format!("Microphone {}", i + 1)
+                    } else {
+                        name
+                    };
+                    found.push((id, name));
+                }
+            }
+            Ok(found)
+        }
+    })
+    .join()
+    .map_err(|_| anyhow::anyhow!("Liste des micros interrompue"))?
+}
 /// Validate both endpoints independently without starting a stream or reading samples.
 pub fn diagnose(mic: bool, pc: bool) -> Result<[Option<String>; 2]> {
     thread::spawn(move || {
@@ -255,8 +298,21 @@ pub fn diagnose(mic: bool, pc: bool) -> Result<[Option<String>; 2]> {
 impl Tap {
     fn open(devices: &IMMDeviceEnumerator, is_mic: bool) -> Result<Self> {
         unsafe {
-            let device = devices
-                .GetDefaultAudioEndpoint(if is_mic { eCapture } else { eRender }, eConsole)?;
+            // A chosen microphone that was unplugged falls back to the default one.
+            let chosen = MICROPHONE.lock().map(|v| v.clone()).unwrap_or_default();
+            let picked = if is_mic && !chosen.is_empty() {
+                devices
+                    .GetDevice(&windows_core::HSTRING::from(chosen.as_str()))
+                    .ok()
+                    .filter(|d| d.GetState().is_ok_and(|s| s == DEVICE_STATE_ACTIVE))
+            } else {
+                None
+            };
+            let device = match picked {
+                Some(d) => d,
+                None => devices
+                    .GetDefaultAudioEndpoint(if is_mic { eCapture } else { eRender }, eConsole)?,
+            };
             let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
             let m = MixFormat(client.GetMixFormat()?);
             let format = Format::from_mix(&m)?;

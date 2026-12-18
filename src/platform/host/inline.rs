@@ -65,11 +65,14 @@ pub(super) unsafe fn changed(s: &mut Studio, wnd: HWND) {
     FIELD.with_borrow_mut(|field| {
         let Some(e) = field else { return };
         if e.id == "lookup" {
-            s.search_hits = if text.trim().is_empty() {
-                vec![]
+            // The in-memory title and transcript match updates at once. The SQLite
+            // full-text query is deferred to the main timer, off the keystroke path.
+            if text.trim().is_empty() {
+                s.search_hits.clear();
+                s.search_due = None;
             } else {
-                crate::data::search(&s.root, &text).unwrap_or_default()
-            };
+                s.search_due = Some(std::time::Instant::now());
+            }
             s.search = text;
             s.scroll = 0;
         } else if let Some(doc) = s.store.pages.get_mut(e.doc) {
