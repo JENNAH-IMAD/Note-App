@@ -1,0 +1,49 @@
+import type { SVGProps } from 'react';
+
+const paths: Record<string, string> = {
+  mic: 'M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3',
+  screen: 'M3 4h18v12H3zM8 20h8M12 16v4',
+  wave: 'M3 12h1.5M7 8v8M11 5v14M15 9v6M19 7v10',
+  spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z',
+  globe: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+  tasks: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12l3 3 5-6',
+  lock: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3',
+  chat: 'M4 5h16v11H9l-5 4z',
+  pc: 'M3 4h18v12H3zM2 20h20',
+  phone: 'M7 2.5h10v19H7zM11 18.5h2',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  play: 'M8 5.5v13l10-6.5z',
+  pause: 'M9 5v14M15 5v14',
+  stop: 'M6 6h12v12H6z',
+  flag: 'M5 21V4h11l-2 4 2 4H5',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  close: 'M6 6l12 12M18 6L6 18',
+};
+
+export const ORDER_ICON: Record<string, string> = {
+  start: 'mic', screen: 'screen', pause: 'pause', resume: 'play', marker: 'flag', stop: 'stop', cancel: 'trash', note: 'note',
+};
+
+export function Icon({ name, ...rest }: { name: string } & SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth={1.8}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
+      <path d={paths[name] ?? ''} />
+    </svg>
+  );
+}
+
+/** The mark of the Studio, as on Windows and the phones. */
+export function Mark({ size = 30 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
+      <rect x="1" y="1" width="98" height="98" rx="24" fill="#282826" />
+      <path d="M20 73 50 23 80 73" fill="none" stroke="#fff" strokeWidth="11.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M50 55v19.5M38.4 68v6.5M61.6 68v6.5" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" />
+    </svg>
+  );
+}
