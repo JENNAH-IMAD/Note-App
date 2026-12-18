@@ -2,7 +2,7 @@
 
 # 🎙️ Appel Studio
 
-**Capture de réunions, transcription locale, comptes rendus et planification des tâches sur Windows.**
+**Capture de réunions, transcription locale, comptes rendus et planification des tâches, sur Windows, Android et iPhone.**
 
 ![Version](https://img.shields.io/badge/version-1.2.1-2563EB)
 ![Rust](https://img.shields.io/badge/Rust-2021-000000?logo=rust&logoColor=white)
@@ -10,6 +10,8 @@
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![Whisper.cpp](https://img.shields.io/badge/Whisper.cpp-Large%20v3-555555)
 ![Ollama](https://img.shields.io/badge/Ollama-Qwen3%208B-111111)
+![Flutter](https://img.shields.io/badge/Flutter-Android%20%C2%B7%20iOS-02569B?logo=flutter&logoColor=white)
+![Vite](https://img.shields.io/badge/Site-Vite%20%C2%B7%20React-646CFF?logo=vite&logoColor=white)
 
 <img src="docs/images/accueil.png" alt="Accueil d’Appel Studio sur données fictives" width="900" />
 
@@ -21,6 +23,8 @@
 - [Aperçu](#️-aperçu)
 - [Fonctionnalités](#-fonctionnalités)
 - [Stack technique](#️-stack-technique)
+- [Application mobile](#-application-mobile)
+- [Site web](#-site-web)
 - [Installation](#-installation)
 - [Guide d’utilisation](#-guide-dutilisation)
 - [Données et limites](#-données-et-limites)
@@ -30,6 +34,16 @@
 ## 📌 Présentation
 
 Appel Studio combine la capture audio et vidéo, les comptes rendus de réunions et la planification des tâches sur Windows. Tout fonctionne sur le poste : la transcription passe par Whisper.cpp et le compte rendu par un modèle local servi par Ollama. Les notes et les rappels fonctionnent sans modèle d’IA.
+
+Le projet regroupe trois parties :
+
+| Partie | Dossier | Rôle |
+|---|---|---|
+| Application Windows x64 | `src/` | Capture, transcription, briefs, tâches, commandes vocales |
+| Application mobile Android et iPhone | `mobile/app/` | Enregistrement, transcription Whisper et assistant vocal sur le téléphone |
+| Site de présentation | `web/` (construit dans `site/`) | Présentation, aperçu interactif et téléchargements |
+
+Le PC et le téléphone sont **indépendants** : chacun garde ses enregistrements et transcrit en local, sans connexion entre eux.
 
 Consulte le [bilan des sept phases](docs/LIVRAISON.md), l’[audit initial](docs/AUDIT.md) et l’[architecture](ARCHITECTURE.md). Ferme l’ancienne instance avant le premier lancement et conserve une copie de ton dossier de données.
 
@@ -74,12 +88,40 @@ Consulte le [bilan des sept phases](docs/LIVRAISON.md), l’[audit initial](docs
 | Compte rendu | Ollama en local (`127.0.0.1:11434`) avec Qwen3 8B |
 | Vidéo | FFmpeg local |
 | Installateur | Inno Setup (`scripts/appel.iss`), compilé par GitHub Actions |
+| Mobile | Flutter, `whisper_ggml` (whisper.cpp sur l’appareil), `flutter_tts`, SQLite |
+| Site | Vite, React 19, TypeScript, Motion, GSAP ScrollTrigger, Lenis |
+
+## 📱 Application mobile
+
+L’application Flutter fonctionne seule, sans PC ni compte.
+
+- **Enregistrer** une réunion vocale ou avec partage d’écran, avec pause, reprise et arrêt depuis l’île.
+- **Transcrire sur le téléphone** avec Whisper : modèle *Rapide* (60 Mo) ou *Précis* (190 Mo), téléchargé une seule fois puis vérifié par SHA-256. Ensuite tout fonctionne hors connexion, en français, anglais, arabe et darija. Points clés, copie, partage et création de note à partir du texte.
+- **Parler à Appel Studio** : « lance une réunion avec partage d’écran », « note : rappeler Sara », « tâche : envoyer le devis demain », « qu’est-ce que j’ai aujourd’hui ? ». Réponses écrites et parlées, mode mains libres. L’assistant suit des règles sur le téléphone, sans modèle de langage en ligne.
+
+Détails dans [mobile/app/README.md](mobile/app/README.md).
+
+## 🌐 Site web
+
+Le site présente l’application, montre un aperçu interactif et propose les téléchargements. Les sources sont dans `web/`, le résultat construit dans `site/`. Il se sert en HTTP : un double-clic sur le fichier ne suffit pas.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\site.ps1   # copie l’installateur et l’APK
+cd web
+npm ci
+npm run build      # produit site/
+npm run preview    # aperçu local
+```
 
 ## 🚀 Installation
 
+- **Windows** : `Appel-Studio-1.2.1-Setup.exe` (dossier `dist/` ou page de téléchargement). Le binaire n’est pas signé.
+- **Android** : `AppelStudio.apk` (ARM 32 et 64 bits). Autorise l’installation depuis cette source si Android le demande.
+- **iPhone** : iOS 15.6 ou plus récent. La compilation demande un Mac avec Xcode ou la CI `.github/workflows/mobile-ios.yml`.
+
 ### Premier appel
 
-1. Extraire le ZIP dans un dossier local. Ouvrir AppelStudio.exe. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
+1. Installer avec `Appel-Studio-1.2.1-Setup.exe`, puis ouvrir Appel Studio. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
 2. À la première utilisation, ouvrir Accueil. Si Mini Studio est déjà activé, utiliser le chevron puis Ouvrir Studio. Un exemple fictif permet de découvrir les pages.
 3. Choisir Préparer les modèles sur l’accueil ou dans Paramètres. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
 4. Dans **Paramètres → Transcription audio**, choisir **Mix Maroc** pour les alternances darija et français, **Darija** si la conversation est principalement marocaine ou **Auto · mixte** pour les autres langues. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
@@ -96,7 +138,15 @@ cargo build --release --locked
 target\release\AppelStudio.exe --preview previews
 ```
 
-Le dernier appel produit des rendus PNG de démonstration dans le dossier choisi, sans ouvrir de réunion personnelle.
+Le dernier appel produit des rendus PNG de démonstration dans le dossier choisi, sans ouvrir de réunion personnelle. `scripts\verify.ps1` enchaîne tests, compilation et rendus. Avec Inno Setup 6, `ISCC.exe scripts\appel.iss` produit l’installateur dans `dist/`.
+
+Application mobile (Flutter 3.50 ou plus récent) :
+
+```powershell
+cd mobile\app
+flutter test
+powershell -ExecutionPolicy Bypass -File ..\..\scripts\mobile.ps1   # APK signé
+```
 
 ## 📖 Guide d’utilisation
 
@@ -187,6 +237,20 @@ Dans Réunions, choisir la langue sur la ligne du brief. La même préférence s
 
 Historique des briefs conserve jusqu’à dix versions précédentes par réunion. Le menu affiche la date d’archivage. Une restauration change le brief sans restaurer le texte, le montage ou les statuts. Vérifier la cohérence des citations après une correction.
 
+### Commandes vocales
+
+Dans Paramètres, active **Commandes vocales « Appel Studio »**. Dis « Appel Studio », puis la commande, d’une traite ou après le signal de l’île : lancer une réunion (ou avec l’écran), pause, reprendre, ajouter un repère, arrêter et enregistrer, annuler, nouvelle note. **Voir les commandes** les donne en français, anglais, arabe et darija.
+
+Le français et l’anglais sont reconnus aussitôt par Windows. L’arabe et la darija passent par Whisper Large v3, sur ce PC, dans la langue choisie pour la transcription : installe les moteurs dans Paramètres et compte quelques secondes. Une réunion lancée à la voix démarre après 3-2-1, et « annule » demande confirmation avant de supprimer une capture. Rien de ce qui est dit n’est envoyé ni conservé : l’extrait d’une commande est effacé dès qu’il est lu.
+
+Avec les moteurs installés, la voix dicte aussi : « Appel Studio, note : rappeler Sara », « tâche : envoyer le devis demain » (tâche personnelle, échéance aujourd’hui ou demain), « arrête et appelle-la Point hebdo » (arrêt et titre de la réunion), ou une question (« qu’a-t-on décidé sur le budget ? ») à laquelle Mémoire répond avec Ollama local en citant les réunions sources. La réponse n’est que du texte : elle ne déclenche aucune action, et la suppression d’une capture demande toujours confirmation. **Réponses parlées aux commandes vocales** fait lire les réponses de l’île par les voix de Windows.
+
+### Actions groupées
+
+Dans les notes, les réunions, la corbeille et les vues liste, tableau et horaire des tâches, coche les lignes ou utilise **Ctrl+A**. Vérifie le compteur et les filtres avant de valider. **Échap** annule la sélection et **Suppr** demande confirmation. La suppression définitive dans la corbeille retire les notes sélectionnées de la bibliothèque active. Les sauvegardes déjà exportées restent inchangées.
+
+![Confirmation de suppression](docs/images/alerte.png)
+
 ### Fenêtre et Mini Studio
 
 Le bouton Mini Studio en bas du menu affiche la barre flottante à la place du Studio. Ctrl+M bascule dans les deux sens. Dans la barre, clique sur la flèche sortant du carré ou appuie sur Échap pour revenir à la fenêtre principale. Le chevron déplie les réglages. La croix quitte l’application. Arrête la capture ou termine le traitement en cours avant de quitter.
@@ -250,6 +314,9 @@ Avant une réunion importante, faire un essai de deux minutes avec micro et son 
 - L'accueil donne accès aux dernières réunions et aux tâches ouvertes ou urgentes. L'exemple Studio Atlas est exclu des compteurs. Réduire le menu libère de la place pour le texte.
 - Dans Paramètres, choisis le thème clair ou sombre. Les dialogues internes suivent le thème. La confirmation de capture, les rappels, les sélecteurs de fichiers et les menus contextuels gardent le style de Windows.
 - Dans Mes tâches, le bouton du statut ouvre un menu. Le Kanban regroupe les états en trois colonnes. Modifier la tâche permet de renommer, de réattribuer ou de supprimer une tâche manuelle.
+- L’accueil du bureau gagne une lumière aurore discrète sur la tuile Enregistrer et derrière le message d’accueil.
+- Le téléphone transcrit et répond à la voix sans PC : plus aucun lien entre l’application mobile et le bureau.
+- Le site est refait en Vite, React, Motion et GSAP, avec téléchargements et aperçu interactif.
 - Mémoire IA conserve les dix derniers échanges dans la bibliothèque. Effacer l’historique les retire de la vue active.
 - Avant de revenir à une ancienne version, sauvegarde le dossier de données. Un ancien exécutable, même numéroté 1.2.1, peut ignorer les nouvelles propriétés et les perdre en sauvegardant.
 
