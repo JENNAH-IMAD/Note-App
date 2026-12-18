@@ -1,6 +1,12 @@
 use super::*;
 impl Studio {
     pub(crate) fn act(&mut self, id: &str) -> Result<()> {
+        // The empty planner's button has its own id, so only it lights up on hover.
+        let id = if id == "add-task:empty" {
+            "add-task"
+        } else {
+            id
+        };
         if let Some(action) = id.strip_prefix("bulk:") {
             return self.bulk_command(action);
         }

@@ -5,9 +5,11 @@ import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Hero, Marquee } from './Hero';
 import { Icon, Mark } from './icons';
+import { Engines, Faq } from './More';
 import { Assistant, Downloads, Features, Preview, Steps, Voice } from './Sections';
 
-const LINKS = [['#fonctions', 'Fonctions'], ['#fonctionnement', 'Comment ça marche'], ['#voix', 'Voix'], ['#assistant', 'Assistant'], ['#apercu', 'Aperçu']];
+const LINKS = [['#fonctions', 'Fonctions'], ['#voix', 'Voix'], ['#moteurs', 'Moteurs'], ['#apercu', 'Aperçu'], ['#faq', 'FAQ']];
+const REPO = 'https://github.com/JENNAH-IMAD/Note-App';
 
 function Nav() {
   const [scrolled, setScrolled] = useState(false);
@@ -65,14 +67,41 @@ export default function App() {
         <Features />
         <Steps />
         <Voice />
+        <Engines />
         <Assistant />
         <Preview />
         <Downloads />
+        <Faq />
       </main>
       <footer className="foot">
-        <div className="wrap foot-in">
-          <span className="brand"><Mark size={22} />Appel Studio 1.2.1</span>
-          <span>Fait pour les réunions en darija, français, anglais et 96 autres langues. Tout reste sur tes appareils.</span>
+        <div className="wrap foot-grid">
+          <div className="foot-brand">
+            <span className="brand"><Mark size={26} />Appel Studio</span>
+            <p>Tes réunions, à la voix. Enregistrement, transcription et tâches, sur ton PC et ton téléphone, sans cloud.</p>
+          </div>
+          <nav aria-label="Produit">
+            <h4>Produit</h4>
+            <a href="#fonctions">Fonctions</a>
+            <a href="#voix">Commandes vocales</a>
+            <a href="#moteurs">Moteurs</a>
+            <a href="#apercu">Aperçu interactif</a>
+            <a href="#telecharger">Télécharger</a>
+          </nav>
+          <nav aria-label="Ressources">
+            <h4>Ressources</h4>
+            <a href={REPO}>Code source</a>
+            <a href={`${REPO}/blob/main/docs/GUIDE.md`}>Guide d’utilisation</a>
+            <a href={`${REPO}/blob/main/docs/STT.md`}>Transcription</a>
+            <a href={`${REPO}/blob/main/CHANGELOG.md`}>Nouveautés</a>
+          </nav>
+          <div className="foot-privacy">
+            <h4>Confidentialité</h4>
+            <p><Icon name="lock" />Aucun compte, aucun serveur. Tes enregistrements restent sur tes appareils.</p>
+          </div>
+        </div>
+        <div className="wrap foot-base">
+          <span>Appel Studio 1.2.1</span>
+          <span>Darija · Français · English · العربية · et 95 autres langues</span>
         </div>
       </footer>
     </>

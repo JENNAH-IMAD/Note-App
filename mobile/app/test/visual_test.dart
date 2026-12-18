@@ -8,6 +8,7 @@ import 'package:appel_studio/meeting.dart';
 import 'package:appel_studio/recorder.dart';
 import 'package:appel_studio/store.dart';
 import 'package:appel_studio/theme.dart';
+import 'package:flutter/painting.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,8 @@ Map<String, List<Item>> _sample() {
 
 Future<void> _shot(WidgetTester t, String name, Widget home, {required bool dark}) async {
   await t.binding.setSurfaceSize(const Size(390, 844));
+  // Real blurred shadows, as on a phone; the test framework turns them into hard bands.
+  debugDisableShadows = false;
   t.view.devicePixelRatio = 2;
   t.view.physicalSize = const Size(780, 1688);
   await t.pumpWidget(MaterialApp(
@@ -70,6 +73,7 @@ Future<void> _shot(WidgetTester t, String name, Widget home, {required bool dark
   ));
   await t.pump(const Duration(milliseconds: 900));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+  debugDisableShadows = true;
 }
 
 void main() {

@@ -266,18 +266,44 @@ impl Studio {
             return y + 36;
         }
         if rows.is_empty() {
-            c.txt(
-                x,
-                y,
-                size,
-                "Les actions détectées dans tes réunions personnelles apparaîtront ici.",
-                15,
+            // An empty planner is a welcome card, not a bare table: icon, title, the two ways in.
+            y += 8;
+            let h = 236;
+            c.panel(x, y, size, h);
+            c.glow(
+                [x, y, size, h],
+                x + size / 2,
+                y - 40,
+                260,
+                if c.dark { 0.18 } else { 0.1 },
+                WHITE,
+            );
+            let mid = x + size / 2;
+            c.round(mid - 28, y + 30, 56, 56, 28, SOFT);
+            c.symbol("tasks", [mid, y + 58], 24, PINE);
+            c.mid(
+                [x, y + 102, size, 26],
+                "Aucune tâche pour l’instant",
+                18,
+                true,
+                INK,
+            );
+            c.mid(
+                [x + 24, y + 130, size - 48, 22],
+                "Crée une tâche, ou enregistre une réunion : ses actions apparaîtront ici.",
+                14,
                 false,
                 DIM,
             );
-            y += 40;
-            c.button("new", [x, y, 180, 36], "Créer une réunion", 1);
-            y += 50;
+            let bw = 172;
+            c.button(
+                "add-task:empty",
+                [mid - bw - 6, y + 172, bw, 38],
+                "Nouvelle tâche",
+                1,
+            );
+            c.button("new", [mid + 6, y + 172, bw, 38], "Créer une réunion", 0);
+            return y + h + 24;
         }
         if self.planner == Planner::Board && !rows.is_empty() {
             let cw = (size - 24) / 3;
