@@ -37,3 +37,4 @@ audio-result.txt
 
 # Réglages personnels de l’éditeur
 /.vscode/
+/web/*.tsbuildinfo
