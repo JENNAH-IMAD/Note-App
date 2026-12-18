@@ -996,7 +996,15 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                                 }
                             })
                             .collect();
-                        let Some(index) = host::choose(h, &options, Some(0)) else {
+                        // fihrIA keeps French words in Latin script inside darija (see docs/STT.md):
+                        // it is proposed first for darija and Mix Maroc when installed, then MoulSot.
+                        let language = &self.store.prefs.speech;
+                        let preferred = [Engine::Fihria, Engine::MoulSot]
+                            .into_iter()
+                            .find(|e| e.ready() && e.accepts(language) && language != "auto")
+                            .and_then(|e| Engine::ALL.iter().position(|x| *x == e))
+                            .unwrap_or(0);
+                        let Some(index) = host::choose(h, &options, Some(preferred)) else {
                             return Ok(());
                         };
                         let engine = Engine::ALL[index];

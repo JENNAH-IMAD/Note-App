@@ -32,6 +32,19 @@ Les téléchargements peuvent faire plusieurs gigaoctets. Qwen utilise PyTorch C
 
 Le script installe les dépendances Python 3.12, précharge les poids et marque le moteur comme prêt. Les fichiers sont enregistrés dans `%LOCALAPPDATA%\AppelStudio\Moteurs\STT`. Si la mémoire vidéo est occupée, MoulSot et fihrIA passent sur le processeur. Les réunions ne sont pas envoyées pour inférence. Avant le premier usage, prépare FFmpeg depuis les réglages Windows si nécessaire.
 
+### Essai comparatif sur ce PC
+
+Extrait public de 3 secondes en darija mêlée de français (échantillon du modèle fihrIA), sens : « mon téléphone est tombé et son écran s’est cassé ». Temps mesurés sur le PC de développement, chargement du modèle compris.
+
+| Moteur | Texte obtenu | Temps |
+|---|---|---|
+| fihrIA 1.7B | تلفون ديالي طاح وتهرس ليه l'écran | 19 s |
+| MoulSot v0.3 | تيليفون ديالي طاح وتهرس ليه ليكرون | 42 s |
+| Whisper Large V3 | تليفون ديالي طاح وتهرس لي الإلكرون | 25 s |
+| WhisperX | تليفون ديالي تاحو تحرسلي لك خو (avec horodatage par mot) | 50 s |
+
+Un seul extrait ne mesure pas un taux d’erreur : c’est un contrôle que les moteurs fonctionnent et une indication. Seul fihrIA garde « l’écran » en lettres latines. Il est donc proposé en premier pour **Retranscrire** en darija ou Mix Maroc quand il est installé, puis MoulSot. Whisper reste le moteur du direct et des autres langues ; WhisperX sert aux horodatages par mot.
+
 ## Android et iPhone
 
 Dans **Transcription**, choisis un modèle et télécharge-le une fois. **Rapide** utilise Whisper Base, **Précis** utilise Whisper Small et **Turbo** utilise Whisper Large V3 Turbo quantifié (574 Mo). Essaie **Précis** pour la darija avant **Turbo** sur les téléphones avec peu de mémoire. Les modèles MoulSot, fihrIA et WhisperX de cette livraison s’exécutent sur Windows. Le téléphone utilise sa propre bibliothèque et transcrit localement avec le modèle Whisper choisi.
