@@ -1,0 +1,33 @@
+name: Application iPhone
+# Manual: Actions → Application iPhone → Run workflow. Checks that the iPhone
+# app builds on a Mac. The archive is not signed: to install it on an iPhone,
+# sign it in Xcode with an Apple account (see mobile/app/README.md).
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile/app
+    steps:
+      # Same pinned actions as the Windows workflow.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Flutter 3.50.3
+        run: |
+          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter --disable-analytics && flutter pub get
+      - run: flutter analyze
+      - run: flutter test test/logic_test.dart
+      - run: flutter build ios --release --no-codesign
+      - name: Archive non signée
+        run: |
+          mkdir -p Payload && cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr AppelStudio-non-signe.ipa Payload
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Appel-Studio-iPhone-non-signe
+          path: mobile/app/AppelStudio-non-signe.ipa
+          if-no-files-found: error
