@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { Hero } from './Hero';
+import { Hero, Marquee } from './Hero';
 import { Icon, Mark } from './icons';
 import { Assistant, Downloads, Features, Preview, Steps, Voice } from './Sections';
 
@@ -61,6 +61,7 @@ export default function App() {
       <Nav />
       <main>
         <Hero />
+        <Marquee />
         <Features />
         <Steps />
         <Voice />
@@ -71,7 +72,7 @@ export default function App() {
       <footer className="foot">
         <div className="wrap foot-in">
           <span className="brand"><Mark size={22} />Appel Studio 1.2.1</span>
-          <span>Fait pour les réunions en français, anglais, arabe et darija. Tout reste sur tes appareils.</span>
+          <span>Fait pour les réunions en darija, français, anglais et 96 autres langues. Tout reste sur tes appareils.</span>
         </div>
       </footer>
     </>

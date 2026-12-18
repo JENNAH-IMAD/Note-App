@@ -1,5 +1,8 @@
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -86,7 +89,48 @@ export function Island() {
   );
 }
 
-const words = ['Tes', 'réunions,', 'à', 'la', 'voix.'];
+gsap.registerPlugin(ScrollTrigger);
+
+const words = ['Tes', 'réunions,', '|', 'à', 'la', 'voix.'];
+
+/** The real apps, PC window and phone, rising out of the floor as the page scrolls. */
+function Showcase() {
+  const root = useRef<HTMLDivElement>(null);
+  useGSAP(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const at = { trigger: root.current, start: 'top 95%', end: 'top 25%', scrub: 0.6 };
+    gsap.fromTo('.show-pc', { rotateX: 24, y: 60, scale: 0.92 }, { rotateX: 0, y: 0, scale: 1, ease: 'none', scrollTrigger: at });
+    gsap.fromTo('.show-phone', { y: 160, rotate: 4 }, { y: 0, rotate: 0, ease: 'none', scrollTrigger: at });
+  }, { scope: root });
+  return (
+    <div className="showcase" ref={root}>
+      <div className="show-halo" aria-hidden="true" />
+      <figure className="show-pc">
+        <img src="./shots/desktop.png" width={930} height={610} alt="Accueil d’Appel Studio sur Windows, thème sombre, données fictives" />
+      </figure>
+      <figure className="show-phone">
+        <img src="./shots/phone.png" width={390} height={844} alt="Accueil d’Appel Studio sur téléphone, thème sombre, données fictives" />
+      </figure>
+    </div>
+  );
+}
+
+const LANGS = ['Darija', 'Français', 'English', 'العربية', 'Mix Maroc', 'Deutsch', 'Español', 'Русский', 'Українська', 'Shqip', 'Italiano', 'Português', 'Türkçe', 'Nederlands', '中文', '日本語', 'हिन्दी', 'Polski'];
+
+/** 99 languages, scrolling by; the edges fade out. */
+export function Marquee() {
+  const row = [...LANGS, ...LANGS];
+  return (
+    <section className="marquee" aria-label="Langues comprises">
+      <p className="marquee-t">99 langues comprises · la darija en tête</p>
+      <div className="marquee-mask">
+        <ul className="marquee-row">
+          {row.map((l, i) => <li key={i} aria-hidden={i >= LANGS.length}>{l}</li>)}
+        </ul>
+      </div>
+    </section>
+  );
+}
 
 export function Hero() {
   const calm = useReducedMotion();
@@ -96,11 +140,11 @@ export function Hero() {
       <div className="grid-floor" aria-hidden="true" />
       <div className="wrap hero-in">
         <motion.a href="#assistant" className="badge" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
-          <span className="badge-new">Nouveau</span> Assistant sur téléphone, en quatre langues <Icon name="arrow" />
+          <span className="badge-new">Nouveau</span> MoulSot et fihrIA pour la darija <Icon name="arrow" />
         </motion.a>
         <h1 className="display">
-          {words.map((w, i) => (
-            <motion.span key={w} className={`w ${i >= 2 ? 'aurora-text' : ''}`}
+          {words.map((w, i) => w === '|' ? <br key={i} /> : (
+            <motion.span key={w} className={`w ${i >= 3 ? 'aurora-text' : ''}`}
               initial={calm ? false : { opacity: 0, y: '0.5em', filter: 'blur(10px)' }}
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
               transition={{ duration: 0.8, delay: 0.1 + i * 0.07, ease }}>
@@ -109,7 +153,7 @@ export function Hero() {
           ))}
         </h1>
         <motion.p className="lead" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.5, ease }}>
-          Dis « Appel Studio, lance une réunion ». Le Studio enregistre ta voix ou ton écran, transcrit en français, anglais, arabe et darija,
+          Dis « Appel Studio, lance une réunion ». Le Studio enregistre ta voix ou ton écran, transcrit dans 99 langues, la darija en tête,
           puis te rend points clés et tâches. Sur Windows, Android et iPhone, chacun en local.
         </motion.p>
         <motion.div className="cta" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease }}>
@@ -121,10 +165,11 @@ export function Hero() {
         </motion.div>
         <ul className="trust">
           <li><Icon name="lock" />Sans compte ni nuage</li>
-          <li><Icon name="globe" />FR · EN · العربية · Darija</li>
+          <li><Icon name="globe" />99 langues · darija</li>
           <li><Icon name="pc" />Windows</li>
           <li><Icon name="phone" />Android et iPhone</li>
         </ul>
+        <Showcase />
       </div>
     </header>
   );

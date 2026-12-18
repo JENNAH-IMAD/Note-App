@@ -39,7 +39,7 @@ export const LANGS: Record<Lang, { name: string; dir: 'ltr' | 'rtl'; wake: strin
 export const FEATURES = [
   { k: 'capture', title: 'Capture en un mot', text: 'Voix seule, son du PC ou écran complet. Décompte 3-2-1, pause, repères, arrêt sur silence.', wide: true },
   { k: 'whisper', title: 'Transcription locale', text: 'Whisper sur ton PC comme sur ton téléphone. Texte horodaté, hors ligne.' },
-  { k: 'langs', title: 'Quatre langues', text: 'Français, anglais, arabe et darija, même quand on les mélange.' },
+  { k: 'langs', title: '99 langues, darija en tête', text: 'Whisper comprend 99 langues. Sur le PC, MoulSot et fihrIA, spécialisés en darija, suivent même les phrases mélangées.' },
   { k: 'brief', title: 'Points clés et tâches', text: 'Décisions, responsables et échéances ressortent de la réunion. Une tâche se crée d’un geste.', wide: true },
   { k: 'assistant', title: 'Un assistant qui agit', text: '« Tâche : envoyer le devis vendredi. » Il crée, lance, arrête et répond, à l’écrit ou à voix haute.' },
   { k: 'private', title: 'Chaque appareil, son Studio', text: 'Aucun compte, aucun nuage, aucune liaison : le PC et le téléphone travaillent chacun chez toi.', wide: true },
