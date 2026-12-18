@@ -1000,7 +1000,17 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                             return Ok(());
                         };
                         let engine = Engine::ALL[index];
-                        ensure!(engine.ready(), "Installe ce moteur avec le script install-stt.ps1 et le guide STT du projet.");
+                        if !engine.ready() {
+                            host::message(
+                                h,
+                                &format!(
+                                    "{} n’est pas encore installé.\n\nDepuis le dossier d’Appel Studio, ouvre PowerShell et lance :\n.\\scripts\\install-stt.ps1 -Engine {}\n\nWhisper reste disponible pendant le téléchargement.",
+                                    engine.label(),
+                                    engine.id()
+                                ),
+                            );
+                            return Ok(());
+                        }
                         ensure!(engine.accepts(&self.store.prefs.speech),
                             "Ce moteur est spécialisé en darija. Choisis Mix Maroc dans Réglages ou sélectionne Whisper.");
                         engine

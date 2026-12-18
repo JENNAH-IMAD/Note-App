@@ -1,7 +1,22 @@
 use super::*;
 impl Studio {
     pub(super) fn memory(&mut self, c: &mut Canvas, x: i32, mut y: i32, size: i32) -> i32 {
-        c.panel(x, y, size, 127);
+        // The assistant lives on a black island card lit by the aurora, like Enregistrer.
+        let theme = c.dark;
+        c.dark = true;
+        if theme {
+            c.round(x - 1, y - 1, size + 2, 129, 21, island::HOVER);
+        }
+        c.round(x, y, size, 127, 20, island::BG);
+        c.glow(
+            [x, y, size, 127],
+            x + size - 30,
+            y - 20,
+            280,
+            0.55,
+            island::BG,
+        );
+        c.aurora_round(x + 18, y + 121, size - 36, 2, 1);
         c.txt(
             x + 18,
             y + 13,
@@ -49,6 +64,7 @@ impl Studio {
                 2,
             );
         }
+        c.dark = theme;
         y += 144;
         if !self.answer.is_empty() {
             if let Some(previous) = self

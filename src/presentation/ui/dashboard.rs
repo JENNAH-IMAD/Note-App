@@ -182,7 +182,14 @@ impl Studio {
                 let face = if hot { island::RAISED } else { island::BG };
                 c.round(xx, y, cw, 116, 18, face);
                 // The light of the voice rises from the corner, as on the phone and the site.
-                c.glow([xx - 60, y - 60, cw + 120, 236], xx + cw - 6, y - 18, 170, 0.62, face);
+                c.glow(
+                    [xx - 60, y - 60, cw + 120, 236],
+                    xx + cw - 6,
+                    y - 18,
+                    170,
+                    0.62,
+                    face,
+                );
                 c.round(xx + 14, y + 14, 30, 30, 10, island::RAISED);
                 if self.rec.is_some() {
                     self.capture_light(c, xx + 29, y + 29);

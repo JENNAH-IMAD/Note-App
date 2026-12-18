@@ -187,6 +187,8 @@ impl Studio {
                     c.round(r[0], r[1] + 1, r[2], r[3] + 1, 9, 0xe3e5ee);
                 }
                 c.round(r[0], r[1], r[2], r[3], 8, WHITE);
+                // A thin aurora stroke marks the open page, the colour of the voice.
+                c.aurora_round(r[0] + 3, r[1] + 8, 3, r[3] - 16, 1);
             }
             at += step;
         }

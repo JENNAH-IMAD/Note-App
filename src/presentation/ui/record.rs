@@ -177,6 +177,15 @@ impl Studio {
             c.round(x - 1, y - 1, a + 2, card + 2, 25, island::HOVER);
         }
         c.round(x, y, a, card, 24, island::BG);
+        // The aurora rises from the top-right corner, brighter while capturing.
+        c.glow(
+            [x, y, a, card],
+            x + a - 40,
+            y - 30,
+            320,
+            if capture { 0.6 } else { 0.42 },
+            island::BG,
+        );
         if rec {
             self.capture_light(c, x + 30, y + 35);
         } else {

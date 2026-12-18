@@ -23,7 +23,7 @@ impl Engine {
         }
     }
 
-    fn id(self) -> &'static str {
+    pub fn id(self) -> &'static str {
         match self {
             Self::Whisper => "whisper",
             Self::MoulSot => "moulsot",
