@@ -158,7 +158,7 @@ fn write_png(path: &Path, w: u32, h: u32, bgra: &[u8]) -> Result<()> {
         "Dimensions de l’image incorrectes."
     );
     let mut pixels = Vec::with_capacity(w as usize * h as usize * 3);
-    for p in bgra.chunks_exact(4) {
+    for p in bgra.as_chunks::<4>().0 {
         pixels.extend_from_slice(&[p[2], p[1], p[0]]);
     }
     let output = BufWriter::new(File::create_new(path)?);
@@ -481,7 +481,9 @@ fn local_slide() -> Result<()> {
     );
     let frame: Vec<_> = c
         .pixels()
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .flat_map(|v| [v[2], v[1], v[0], 255])
         .collect();
     let text = ocr(&frame, 900, 220)?;

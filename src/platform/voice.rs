@@ -1404,7 +1404,9 @@ fn mono_16k(bytes: &[u8]) -> Option<Vec<i16>> {
     let frames: Vec<f32> = data?
         .chunks_exact(2 * channels)
         .map(|f| {
-            f.chunks_exact(2)
+            f.as_chunks::<2>()
+                .0
+                .iter()
                 .map(|s| i16::from_le_bytes([s[0], s[1]]) as f32)
                 .sum::<f32>()
                 / channels as f32

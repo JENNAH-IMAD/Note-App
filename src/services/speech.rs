@@ -413,7 +413,7 @@ fn read_block(source: &mut File, base: u64, from: u64, to: u64) -> Result<Vec<u8
 
 fn rms(bytes: &[u8]) -> f64 {
     let (mut s, mut q, mut count) = (0., 0., 0.);
-    for v in bytes.chunks_exact(2) {
+    for v in bytes.as_chunks::<2>().0 {
         let x = i16::from_le_bytes([v[0], v[1]]) as f64;
         s += x;
         q += x * x;
@@ -448,8 +448,10 @@ fn boundary(source: &mut File, base: u64, from: u64, total: u64, language: &str)
     let hi = (from + max).min(total - 5_000);
     let data = read_block(source, base, lo, hi)?;
     let levels = data
-        .chunks_exact((FRAME_MS * BYTES_MS) as usize)
-        .map(rms)
+        .as_chunks::<{ (FRAME_MS * BYTES_MS) as usize }>()
+        .0
+        .iter()
+        .map(|frame| rms(frame))
         .collect::<Vec<_>>();
     let mut best = f64::INFINITY;
     let mut selected = hi;
@@ -471,7 +473,9 @@ fn level_speech(bytes: &mut [u8]) {
         .chunks(BLOCK)
         .map(|b| {
             let peak = b
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|v| i16::from_le_bytes([v[0], v[1]]).unsigned_abs())
                 .max()
                 .unwrap_or(0);
@@ -490,7 +494,7 @@ fn level_speech(bytes: &mut [u8]) {
             continue;
         }
         let len = (b.len() / 2) as f32;
-        for (j, v) in b.chunks_exact_mut(2).enumerate() {
+        for (j, v) in b.as_chunks_mut::<2>().0.iter_mut().enumerate() {
             let gain = from + (to - from) * (j as f32 / len);
             let sample = (i16::from_le_bytes([v[0], v[1]]) as f32 * gain).round() as i16;
             v.copy_from_slice(&sample.to_le_bytes());

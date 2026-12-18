@@ -764,7 +764,9 @@ fn run() -> Result<()> {
         s.deck.state.frame = Some(Arc::new(
             slide
                 .pixels()
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .flat_map(|v| [v[2], v[1], v[0], 255])
                 .collect(),
         ));

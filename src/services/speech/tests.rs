@@ -83,7 +83,7 @@ fn overlap_spanning_whole_duplicate_cues() {
 #[test]
 fn low_energy_cut_preferred_without_compressing_the_clock() -> Result<()> {
     let mut raw = vec![0u8; 32_000 * 40];
-    for (i, p) in raw.chunks_exact_mut(2).enumerate() {
+    for (i, p) in raw.as_chunks_mut::<2>().0.iter_mut().enumerate() {
         if !(16000 * 21..16000 * 22).contains(&i) {
             let sample = ((i as f32 * 0.1).sin() * 600.0) as i16;
             p.copy_from_slice(&sample.to_le_bytes());
@@ -246,7 +246,7 @@ fn arabic_glossary_handles_marks_without_changing_other_words() -> Result<()> {
 fn retry_excludes_known_words_silence_and_stationary_noise() -> Result<()> {
     let mut f = tempfile::tempfile()?;
     let mut pcm = vec![0u8; 32_000 * 10];
-    for (i, v) in pcm.chunks_exact_mut(2).enumerate() {
+    for (i, v) in pcm.as_chunks_mut::<2>().0.iter_mut().enumerate() {
         let ms = i / 16;
         if ms < 2000 || (3000..4000).contains(&ms) || ms >= 7000 {
             v.copy_from_slice(&(if i % 2 == 0 { 450i16 } else { -450i16 }).to_le_bytes());
