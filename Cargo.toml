@@ -13,12 +13,12 @@ serde = { version="1", features=["derive"] }
 serde_json = "1"
 regex = "1"
 tempfile = "3"
-sha2 = "0.10"
-png = "0.17"
+sha2 = "0.11"
+png = "0.18"
 zip = {version="9.9.0",default-features=false,features=["deflate-flate2"]}
 flate2 = "1"
-windows-core = "0.61.2"
-windows = {version="0.61.3",features=["Media_Playback","Media_Core","Storage","Media_Ocr","Graphics_Imaging","Storage_Streams","Globalization","Win32_System_WinRT","Win32_Foundation","Win32_Media_Audio","Win32_Media_KernelStreaming","Win32_Media_Multimedia","Win32_System_Com","Win32_System_Com_StructuredStorage","Win32_System_Variant","Win32_System_Performance","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging","Win32_Devices_FunctionDiscovery","Win32_UI_Shell_PropertiesSystem"]}
+windows-core = "0.101.0"
+windows = {version="0.101.0",features=["Media_Playback","Media_Core","Storage","Media_Ocr","Graphics_Imaging","Storage_Streams","Globalization","Win32_System_WinRT","Win32_Foundation","Win32_Media_Audio","Win32_Media_KernelStreaming","Win32_Media_Multimedia","Win32_System_Com","Win32_System_Com_StructuredStorage","Win32_System_Variant","Win32_System_Performance","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging","Win32_Devices_FunctionDiscovery","Win32_UI_Shell_PropertiesSystem"]}
 windows-sys = {version="0.61.2",features=["Win32_Foundation","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs","Win32_UI_Input_KeyboardAndMouse","Win32_Graphics_Gdi","Win32_Graphics_Dwm","Win32_System_LibraryLoader","Win32_System_SystemServices","Win32_System_Threading","Win32_System_DataExchange","Win32_System_Memory","Win32_UI_HiDpi","Win32_UI_Shell","Win32_UI_Accessibility","Win32_System_Registry","Win32_Media_Audio","Win32_Media_Multimedia","Win32_Security"]}
 rusqlite = { version = "0.44", features = ["bundled"] }
 uuid = { version = "1", features = ["v4"] }
@@ -27,4 +27,4 @@ strip = true
 opt-level = 2
 [build-dependencies]
 tauri-winres = "0.3.6"
-png = "0.17"
+png = "0.18"

@@ -34,7 +34,10 @@ const ASSETS: &[(&str, &[u8])] = &[
     ),
 ];
 fn revision<T: serde::Serialize>(item: &T) -> Result<String> {
-    Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(item)?)))
+    Ok(Sha256::digest(serde_json::to_vec(item)?)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>())
 }
 fn snapshot(s: &Store) -> Result<Value> {
     let mut rows = Vec::new();

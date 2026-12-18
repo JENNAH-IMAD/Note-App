@@ -271,7 +271,11 @@ fn ocr(frame: &[u8], w: i32, h: i32) -> Result<String> {
         BitmapAlphaMode::Ignore,
     )?;
     let engine = OcrEngine::TryCreateFromUserProfileLanguages()?;
-    Ok(engine.RecognizeAsync(&bitmap)?.get()?.Text()?.to_string())
+    Ok(engine
+        .RecognizeAsync(&bitmap)?
+        .join()?
+        .Text()?
+        .to_string_lossy())
 }
 fn frames(current: u64) -> u64 {
     (current * FPS).div_ceil(RATE)
@@ -450,10 +454,10 @@ mod tests {
         let file = dir.path().join("fixture.png");
         write_png(&file, 1, 1, &[3, 2, 1, 0]).unwrap();
         assert!(write_png(&file, 1, 1, &[6, 7, 8, 9]).is_err());
-        let mut decoder = png::Decoder::new(File::open(file).unwrap())
+        let mut decoder = png::Decoder::new(std::io::BufReader::new(File::open(file).unwrap()))
             .read_info()
             .unwrap();
-        let mut out = vec![0; decoder.output_buffer_size()];
+        let mut out = vec![0; decoder.output_buffer_size().unwrap()];
         decoder.next_frame(&mut out).unwrap();
         assert_eq!(out, [1, 2, 3]);
     }

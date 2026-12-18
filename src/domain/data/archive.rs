@@ -12,7 +12,11 @@ fn stream(mut input: impl Read, mut out: impl Write) -> Result<String> {
         out.write_all(&buf[..n])?;
         hash.update(&buf[..n]);
     }
-    Ok(format!("{:x}", hash.finalize()))
+    Ok(hash
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>())
 }
 fn assets(s: &mut Store) -> impl Iterator<Item = &mut PathBuf> {
     s.meetings.iter_mut().flat_map(|m| {

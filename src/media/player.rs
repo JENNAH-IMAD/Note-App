@@ -211,7 +211,7 @@ fn run(
     let _apt = Apartment;
     let path = std::path::absolute(path)?;
     let file = StorageFile::GetFileFromPathAsync(&windows::core::HSTRING::from(path.as_os_str()))?
-        .get()?;
+        .join()?;
     let player = Player(MediaPlayer::new()?);
     let p = &player.0;
     p.SetAutoPlay(false)?;
@@ -235,7 +235,7 @@ fn run(
             anyhow::bail!("Média indisponible");
         }
         if !state.ready {
-            let duration = session.NaturalDuration()?.Duration;
+            let duration = session.NaturalDuration()?.duration;
             ensure!(
                 started.elapsed() < Duration::from_secs(12),
                 "Ouverture impossible"
@@ -299,7 +299,7 @@ fn run(
                 }
             };
             session.SetPosition(TimeSpan {
-                Duration: ms as i64 * 10000,
+                duration: ms as i64 * 10000,
             })?;
             state.ms = ms;
             seeking = Some(Instant::now());
@@ -314,7 +314,7 @@ fn run(
                 state.playing = true;
             }
         }
-        let pos = session.Position()?.Duration.max(0) as u64 / 10000;
+        let pos = session.Position()?.duration.max(0) as u64 / 10000;
         if seeking.is_some_and(|t| {
             t.elapsed() > Duration::from_millis(600) || pos.abs_diff(state.ms) < 200
         }) {

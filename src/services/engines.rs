@@ -279,7 +279,11 @@ fn verify(file: &Path, expected: &str, cancel: &AtomicBool) -> Result<()> {
         h.update(&buf[..n]);
     }
     ensure!(
-        format!("{:x}", h.finalize()) == digest(expected)?,
+        h.finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+            == digest(expected)?,
         "L’empreinte SHA-256 ne correspond pas. Le fichier n’a pas été activé."
     );
     Ok(())

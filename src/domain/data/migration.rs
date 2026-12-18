@@ -123,7 +123,10 @@ pub(super) fn import_legacy(parent: &Path) -> Result<Store> {
 fn legacy_edits(parent: &Path, id: &str, transcript: &str) -> Option<Vec<Clip>> {
     use sha2::{Digest, Sha256};
     let saved: OldEdit = read_json(&parent.join("Montages").join(format!("{id}.json"))).ok()?;
-    let hash = format!("{:x}", Sha256::digest(transcript.as_bytes()));
+    let hash = Sha256::digest(transcript.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
     if !hash.eq_ignore_ascii_case(&saved.hash) || saved.rows.is_empty() {
         return None;
     }
