@@ -2,8 +2,9 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
+const VoiceOrb = lazy(() => import('./VoiceOrb'));
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
@@ -138,6 +139,7 @@ export function Hero() {
     <header className="hero" id="top">
       <div className="hero-glow" aria-hidden="true" />
       <div className="grid-floor" aria-hidden="true" />
+      <Suspense fallback={null}><VoiceOrb /></Suspense>
       <div className="wrap hero-in">
         <motion.a href="#assistant" className="badge" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
           <span className="badge-new">Nouveau</span> MoulSot et fihrIA pour la darija <Icon name="arrow" />

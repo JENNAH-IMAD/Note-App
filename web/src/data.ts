@@ -46,10 +46,10 @@ export const FEATURES = [
 ] as const;
 
 export const STEPS = [
-  ['Dis-le', '« Appel Studio, lance la réunion Point hebdo. » Ou touche Enregistrer.'],
-  ['Capture', 'L’île dynamique suit la réunion : chrono, niveaux, pause, repères.'],
-  ['Comprends', 'Whisper transcrit sur l’appareil. Points clés, décisions et tâches en ressortent.'],
-  ['Retrouve', 'Demande « résume la dernière réunion » ou cherche dans tout le texte.'],
+  ['Lance', 'mic', 'Dis « Appel Studio, lance une réunion » ou touche Enregistrer. Le décompte 3-2-1 te laisse le temps d’annuler.'],
+  ['Capture', 'wave', 'L’île dynamique affiche la durée et le niveau. Pause, repère, arrêt : au clic ou à la voix.'],
+  ['Comprend', 'spark', 'Whisper transcrit sur l’appareil. Le résumé, les décisions et les tâches sont rédigés automatiquement.'],
+  ['Retrouve', 'refresh', 'Demande « résume la dernière réunion » ou cherche dans tout le texte de tes réunions, notes et tâches.'],
 ] as const;
 
 export const CHAT: [boolean, string][] = [

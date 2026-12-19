@@ -3,12 +3,13 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useScroll, useSpring } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { Principales, Wordmark } from './Classic';
 import { Hero, Marquee } from './Hero';
 import { Icon, Mark } from './icons';
 import { Engines, Faq } from './More';
 import { Assistant, Downloads, Features, Preview, Steps, Voice } from './Sections';
 
-const LINKS = [['#fonctions', 'Fonctions'], ['#voix', 'Voix'], ['#moteurs', 'Moteurs'], ['#apercu', 'Aperçu'], ['#faq', 'FAQ']];
+const LINKS = [['#principales', 'Fonctions'], ['#fonctionnement', 'Étapes'], ['#voix', 'Voix'], ['#moteurs', 'Moteurs'], ['#apercu', 'Aperçu'], ['#faq', 'FAQ']];
 const REPO = 'https://github.com/JENNAH-IMAD/Note-App';
 
 function Nav() {
@@ -64,6 +65,7 @@ export default function App() {
       <main>
         <Hero />
         <Marquee />
+        <Principales />
         <Features />
         <Steps />
         <Voice />
@@ -74,6 +76,10 @@ export default function App() {
         <Faq />
       </main>
       <footer className="foot">
+        <div className="wrap foot-hero">
+          <h2>Ta voix <span className="aurora-text">lance tout.</span></h2>
+          <a className="btn primary" href="#telecharger"><Icon name="download" />Télécharger gratuitement</a>
+        </div>
         <div className="wrap foot-grid">
           <div className="foot-brand">
             <span className="brand"><Mark size={26} />Appel Studio</span>
@@ -81,7 +87,8 @@ export default function App() {
           </div>
           <nav aria-label="Produit">
             <h4>Produit</h4>
-            <a href="#fonctions">Fonctions</a>
+            <a href="#principales">Fonctionnalités</a>
+            <a href="#fonctionnement">Comment ça marche</a>
             <a href="#voix">Commandes vocales</a>
             <a href="#moteurs">Moteurs</a>
             <a href="#apercu">Aperçu interactif</a>
@@ -99,9 +106,11 @@ export default function App() {
             <p><Icon name="lock" />Aucun compte, aucun serveur. Tes enregistrements restent sur tes appareils.</p>
           </div>
         </div>
+        <div className="wrap"><Wordmark /></div>
         <div className="wrap foot-base">
           <span>Appel Studio 1.2.1</span>
           <span>Darija · Français · English · العربية · et 95 autres langues</span>
+          <span>Aucun cookie, aucun traceur sur ce site.</span>
         </div>
       </footer>
     </>

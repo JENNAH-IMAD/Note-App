@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { CHAT, FEATURES, LANGS, ORDERS, STEPS, downloads, type Lang } from './data';
+import { DownloadStage, Tilt } from './Classic';
 import { Icon, ORDER_ICON } from './icons';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -68,7 +69,7 @@ export function Features() {
   );
 }
 
-/** Four steps; the line fills as the page scrolls (GSAP ScrollTrigger). */
+/** Four steps, each card turning in on its hinge as the line fills (GSAP ScrollTrigger, 3D). */
 export function Steps() {
   const root = useRef<HTMLElement>(null);
   useGSAP(() => {
@@ -76,13 +77,15 @@ export function Steps() {
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       gsap.fromTo('.steps-fill', { scaleX: 0 }, {
         scaleX: 1, ease: 'none',
-        scrollTrigger: { trigger: '.steps', start: 'top 75%', end: 'bottom 45%', scrub: 0.6 },
+        scrollTrigger: { trigger: '.steps', start: 'top 80%', end: 'bottom 50%', scrub: 0.6 },
       });
-      gsap.utils.toArray<HTMLElement>('.step').forEach((el, i) => {
-        gsap.fromTo(el, { opacity: 0.25, y: 30 }, {
-          opacity: 1, y: 0, ease: 'power2.out',
-          scrollTrigger: { trigger: '.steps', start: `top+=${i * 60} 72%`, end: `top+=${i * 60 + 160} 55%`, scrub: 0.5 },
-        });
+      gsap.fromTo('.step', { rotateY: -75, z: -160, opacity: 0, transformOrigin: '0% 50%' }, {
+        rotateY: 0, z: 0, opacity: 1, ease: 'power3.out', duration: 1, stagger: 0.14,
+        scrollTrigger: { trigger: '.steps', start: 'top 78%', toggleActions: 'play none none reverse' },
+      });
+      gsap.fromTo('.step .orb', { scale: 0.4, rotate: -90 }, {
+        scale: 1, rotate: 0, ease: 'back.out(1.8)', duration: 0.9, stagger: 0.14, delay: 0.25,
+        scrollTrigger: { trigger: '.steps', start: 'top 78%', toggleActions: 'play none none reverse' },
       });
     });
     return () => mm.revert();
@@ -90,14 +93,17 @@ export function Steps() {
   return (
     <section className="section" id="fonctionnement" ref={root}>
       <div className="wrap">
-        <Heading eyebrow="Comment ça marche" title="De la voix au compte rendu, en quatre temps." />
+        <Heading eyebrow="Comment ça marche" title="De la voix au compte rendu, en quatre temps."
+          text="Aucune configuration compliquée : installe, autorise le micro, parle." />
         <div className="steps">
           <div className="steps-line" aria-hidden="true"><div className="steps-fill" /></div>
-          {STEPS.map(([t, d], i) => (
+          {STEPS.map(([t, icon, d], i) => (
             <div className="step" key={t}>
               <span className="n">0{i + 1}</span>
+              <span className={`orb orb-${i}`}><Icon name={icon} /></span>
               <h3>{t}</h3>
               <p>{d}</p>
+              {i < STEPS.length - 1 && <span className="chev" aria-hidden="true"><Icon name="chev" /></span>}
             </div>
           ))}
         </div>
@@ -111,10 +117,20 @@ export function Voice() {
   const L = LANGS[lang];
   return (
     <section className="section" id="voix">
-      <div className="wrap">
-        <Heading eyebrow="Commandes vocales" title={<>Parle-lui <span className="aurora-text">comme tu parles.</span></>}
-          text="Après « Appel Studio », le Studio comprend ces ordres. Sur le PC, le français et l’anglais répondent tout de suite ; l’arabe et la darija passent par Whisper en quelques secondes." />
-        <Reveal>
+      <div className="wrap voice">
+        <div>
+          <Heading eyebrow="Commandes vocales" title={<>Ta voix pilote<br /><span className="aurora-text">le Studio.</span></>}
+            text="Commence par le mot d’éveil « Appel Studio », puis dis ta commande, d’un seul souffle ou après le signal." />
+          <Reveal delay={0.08}>
+            <ol className="how">
+              <li><b>1</b><p>Sur Windows : Réglages → Démarrage → <strong>Lancement à la voix</strong>. Sur le téléphone : touche le micro.</p></li>
+              <li><b>2</b><p>Dis « Appel Studio » : l’île répond « Je t’écoute ».</p></li>
+              <li><b>3</b><p>Dis la commande. L’île confirme ce qu’elle a compris.</p></li>
+            </ol>
+            <p className="note">Sur le PC, le français et l’anglais sont reconnus tout de suite par Windows ; l’arabe et la darija passent par Whisper, en quelques secondes. « Annule » demande toujours une confirmation avant d’effacer.</p>
+          </Reveal>
+        </div>
+        <Reveal delay={0.12} className="board">
           <div className="tabs" role="tablist" aria-label="Langue">
             {(Object.keys(LANGS) as Lang[]).map((k) => (
               <button key={k} role="tab" aria-selected={lang === k} onClick={() => setLang(k)}>
@@ -123,8 +139,9 @@ export function Voice() {
               </button>
             ))}
           </div>
+          <p className="wake">Mot d’éveil : <b dir={L.dir}>{L.wake}</b> puis la commande</p>
           <AnimatePresence mode="wait">
-            <motion.ul key={lang} className="orders" dir={L.dir} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.3 }}>
+            <motion.ul key={lang} className="orders" dir={L.dir} initial={{ opacity: 0, rotateX: -12, y: 10 }} animate={{ opacity: 1, rotateX: 0, y: 0 }} exit={{ opacity: 0, rotateX: 12, y: -10 }} transition={{ duration: 0.3 }}>
               {ORDERS.map(([k, what], i) => (
                 <motion.li key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.035 }}>
                   <span className="o-icon"><Icon name={ORDER_ICON[k]} /></span>
@@ -211,39 +228,45 @@ export function Preview() {
 
 export function Downloads() {
   const files = downloads();
+  const link = (key: string) => {
+    const f = files[key];
+    return f ? (f.url ?? `./downloads/${f.file}`) : undefined;
+  };
   const card = (key: string, icon: string, name: string, needs: string, label: string) => {
     const f = files[key];
-    const href = f ? (f.url ?? `./downloads/${f.file}`) : undefined;
+    const href = link(key);
     return (
-      <Reveal key={key} className="dl">
-        <div className="dl-card">
-          <span className="f-icon"><Icon name={icon} /></span>
-          <h3>{name}</h3>
-          <p>{needs}</p>
-          {f && <p className="meta">Version {f.version} · {f.size}<br /><code title="SHA-256">{f.sha256.slice(0, 16)}…</code></p>}
-          {href
-            ? <a className="btn primary" href={href} download><Icon name="download" />{label}</a>
-            : <span className="btn ghost disabled">Bientôt disponible</span>}
-        </div>
-      </Reveal>
+      <Tilt key={key} className="dl-card">
+        <div className="dl-top"><span className="f-icon"><Icon name={icon} /></span>{f ? <span className="badge-v">v{f.version}</span> : <span className="badge-v soon">Bientôt</span>}</div>
+        <h3>{name}</h3>
+        <p>{needs}</p>
+        {f && <p className="meta">{f.size} · SHA-256<br /><code title={f.sha256}>{f.sha256.slice(0, 24)}…</code></p>}
+        {href
+          ? <a className="btn primary" href={href} download><Icon name="download" />{label}</a>
+          : <span className="btn ghost disabled">Bientôt disponible</span>}
+      </Tilt>
     );
   };
+  const win = link('windows'), apk = link('android');
   return (
     <section className="section downloads" id="telecharger">
       <div className="wrap">
-        <Heading eyebrow="Télécharger" title="Gratuit, sans compte. Chaque appareil fonctionne seul." />
-        <div className="dl-grid">
-          {card('windows', 'pc', 'Windows', 'Windows 10 ou 11, 64 bits. Moteurs de transcription installés depuis les Réglages.', 'Installer pour Windows')}
-          {card('android', 'phone', 'Android', 'Android 8 ou plus récent. Autorise l’installation depuis cette source, puis ouvre l’APK.', 'Télécharger l’APK')}
-          <Reveal className="dl">
-            <div className="dl-card">
-              <span className="f-icon"><Icon name="phone" /></span>
+        <DownloadStage pills={<>
+          <a className="btn primary big" href={win ?? '#telecharger'} download={!!win}><Icon name="pc" />Windows (x64)</a>
+          <a className="btn smoke big" href={apk ?? '#telecharger'} download={!!apk}><Icon name="phone" />Android (APK)</a>
+          <a className="btn smoke big" href="#ios"><Icon name="phone" />iPhone</a>
+        </>}>
+          <div className="dl-grid">
+            {card('windows', 'pc', 'Windows', 'Windows 10 ou 11, 64 bits. Moteurs de transcription installés depuis les Réglages.', 'Installer pour Windows')}
+            {card('android', 'phone', 'Android', 'Android 8 ou plus récent. Autorise l’installation depuis cette source, puis ouvre l’APK.', 'Télécharger l’APK')}
+            <Tilt className="dl-card">
+              <div className="dl-top" id="ios"><span className="f-icon"><Icon name="phone" /></span><span className="badge-v soon">TestFlight</span></div>
               <h3>iPhone</h3>
               <p>iOS 15.6 ou plus récent. L’app se compile sur un Mac (Xcode) et s’installe par TestFlight. Pas encore sur l’App Store.</p>
               <span className="btn ghost disabled">Bientôt sur l’App Store</span>
-            </div>
-          </Reveal>
-        </div>
+            </Tilt>
+          </div>
+        </DownloadStage>
       </div>
     </section>
   );
