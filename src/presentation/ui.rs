@@ -468,7 +468,8 @@ impl Studio {
         let show_status =
             self.busy || (!self.status.starts_with("Prêt  ·") && !self.status.is_empty());
         let end = h - if show_status { 42 } else { 10 };
-        c.round(0, 0, w, h, 0, WHITE);
+        // The page is a soft grey; cards stand out in white, as on the site.
+        c.round(0, 0, w, h, 0, PAPER);
         if self.deck.large
             && self.page == Page::Home
             && self.tab == 1
@@ -476,7 +477,7 @@ impl Studio {
             && !self.deck.state.error
         {
             self.title_strip(c, 0);
-            self.player_panel(c, 20, 43, w - 40, h - 12);
+            self.player_panel(c, 20, BAR + 10, w - 40, h - 12);
             return;
         }
         let title = self.sidebar(c, side).to_owned();
@@ -510,7 +511,7 @@ impl Studio {
         if self.in_session() {
             return;
         }
-        let mut top = if h < 690 { 72 } else { 88 };
+        let mut top = if h < 690 { 92 } else { 104 };
         let mut left = x;
         let mut size = width;
         if self.store.meetings.is_empty() && matches!(self.page, Page::Home | Page::Edit) {
@@ -857,8 +858,20 @@ impl Studio {
             Page::Settings | Page::Tasks | Page::Record | Page::Memory | Page::Export | Page::Edit
         ) && self.detail.is_none()
         {
-            c.txt(x, y, size, &title, if h < 690 { 29 } else { 35 }, true, INK);
-            y += if h < 690 { 52 } else { 66 };
+            // Title and a quiet subtitle, as in the preview on the site.
+            let small = h < 690;
+            c.txt(x, y, size, &title, if small { 24 } else { 28 }, true, INK);
+            let sub = self.subtitle();
+            c.txt(
+                x,
+                y + if small { 32 } else { 38 },
+                size,
+                &sub,
+                14,
+                false,
+                DIM,
+            );
+            y += if small { 66 } else { 80 };
         }
         match self.page {
             Page::Document => y = self.document(c, x, y, size),
@@ -892,5 +905,38 @@ impl Studio {
                 0xbcbcb8,
             )
         }
+    }
+    /// One line under the page title: what the page holds, in numbers when it can.
+    fn subtitle(&self) -> String {
+        match self.page {
+            Page::Tasks => {
+                let open: usize = self
+                    .store
+                    .meetings
+                    .iter()
+                    .chain([&self.store.personal])
+                    .filter(|m| !m.demo)
+                    .map(|m| m.actions().filter(|a| status(m, a) != "Terminé").count())
+                    .sum();
+                match open {
+                    0 => "Tout est à jour".into(),
+                    n => format!("{n} tâche{} ouverte{}", plural(n), plural(n)),
+                }
+            }
+            Page::Record => "Micro, son du PC et écran · tout reste sur ce PC".into(),
+            Page::Memory => "Questions sur tes réunions · réponses avec leurs sources".into(),
+            Page::Settings => "Apparence, langues, voix et moteurs de transcription".into(),
+            Page::Export => "PDF, DOCX, JSON, ZIP et calendrier ICS".into(),
+            Page::Edit => "Couper, corriger et exporter un enregistrement".into(),
+            _ => String::new(),
+        }
+    }
+}
+
+fn plural(n: usize) -> &'static str {
+    if n > 1 {
+        "s"
+    } else {
+        ""
     }
 }

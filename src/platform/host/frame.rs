@@ -53,7 +53,7 @@ pub(super) unsafe fn region(h: HWND, mut pt: POINT, scale: f32) -> LRESULT {
             return HTRIGHT as isize;
         }
     }
-    let mut client = y >= 29;
+    let mut client = y >= crate::presentation::paint::BAR;
     if !client {
         with(|s| client = s.hits.iter().any(|r| r.has(x, y)));
     }

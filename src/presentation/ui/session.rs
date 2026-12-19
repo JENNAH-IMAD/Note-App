@@ -13,7 +13,7 @@ impl Studio {
         let paused = self.rec.as_ref().is_some_and(|r| r.paused.load(Relaxed));
         let muted = self.rec.as_ref().is_some_and(|r| r.muted.load(Relaxed));
         let accent = if c.dark { 0x64b3ff } else { PINE };
-        let title_y = if compact { 72 } else { 89 };
+        let title_y = if compact { 92 } else { 106 };
         c.hit("title", [x, title_y, width - 246, 40]);
         c.txt(x, title_y, width - 246, p.name(), 28, true, INK);
         c.button(

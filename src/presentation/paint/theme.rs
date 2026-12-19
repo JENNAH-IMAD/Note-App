@@ -7,6 +7,7 @@ pub fn surface(c: u32, dark: bool) -> u32 {
     match c {
         INK => 0xf3f3f7,
         PAPER => 0x0a0a0f,
+        SIDE => 0x101016,
         WHITE => 0x15151c,
         FAINT => 0x2c2c37,
         SOFT | 0xf4f3ff => 0x22222b,

@@ -53,7 +53,7 @@ impl Studio {
     pub(super) fn sidebar(&mut self, c: &mut Canvas, side: i32) -> &str {
         let h = c.h;
         self.side_width = side;
-        c.round(0, 0, side, h, 0, PAPER);
+        c.round(0, 0, side, h, 0, SIDE);
         c.round(side - 1, 0, 1, h, 0, FAINT);
         if self.compact {
             c.tool("compact", "open", 12, 1, DIM);
@@ -76,46 +76,15 @@ impl Studio {
             .into_iter()
             .enumerate()
             {
-                row(c, side, 34 + 31 * i as i32, id, ic, "", false, 0);
+                row(c, side, BAR + 8 + 31 * i as i32, id, ic, "", false, 0);
             }
             row(c, side, h - 75, "mini", "mini", "", false, 0);
             row(c, side, h - 38, "page:prefs", "prefs", "", false, 0);
             self.side_max = 0;
             return self.view().info(self).1;
         }
-        c.mark(10, 7, 16);
-        c.hit("page:dashboard", [4, 0, 27, 29]);
-        c.tool("compact", "open", 35, 0, DIM);
-        c.tool("page:home", "inbox", side - 67, 0, DIM);
-        c.tool("new-page", "compose", side - 37, 0, DIM);
-        // Search: a white capsule with its glass, like the island controls.
-        let hot = c.hit("search", [8, 35, side - 23, 32]);
-        c.round(8, 35, side - 23, 32, 16, if hot { 0xbfc2cc } else { FAINT });
-        c.round(9, 36, side - 25, 30, 15, WHITE);
-        c.symbol("search", [25, 51], 14, DIM);
-        c.txt(
-            37,
-            40,
-            side - 103,
-            if side < 220 {
-                "Rechercher"
-            } else {
-                "Rechercher ou demander"
-            },
-            14,
-            false,
-            DIM,
-        );
-        c.round(
-            side - 64,
-            41,
-            44,
-            20,
-            10,
-            if c.dark { 0x353535 } else { SOFT },
-        );
-        c.mid([side - 64, 41, 44, 20], "Ctrl K", 11, true, DIM);
-        let mut y = 77;
+        // Brand and search live in the title bar; the menu starts right under it.
+        let mut y = BAR + 2;
         let step = if h < 650 { 30 } else { 33 };
         let items = [
             (
@@ -170,6 +139,7 @@ impl Studio {
         ];
         // Named groups instead of bare dividers.
         let group = |id: &str| match id {
+            "page:dashboard" => Some("Studio"),
             "page:all" => Some("Bibliothèque"),
             "page:tasks" => Some("Planifier"),
             "memory-shortcut" => Some("Outils"),
@@ -194,13 +164,42 @@ impl Studio {
         }
         for (id, ic, label, on) in items {
             if let Some(group) = group(id) {
-                c.txt(16, y + gap - 21, side - 32, group, 11, true, DIM);
+                c.txt(
+                    18,
+                    y + gap - 21,
+                    side - 36,
+                    &group.to_uppercase(),
+                    11,
+                    true,
+                    DIM,
+                );
                 y += gap;
             }
             row(c, side, y, id, ic, label, on, 0);
+            // Counts on the right, as in the preview: meetings, notes, open tasks.
+            let count = match id {
+                "page:all" => self.store.meetings.iter().filter(|m| !m.demo).count(),
+                "pages" => self.store.pages.iter().filter(|p| !p.trashed).count(),
+                "page:tasks" => self
+                    .store
+                    .meetings
+                    .iter()
+                    .chain([&self.store.personal])
+                    .filter(|m| !m.demo)
+                    .map(|m| m.actions().filter(|a| status(m, a) != "Terminé").count())
+                    .sum(),
+                _ => 0,
+            };
+            if count > 0 && side >= 150 {
+                let n = count.to_string();
+                let nw = c.width_of(&n, 12, false);
+                c.txt(side - 26 - nw, y + 7, nw + 2, &n, 12, false, DIM);
+            }
             y += step;
         }
-        let stop = h - 46;
+        // While the voice launch listens, a quiet card says so, as on the site.
+        let listening = !cfg!(test) && crate::platform::voice::enabled();
+        let stop = h - if listening { 96 } else { 46 };
         let start = y + 9;
         self.side_scroll = self.side_scroll.clamp(0, self.side_max);
         if stop - start >= 44 {
@@ -216,15 +215,15 @@ impl Studio {
                     }
                     if !label {
                         c.txt(
-                            16,
+                            18,
                             y,
-                            side - 32,
+                            side - 36,
                             if favorites {
-                                "Favoris"
+                                "FAVORIS"
                             } else {
-                                "Notes récentes"
+                                "NOTES RÉCENTES"
                             },
-                            12,
+                            11,
                             true,
                             DIM,
                         );
@@ -269,6 +268,20 @@ impl Studio {
         } else {
             self.side_max = 0;
             self.side_scroll = 0;
+        }
+        if listening {
+            let (lx, ly, lw) = (8, h - 88, side - 23);
+            c.round(lx, ly, lw, 36, 12, SOFT);
+            c.round(lx + 13, ly + 14, 8, 8, 4, 0x34c759);
+            c.txt(
+                lx + 30,
+                ly + 9,
+                lw - 38,
+                "À l’écoute · dis « Appel Studio »",
+                12,
+                false,
+                DIM,
+            );
         }
         c.round(0, h - 46, side, 1, 0, FAINT);
         // Footer island: opens Mini Studio; during a capture, it is the live activity.

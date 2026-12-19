@@ -10,6 +10,10 @@ pub const SOFT: u32 = 0xeceef3;
 pub const DIM: u32 = 0x62646f;
 pub const FAINT: u32 = 0xe4e6ee;
 pub const PAPER: u32 = 0xf4f5f8;
+/// The sidebar and the title bar, a shade lighter than the page.
+pub const SIDE: u32 = 0xf9f9fb;
+/// Height of the title bar: brand, centred search, window controls.
+pub const BAR: i32 = 46;
 /// Hover shade of the accent.
 pub const PINE_HOT: u32 = 0x4a3ce0;
 pub const ON_ACCENT: u32 = 0xfefeff;
@@ -19,6 +23,27 @@ pub const DARK: u32 = 0x1a1a22;
 pub const TILE: u32 = 0x2a2a35;
 /// The aurora of the identity, from blue to orange: `t` from 0 to 1. The same
 /// in both themes, like the island.
+/// Segoe UI Variable, as on the site and in Windows 11: Display for titles, Text for
+/// reading sizes. GDI names each weight as its own family. Windows 10 keeps Segoe UI.
+fn face(weight: i32, title: bool) -> &'static str {
+    static VARIABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let variable = *VARIABLE.get_or_init(|| {
+        std::env::var_os("SystemRoot").is_some_and(|root| {
+            std::path::Path::new(&root)
+                .join("Fonts/SegUIVar.ttf")
+                .is_file()
+        })
+    });
+    match (variable, weight, title) {
+        (false, 600, _) => "Segoe UI Semibold",
+        (false, ..) => "Segoe UI",
+        (true, 600, true) => "Segoe UI Variable Display Semib",
+        (true, 600, false) => "Segoe UI Variable Text Semibold",
+        (true, _, true) => "Segoe UI Variable Display",
+        (true, _, false) => "Segoe UI Variable Text",
+    }
+}
+
 pub fn aurora(t: f32) -> u32 {
     const STOPS: [u32; 4] = [0x3e7bfa, 0x7a5cfa, 0xd95bd0, 0xff8a4c];
     let t = t.clamp(0., 1.) * 3.;
@@ -536,6 +561,7 @@ impl Canvas {
         } else {
             400
         };
+        let title = height >= self.px(20);
         unsafe {
             let font = *self
                 .fonts
@@ -557,12 +583,8 @@ impl Canvas {
                         0,
                         wide(if symbol {
                             "Segoe MDL2 Assets"
-                        } else if weight == 700 {
-                            "Segoe UI"
-                        } else if bold {
-                            "Segoe UI Semibold"
                         } else {
-                            "Segoe UI"
+                            face(weight, title)
                         })
                         .as_ptr(),
                     )
