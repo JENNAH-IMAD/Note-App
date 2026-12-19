@@ -26,7 +26,7 @@ class AppelStudio extends StatelessWidget {
   @override
   Widget build(BuildContext context) => WithForegroundTask(
         child: MaterialApp(
-          title: 'Appel Studio',
+          title: 'NoteAI',
           debugShowCheckedModeBanner: false,
           theme: studioTheme(Brightness.light),
           darkTheme: studioTheme(Brightness.dark),

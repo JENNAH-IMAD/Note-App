@@ -1,4 +1,4 @@
-//! "Appel Studio" said out loud opens the Studio. The listener is a small
+//! "NoteAI" said out loud opens the Studio. The listener is a small
 //! separate process started with Windows (`AppelStudio.exe --ecoute`); it uses
 //! the offline Windows speech recognizer through System.Speech, with a grammar
 //! limited to a few phrases, so nothing heard leaves the PC or is kept.
@@ -27,35 +27,61 @@ const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALUE: &str = "AppelStudio.Voix";
 const NO_WINDOW: u32 = 0x0800_0000;
 /// Phrases heard by the French recognizer.
-pub const PHRASES: [&str; 8] = [
+/// « NoteAI » is said « Note A I » or « Note IA »; the old name still works.
+pub const PHRASES: [&str; 9] = [
+    "Note AI",
+    "Ouvre Note AI",
+    "Lance Note AI",
+    "Note A I",
+    "Note IA",
+    "Ouvre Note IA",
     "Appel Studio",
     "Ouvre Appel Studio",
-    "Lance Appel Studio",
     "Apple Studio",
-    "Appelle Studio",
-    "Appeul Studio",
-    "Apple Stoudio",
-    "Ouvre Apple Studio",
 ];
 /// Phrases heard by the English recognizer: the French one cannot hear
-/// "Apple Studio" said the English way (it understands "la bourse de New York").
-pub const ENGLISH: [&str; 4] = [
+/// "Note AI" said the English way.
+pub const ENGLISH: [&str; 5] = [
+    "Note AI",
+    "Open Note AI",
+    "Hey Note AI",
+    "Note A I",
     "Apple Studio",
-    "Open Apple Studio",
-    "Hey Apple Studio",
-    "Appel Studio",
 ];
 /// Wake words that can be followed by an order in the same breath.
 const WAKE_FR: [&str; 5] = [
+    "Note AI",
+    "Note A I",
+    "Note IA",
     "Appel Studio",
     "Apple Studio",
-    "Appelle Studio",
-    "Appeul Studio",
-    "Apple Stoudio",
 ];
-const WAKE_EN: [&str; 3] = ["Apple Studio", "Hey Apple Studio", "Appel Studio"];
+const WAKE_EN: [&str; 4] = ["Note AI", "Hey Note AI", "Note A I", "Apple Studio"];
 
-/// What the voice can ask, after « Appel Studio ».
+/// How many of the first words are the wake words, as Whisper writes them:
+/// « NoteAI », « Note AI », « Note A.I. », « Note IA », « نوت إي آي », and the
+/// old « NoteAI ». « Note » alone stays: « note : appeler Sara » is a dictation.
+fn wake_words(keys: &[&str]) -> usize {
+    let mut n = 0;
+    loop {
+        let rest = &keys[n..];
+        let step = match rest {
+            ["noteai" | "noteia" | "appel" | "apple" | "studio" | "ابل" | "ستوديو", ..] => {
+                1
+            }
+            ["note" | "notes" | "nout" | "نوت", "ai" | "ia" | "aye" | "eye", ..] => 2,
+            ["note" | "notes" | "nout" | "نوت", "a" | "i", "i" | "a", ..] => 3,
+            ["نوت", "اي" | "ايه", "اي", ..] => 3,
+            _ => 0,
+        };
+        if step == 0 {
+            return n;
+        }
+        n += step;
+    }
+}
+
+/// What the voice can ask, after « NoteAI ».
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Order {
     /// A meeting with the microphone and the sound of the PC.
@@ -119,7 +145,7 @@ impl Order {
 }
 
 /// The orders, as Paramètres shows them.
-pub const HELP: &str = "Dis « Appel Studio », puis la commande : d’une traite, ou après le signal de l’île.
+pub const HELP: &str = "Dis « NoteAI », puis la commande : d’une traite, ou après le signal de l’île.
 
 Français · lance une réunion · lance une réunion avec l’écran · pause · reprends · ajoute un repère · arrête la réunion · enregistre la réunion · annule la réunion · nouvelle note
 
@@ -237,8 +263,14 @@ fn plain(text: &str) -> String {
 /// Whisper writes « arrêt », « arrête » or « arrêter » for the same order.
 pub fn understand(text: &str) -> Option<Order> {
     let plain = plain(text);
+    // « NoteAI, … »: the wake words are not part of the order (« note » is one).
+    let said: Vec<&str> = plain
+        .split_whitespace()
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+        .filter(|w| !w.is_empty())
+        .collect();
     let mut words: Vec<&str> = Vec::new();
-    for w in plain.split_whitespace() {
+    for &w in &said[wake_words(&said)..] {
         words.push(w);
         // « والريونيون », « الشاشه » : the same word without « و » and « ال ».
         let mut rest = w;
@@ -514,13 +546,10 @@ pub fn dictation(text: &str) -> Option<Dictation> {
         return Some(Dictation::Ask(text.trim().to_owned()));
     }
     let mut words = tokens(text);
-    // « Appel Studio » repeated by Whisper at the start of the clip.
-    while words
-        .first()
-        .is_some_and(|(_, k)| matches!(k.as_str(), "appel" | "apple" | "studio" | "ابل" | "ستوديو"))
-    {
-        words.remove(0);
-    }
+    // « NoteAI » repeated by Whisper at the start of the clip.
+    let keys: Vec<&str> = words.iter().map(|(_, k)| k.as_str()).collect();
+    let wake = wake_words(&keys);
+    words.drain(..wake);
     if words.is_empty() {
         return None;
     }
@@ -811,16 +840,16 @@ fn order_language() -> &'static str {
 /// The words Whisper should expect, in the language of the orders.
 fn order_hint(language: &str) -> &'static str {
     match language {
-        "fr" => "Appel Studio : lance une réunion, avec l'écran, pause, reprends, ajoute un repère, arrête la réunion, enregistre, annule, nouvelle note.",
-        "en" => "Apple Studio: start a meeting, with the screen, pause, resume, add a marker, stop the meeting, save, cancel, new note.",
-        "ar" => "آبل ستوديو: ابدأ الاجتماع، مع الشاشة، توقف مؤقتا، تابع، ضع علامة، أنهِ الاجتماع، احفظ، ألغِ، ملاحظة جديدة. بدا الريونيون، وقف شوية، كمل، دير علامة، سالي، سجل، لغي، نوطة جديدة.",
+        "fr" => "NoteAI : lance une réunion, avec l'écran, pause, reprends, ajoute un repère, arrête la réunion, enregistre, annule, nouvelle note.",
+        "en" => "NoteAI: start a meeting, with the screen, pause, resume, add a marker, stop the meeting, save, cancel, new note.",
+        "ar" => "نوت إي آي: ابدأ الاجتماع، مع الشاشة، توقف مؤقتا، تابع، ضع علامة، أنهِ الاجتماع، احفظ، ألغِ، ملاحظة جديدة. بدا الريونيون، وقف شوية، كمل، دير علامة، سالي، سجل، لغي، نوطة جديدة.",
         _ => "",
     }
 }
 
 /// The listener: a French and, when Windows has it, an English recognizer on
 /// the same microphone. In each, free dictation competes with the phrases, so
-/// ordinary speech is not forced onto "Appel Studio". A real voice is less
+/// ordinary speech is not forced onto "NoteAI". A real voice is less
 /// clean than a test voice: the phrase also counts among the alternates, in
 /// a rejected result, or in the words of the dictation. The script writes its
 /// state to STATUS (sound heard, last detection with its confidence; never
@@ -863,7 +892,7 @@ function Ear([string]$name, [string[]]$phrases, [string[]]$wake, [object[]]$orde
   $command = New-Object System.Speech.Recognition.Grammar($builder)
   $command.Name = 'appel'
   $engine.LoadGrammar($command)
-  # « Appel Studio, lance une réunion » in one breath.
+  # « NoteAI, lance une réunion » in one breath.
   $calls = New-Object System.Speech.Recognition.Choices
   $calls.Add($wake)
   $both = $GB::new($calls)
@@ -872,7 +901,7 @@ function Ear([string]$name, [string[]]$phrases, [string[]]$wake, [object[]]$orde
   $order = New-Object System.Speech.Recognition.Grammar($both)
   $order.Name = 'ordre'
   $engine.LoadGrammar($order)
-  # « Appel Studio » and words Windows cannot read: the sentence goes to Whisper.
+  # « NoteAI » and words Windows cannot read: the sentence goes to Whisper.
   $open = $GB::new($calls)
   $open.Culture = $culture
   $open.AppendWildcard()
@@ -913,7 +942,8 @@ function Plain([string]$text) {
   return (($t -replace '[^a-z]+', ' ').Trim())
 }
 # "appel studio", "apple studio", "appelle le studio", "a pel studio"...
-$spoken = '(^| )(h?a+p+[aeiou]*l+e*s?|a pel+e?) (le )?st[ouy]+d[iy]?o( |$)'
+# "note ai", "note a i", "note ia", "noteai", and the old name.
+$spoken = '(^| )((h?a+p+[aeiou]*l+e*s?|a pel+e?) (le )?st[ouy]+d[iy]?o|no+te?s? ?(a ?i|i ?a|aye?|eye))( |$)'
 # The best reading of a grammar among the result and its alternates.
 function Best($r, [string]$name) {
   $best = $null
@@ -964,19 +994,19 @@ while ($true) {
       $min = $e.MessageData
       $top = if ($r.Grammar) { $r.Grammar.Name } else { '' }
       # An order counts only as the reading Windows prefers: among the
-      # alternates of « Appel Studio » there is often « Appel Studio pause ».
+      # alternates of « NoteAI » there is often « NoteAI pause ».
       $order = if ($top -eq 'ordre') { $r } else { $null }
       $alone = if ($top -eq 'suite') { $r } else { $null }
       $wake = Best $r 'appel'
       $score = if ($wake) { $wake.Confidence } else { 0.0 }
       $text = Plain $r.Text
       $words = $text -match $spoken
-      # « Appel Studio … » : the wildcard took words Windows cannot read. It
+      # « NoteAI … » : the wildcard took words Windows cannot read. It
       # wins over dictation even when unsure of them, as for a French order.
       $rest = $top -eq 'appel+' -and $r.Text -match '\.\.\.' -and $r.Confidence -ge 0.25
       $said_more = $false
       if ($words) {
-        # Only the words after « Appel Studio »: « Ouvre Appel Studio » is a call.
+        # Only the words after « NoteAI »: « Ouvre Note AI » is a call.
         $said_more = ($text -replace ('^.*?' + $spoken), '').Trim().Length -ge 2
       }
       $at = if ($r.Audio) { $r.Audio.AudioPosition } else { [TimeSpan]::Zero }
@@ -988,7 +1018,7 @@ while ($true) {
         $window = $null
         Save; $saved = Get-Date
       } elseif ($rest -or $said_more) {
-        # Words after « Appel Studio » that Windows could not read: Arabic, Darija...
+        # Words after « NoteAI » that Windows could not read: Arabic, Darija...
         Stamp $r.Confidence 'oui'
         if (-not (Recent 'cmd')) { Say 'APPEL' 'appel'; Clip $r; $window = $null }
         Save; $saved = Get-Date
@@ -1166,7 +1196,7 @@ const PROTOCOL: u32 = 3;
 pub const WOKEN: &str = "--voix";
 
 /// What the listener tells the Studio, as the number the wake message carries:
-/// 1 « Appel Studio » heard, then the orders, then the states of Whisper.
+/// 1 « NoteAI » heard, then the orders, then the states of Whisper.
 pub fn signal(what: Option<&str>) -> usize {
     let Some(what) = what else { return 1 };
     if let Some(i) = Order::ALL.iter().position(|o| o.code() == what) {
@@ -1361,7 +1391,7 @@ fn warm_up() {
     }
 }
 
-/// What Whisper made of a sentence said after « Appel Studio ».
+/// What Whisper made of a sentence said after « NoteAI ».
 #[derive(Debug, PartialEq)]
 enum Heard {
     Order(Order),
@@ -1395,19 +1425,17 @@ fn hear(clip: &Path) -> Heard {
     }
 }
 
-/// A sentence worth an answer: at least two words once « Appel Studio » and the
+/// A sentence worth an answer: at least two words once « NoteAI » and the
 /// marks Whisper writes for noise (« [Musique] », « (rires) ») are gone.
 fn conversation(text: &str) -> Option<String> {
     let clean = BRACKETS.replace_all(text, " ");
-    let words: Vec<_> = clean
-        .split_whitespace()
-        .skip_while(|w| {
-            matches!(
-                plain(w).as_str(),
-                "appel" | "apple" | "studio" | "ابل" | "ستوديو"
-            )
-        })
+    let all: Vec<&str> = clean.split_whitespace().collect();
+    let keys: Vec<String> = all
+        .iter()
+        .map(|w| plain(w.trim_matches(|c: char| !c.is_alphanumeric())))
         .collect();
+    let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
+    let words = &all[wake_words(&keys)..];
     (words.len() >= 2).then(|| words.join(" ").trim_matches([',', '،', ' ']).to_owned())
 }
 static BRACKETS: std::sync::LazyLock<regex::Regex> =
@@ -1555,7 +1583,7 @@ pub struct Status {
     pub start: Option<NaiveDateTime>,
     /// Last time the microphone carried sound.
     pub sound: Option<NaiveDateTime>,
-    /// Last "Appel Studio" heard: when, confidence in %, and whether it opened the Studio.
+    /// Last "NoteAI" heard: when, confidence in %, and whether it opened the Studio.
     pub heard: Option<(NaiveDateTime, u32, bool)>,
     /// Last order understood at once, and when.
     pub order: Option<(NaiveDateTime, Order)>,
@@ -1635,7 +1663,7 @@ impl Status {
             let at = t.format("%H:%M");
             return if opened {
                 (
-                    format!("À l’écoute · « Appel Studio » reconnu à {at} ({confidence} %)"),
+                    format!("À l’écoute · « NoteAI » reconnu à {at} ({confidence} %)"),
                     1,
                 )
             } else {
@@ -1648,10 +1676,7 @@ impl Status {
                 2,
             );
         }
-        (
-            "À l’écoute · dis « Appel Studio » pour ouvrir le Studio".into(),
-            1,
-        )
+        ("À l’écoute · dis « NoteAI » pour ouvrir NoteAI".into(), 1)
     }
 }
 
@@ -1718,7 +1743,7 @@ mod tests {
         );
         assert_eq!(dictation("ملاحظة: اتصل بسارة"), note("اتصل بسارة"));
         assert_eq!(
-            dictation("Appel Studio, tâche : envoyer le devis demain"),
+            dictation("Note AI, tâche : envoyer le devis demain"),
             Some(Dictation::Task {
                 title: "envoyer le devis".into(),
                 due: Some(tomorrow.clone())
@@ -1809,7 +1834,7 @@ mod tests {
     #[test]
     fn listener_script_is_valid_powershell() {
         let script = script();
-        assert!(script.contains("'Appel Studio','Ouvre Appel Studio'"));
+        assert!(script.contains("'Note AI','Ouvre Note AI'"));
         // Parse only: nothing listens to the microphone in tests.
         let check = format!(
             "$e=$null;[void][Management.Automation.Language.Parser]::ParseInput(@'\n{script}\n'@,[ref]$null,[ref]$e);if($e.Count){{$e|%{{$_.Message}};exit 1}}"
@@ -1836,7 +1861,7 @@ mod hearing {
         Nothing,
         Wake,
         Does(&'static str),
-        /// « Appel Studio », then a sentence left to Whisper.
+        /// « NoteAI », then a sentence left to Whisper.
         WakeAndClip,
     }
     /// The real script on spoken files instead of the microphone. Skipped
@@ -1849,9 +1874,10 @@ mod hearing {
         let clips = dir.path().join("clips");
         std::fs::create_dir_all(&clips).unwrap();
         let cases: &[(&str, &[&str], Expect)] = &[
+            ("fr", &["Note AI"], Wake),
             ("fr", &["Appel Studio"], Wake),
-            ("fr", &["Ouvre Appel Studio"], Wake),
-            ("en", &["Apple Studio"], Wake),
+            ("fr", &["Ouvre Note AI"], Wake),
+            ("en", &["Note AI"], Wake),
             ("fr", &["Il faut envoyer le devis demain matin"], Nothing),
             (
                 "fr",
@@ -1859,15 +1885,18 @@ mod hearing {
                 Nothing,
             ),
             ("fr", &["On rappelle le client après le déjeuner"], Nothing),
-            ("fr", &["Apple Studio"], Wake),
-            ("en", &["Open Apple Studio"], Wake),
+            ("fr", &["Note IA"], Wake),
+            ("fr", &["Prends une note à la fin de la réunion"], Nothing),
+            ("en", &["Open Note AI"], Wake),
+            ("en", &["Take a note about the budget"], Nothing),
             ("fr", &["Appelle-moi demain pour le studio photo"], Nothing),
             ("en", &["The meeting starts at ten in the studio"], Nothing),
             ("en", &["I bought an apple at the store"], Nothing),
+            // The old name still works in one breath.
             ("fr", &["Appel Studio, lance une réunion"], Does("start")),
             (
                 "fr",
-                &["Appel Studio, lance une réunion avec l'écran"],
+                &["Note AI, lance une réunion avec l'écran"],
                 Does("screen"),
             ),
             ("fr", &["Appel Studio, mets en pause"], Does("pause")),
@@ -1876,19 +1905,18 @@ mod hearing {
             ("fr", &["Appel Studio, arrête la réunion"], Does("stop")),
             ("fr", &["Appel Studio, enregistre la réunion"], Does("save")),
             ("fr", &["Appel Studio, annule la réunion"], Does("cancel")),
-            ("fr", &["Appel Studio", "nouvelle note"], Does("note")),
-            ("en", &["Apple Studio, start a meeting"], Does("start")),
-            ("en", &["Apple Studio, pause the meeting"], Does("pause")),
-            ("en", &["Apple Studio, stop the meeting"], Does("stop")),
-            (
-                "en",
-                &["Apple Studio", "cancel the meeting"],
-                Does("cancel"),
-            ),
+            // In French, « NoteAI », then the order after the signal of the island.
+            ("fr", &["Note AI", "lance une réunion"], Does("start")),
+            ("fr", &["Note AI", "arrête la réunion"], Does("stop")),
+            ("fr", &["Note AI", "nouvelle note"], Does("note")),
+            ("en", &["Note AI, start a meeting"], Does("start")),
+            ("en", &["Note AI, pause the meeting"], Does("pause")),
+            ("en", &["Note AI, stop the meeting"], Does("stop")),
+            ("en", &["Note AI", "cancel the meeting"], Does("cancel")),
             // A sentence Windows cannot read after the wake words goes to Whisper.
             (
                 "fr",
-                &["Appel Studio", "Bonjour à toute l'équipe du matin"],
+                &["Note AI", "Bonjour à toute l'équipe du matin"],
                 WakeAndClip,
             ),
             // Orders without the wake words are ignored.
@@ -2108,6 +2136,8 @@ fn orders_in_four_languages() {
         ("L'Anse en réunion avec l'écran.", Some(Order::Screen)),
         // Nothing to do.
         ("Appel Studio.", None),
+        ("NoteAI.", None),
+        ("Note AI", None),
         ("آبل ستوديو", None),
         ("Bonjour à toute l'équipe du matin", None),
         ("أنه يوم جميل", None),

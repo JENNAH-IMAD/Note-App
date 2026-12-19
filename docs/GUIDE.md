@@ -1,4 +1,4 @@
-# Guide d’utilisation · Appel Studio pour Windows
+# Guide d’utilisation · NoteAI pour Windows
 
 Ce guide détaille chaque écran de l’application Windows. Pour une vue d’ensemble, l’installation et la compilation, voir le [README](../README.md). Pour les moteurs de transcription, voir [STT.md](STT.md).
 
@@ -15,7 +15,7 @@ Ce guide détaille chaque écran de l’application Windows. Pour une vue d’en
 - [Choisir les langues](#choisir-les-langues)
 - [Commandes vocales](#commandes-vocales)
 - [Actions groupées](#actions-groupées)
-- [Fenêtre et Mini Studio](#fenêtre-et-mini-studio)
+- [Fenêtre et NoteAI Mini](#fenêtre-et-noteai-mini)
 - [Si la capture ne démarre pas](#si-la-capture-ne-démarre-pas)
 - [Fonctions avancées](#fonctions-avancées)
 - [Données et limites](#données-et-limites)
@@ -23,8 +23,8 @@ Ce guide détaille chaque écran de l’application Windows. Pour une vue d’en
 
 ## Premier lancement
 
-1. Installer avec `Appel-Studio-1.2.1-Setup.exe`, puis ouvrir Appel Studio. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
-2. À la première utilisation, ouvrir Accueil. Si Mini Studio est déjà activé, utiliser le chevron puis Ouvrir Studio. Un exemple fictif permet de découvrir les pages.
+1. Installer avec `Appel-Studio-1.2.1-Setup.exe`, puis ouvrir NoteAI. Le binaire est non signé. Aucune installation de .NET ou de navigateur requise.
+2. À la première utilisation, ouvrir Accueil. Si NoteAI Mini est déjà activé, utiliser le chevron puis Ouvrir Studio. Un exemple fictif permet de découvrir les pages.
 3. Choisir Préparer les modèles sur l’accueil ou dans Paramètres. Prévoir Internet pour cette étape et de préférence 20 Go libres. L’application essaie de réutiliser les moteurs disponibles. Elle prépare Whisper.cpp avec Large v3, FFmpeg et Ollama avec Qwen3 8B. Les modèles sont volumineux et le téléchargement peut durer. Si le réseau bloque les serveurs, réessayer sur une connexion qui les autorise. Aucun abonnement ni clé API.
 4. Dans **Paramètres → Transcription audio**, choisir **Mix Maroc** pour les alternances darija et français, **Darija** si la conversation est principalement marocaine ou **Auto · mixte** pour les autres langues. Le réglage de la langue du résumé est indépendant. Ajouter les noms et termes métier au glossaire si nécessaire. Les préférences sont mémorisées.
 5. Dans Enregistrer, vérifier micro et son du PC. Utiliser de préférence un casque pour limiter l’écho. La vidéo de l’écran principal est optionnelle. Prévenir les participants et obtenir leur accord. Enregistrer, puis arrêter. Attendre la fin de la transcription et du compte rendu avant de quitter.
@@ -34,13 +34,13 @@ Ce guide détaille chaque écran de l’application Windows. Pour une vue d’en
 
 ## Démarrer une réunion
 
-1. Dans Mini Studio, active **Microphone** pour ta voix, **Son du PC** pour ce que tu entends et **Vidéo de l’écran principal** pour filmer l’écran principal. Le violet indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
+1. Dans NoteAI Mini, active **Microphone** pour ta voix, **Son du PC** pour ce que tu entends et **Vidéo de l’écran principal** pour filmer l’écran principal. Le violet indique une source active. L’audio du PC peut inclure les autres applications. Utilise un casque pour limiter l’écho.
 2. Préviens les participants puis clique sur **Enregistrer**. Relis les sources disponibles et les éventuels avertissements. Clique sur **Démarrer** pour confirmer. **Annuler**, **Échap** et la croix ferment la demande sans lancer de capture. Si un moteur manque, prépare-le dans Réglages avant une réunion importante.
 3. **Arrêt** suspend la capture pendant la saisie du titre. Valide pour enregistrer et ouvrir le Studio. Annuler rétablit l’état précédent.
 4. Dans **Mes réunions**, sélectionne un enregistrement pour afficher **Séquences** (ou **Lecture** sur une petite fenêtre). Clique sur une phrase ou une tranche de 40 secondes pour démarrer la lecture à cet instant. La lecture continue jusqu’à la fin ou jusqu’à la pause. Le fichier original reste entier.
 5. Vérifie les propositions dans **Mes tâches → À valider**. Depuis **Options…**, crée une note indépendante avec la synthèse et les tâches acceptées. Les cases de cette copie ne changent pas les statuts du planificateur. La suppression d’une réunion retire ses tâches et ses liens. Les fichiers et notes indépendantes sont conservés.
 
-Dès le démarrage, le Studio ou Mini Studio laisse place à une capsule noire en haut de l’écran. Survole le chrono pour afficher la pause, l’arrêt, le retour au Studio et le chevron du panneau détaillé. Un clic sur la capsule compacte ouvre aussi le panneau. Échap revient au Studio.
+Dès le démarrage, le Studio ou NoteAI Mini laisse place à une capsule noire en haut de l’écran. Survole le chrono pour afficher la pause, l’arrêt, le retour au Studio et le chevron du panneau détaillé. Un clic sur la capsule compacte ouvre aussi le panneau. Échap revient au Studio.
 
 ![Capsule de capture](images/barre.png)
 ![Commandes au survol](images/commandes.png)
@@ -61,7 +61,7 @@ Pour une vidéo, **Agrandir** étend le partage d’écran dans la fenêtre. **�
 
 ## Notes de réunion
 
-Une bibliothèque neuve démarre en Mini Studio sombre. Depuis le Studio, utilise **Nouvelle note** pour une page indépendante ou **Nouvelle réunion** pour prendre des notes pendant la capture. **Ctrl + Maj + L** permet ensuite de changer de thème.
+Une bibliothèque neuve démarre en NoteAI Mini sombre. Depuis le Studio, utilise **Nouvelle note** pour une page indépendante ou **Nouvelle réunion** pour prendre des notes pendant la capture. **Ctrl + Maj + L** permet ensuite de changer de thème.
 
 - Clique sur **Nouvelle réunion** pour ouvrir une page datée. Le titre, la date, l’heure, le nom de la réunion et les participants sont modifiables. Les noms sont conservés localement et aucune invitation n’est envoyée.
 - Écris directement dans **Notes**. **Entrée** crée une ligne et **Ctrl + Entrée** termine la saisie. **Créer un plan** ajoute un ordre du jour, les points abordés, les décisions et les prochaines étapes.
@@ -106,11 +106,11 @@ Dans **Mes tâches**, utilise **Nouvelle tâche** ou **Ctrl+N** pour créer une 
 - **Exigences** regroupe les objectifs, les livrables et les contraintes. **Suivi** conserve les décisions, les obstacles et les prochaines étapes. L’onglet **Notes** offre les mêmes rubriques pour le carnet général.
 - **Calendrier** indique le nombre de tâches par jour. Un clic affiche les tâches du jour et propose cette date comme échéance pour une nouvelle tâche. Les tâches s’affichent sur toute leur période, le jour de l’échéance et celui du rappel, une seule fois par jour.
 
-Laisse Appel Studio ou Mini Studio ouvert pour voir le rappel Windows à l’heure prévue. Le son dépend des réglages système. Si le PC est en veille ou que le Studio est fermé, les rappels échus des tâches ouvertes sont regroupés à la reprise ou au prochain lancement. Aucun service en arrière-plan n’est installé.
+Laisse NoteAI ou NoteAI Mini ouvert pour voir le rappel Windows à l’heure prévue. Le son dépend des réglages système. Si le PC est en veille ou que le Studio est fermé, les rappels échus des tâches ouvertes sont regroupés à la reprise ou au prochain lancement. Aucun service en arrière-plan n’est installé.
 
 ## Choisir les langues
 
-Dans Réunions, choisir la langue sur la ligne du brief. La même préférence se trouve dans Mini Studio et Paramètres. Le choix est enregistré pour les prochaines générations. Pour un ancien compte rendu, sélectionner Régénérer. Cette opération remplace le brief après réussite et ne modifie pas la transcription. Vérifier ensuite les fiches et les statuts des actions dont le titre ou le responsable a changé. Une action régénérée sous un autre nom peut être traitée comme une nouvelle tâche. La réunion fictive propose des exemples préécrits dans chaque langue.
+Dans Réunions, choisir la langue sur la ligne du brief. La même préférence se trouve dans NoteAI Mini et Paramètres. Le choix est enregistré pour les prochaines générations. Pour un ancien compte rendu, sélectionner Régénérer. Cette opération remplace le brief après réussite et ne modifie pas la transcription. Vérifier ensuite les fiches et les statuts des actions dont le titre ou le responsable a changé. Une action régénérée sous un autre nom peut être traitée comme une nouvelle tâche. La réunion fictive propose des exemples préécrits dans chaque langue.
 
 - Darija, Français et English demandent un compte rendu dans une seule langue, même pour un appel multilingue. Un contrôle heuristique repère certains mélanges et demande une nouvelle génération au modèle. Il peut se tromper sur les phrases courtes, les noms étrangers ou le dialecte.
 - Mixte suit les langues réellement parlées et peut conserver les changements de langue. Les titres sont en français. Aucune traduction parallèle systématique.
@@ -121,11 +121,11 @@ Historique des briefs conserve jusqu’à dix versions précédentes par réunio
 
 ## Commandes vocales
 
-Dans Paramètres, active **Commandes vocales « Appel Studio »**. Dis « Appel Studio », puis la commande, d’une traite ou après le signal de l’île : lancer une réunion (ou avec l’écran), pause, reprendre, ajouter un repère, arrêter et enregistrer, annuler, nouvelle note. **Voir les commandes** les donne en français, anglais, arabe et darija.
+Dans Paramètres, active **Commandes vocales « NoteAI »**. Dis « NoteAI », puis la commande, d’une traite ou après le signal de l’île : lancer une réunion (ou avec l’écran), pause, reprendre, ajouter un repère, arrêter et enregistrer, annuler, nouvelle note. **Voir les commandes** les donne en français, anglais, arabe et darija.
 
 Le français et l’anglais sont reconnus aussitôt par Windows. L’arabe et la darija passent par Whisper Large v3, sur ce PC, dans la langue choisie pour la transcription : installe les moteurs dans Paramètres et compte quelques secondes. Une réunion lancée à la voix démarre après 3-2-1, et « annule » demande confirmation avant de supprimer une capture. Rien de ce qui est dit n’est envoyé ni conservé : l’extrait d’une commande est effacé dès qu’il est lu.
 
-Avec les moteurs installés, la voix dicte aussi : « Appel Studio, note : rappeler Sara », « tâche : envoyer le devis demain » (tâche personnelle, échéance aujourd’hui ou demain), « arrête et appelle-la Point hebdo » (arrêt et titre de la réunion), ou une question (« qu’a-t-on décidé sur le budget ? ») à laquelle Mémoire répond avec Ollama local en citant les réunions sources. La réponse n’est que du texte : elle ne déclenche aucune action, et la suppression d’une capture demande toujours confirmation. **Réponses parlées aux commandes vocales** fait lire les réponses de l’île par les voix de Windows.
+Avec les moteurs installés, la voix dicte aussi : « NoteAI, note : rappeler Sara », « tâche : envoyer le devis demain » (tâche personnelle, échéance aujourd’hui ou demain), « arrête et appelle-la Point hebdo » (arrêt et titre de la réunion), ou une question (« qu’a-t-on décidé sur le budget ? ») à laquelle Mémoire répond avec Ollama local en citant les réunions sources. La réponse n’est que du texte : elle ne déclenche aucune action, et la suppression d’une capture demande toujours confirmation. **Réponses parlées aux commandes vocales** fait lire les réponses de l’île par les voix de Windows.
 
 ## Actions groupées
 
@@ -133,9 +133,9 @@ Dans les notes, les réunions, la corbeille et les vues liste, tableau et horair
 
 ![Confirmation de suppression](images/alerte.png)
 
-## Fenêtre et Mini Studio
+## Fenêtre et NoteAI Mini
 
-Le bouton Mini Studio en bas du menu affiche la barre flottante à la place du Studio. Ctrl+M bascule dans les deux sens. Dans la barre, clique sur la flèche sortant du carré ou appuie sur Échap pour revenir à la fenêtre principale. Le chevron déplie les réglages. La croix quitte l’application. Arrête la capture ou termine le traitement en cours avant de quitter.
+Le bouton NoteAI Mini en bas du menu affiche la barre flottante à la place du Studio. Ctrl+M bascule dans les deux sens. Dans la barre, clique sur la flèche sortant du carré ou appuie sur Échap pour revenir à la fenêtre principale. Le chevron déplie les réglages. La croix quitte l’application. Arrête la capture ou termine le traitement en cours avant de quitter.
 
 ## Si la capture ne démarre pas
 

@@ -55,7 +55,7 @@ const FAQ = [
   ['De quoi a besoin le PC ?', 'Windows 10 ou 11 en 64 bits et environ 20 Go pour les modèles. Une carte graphique NVIDIA accélère les moteurs darija ; sans elle, le processeur prend le relais, plus lentement.'],
   ['Est-ce gratuit ?', 'Oui. Pas de compte, pas d’abonnement, pas de clé API.'],
   ['Et sur iPhone ?', 'L’application se compile avec Xcode sur un Mac (iOS 15.6 ou plus récent). Elle n’est pas encore sur l’App Store, et iOS ne permet pas d’enregistrer l’écran depuis l’app.'],
-  ['Faut-il prévenir les participants ?', 'Oui. Le Studio le rappelle avant chaque capture : obtiens l’accord de chaque personne avant d’enregistrer.'],
+  ['Faut-il prévenir les participants ?', 'Oui. NoteAI le rappelle avant chaque capture : obtiens l’accord de chaque personne avant d’enregistrer.'],
 ];
 
 export function Faq() {

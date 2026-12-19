@@ -787,7 +787,7 @@ fn preview(media: &Path, spans: &[(f64, f64)], ffmpeg: Option<&Path>, id: u64) -
                 "-protocol_whitelist",
                 "file,pipe",
                 "-window_title",
-                "Appel Studio · Préécoute",
+                "NoteAI · Préécoute",
             ]);
             if !matches!(
                 extension(media).as_str(),

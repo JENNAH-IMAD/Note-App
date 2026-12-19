@@ -13,6 +13,11 @@ void main() {
     expect(understand('lance la réunion Point hebdo', now: now), isA<StartMeeting>().having((s) => s.title, 'title', 'Point hebdo'));
     expect(understand('Apple Studio, start a meeting', now: now), isA<StartMeeting>());
     expect(understand('آبل ستوديو، بدا الاجتماع', now: now), isA<StartMeeting>());
+    expect(understand('NoteAI, lance une réunion', now: now), isA<StartMeeting>());
+    expect(understand('Note AI, start a meeting', now: now), isA<StartMeeting>());
+    expect(understand('Note IA, arrête la réunion', now: now), isA<Control>().having((c) => c.what, 'what', 'stop'));
+    expect(understand('نوت إي آي، بدا الاجتماع', now: now), isA<StartMeeting>());
+    expect(withoutWake('Note AI, quelle est la capitale du Maroc ?'), 'quelle est la capitale du Maroc ?');
     expect(understand('bda reunion m3a l ikran', now: now), isA<StartMeeting>().having((s) => s.screen, 'screen', true));
   });
 

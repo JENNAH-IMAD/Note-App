@@ -50,7 +50,7 @@ pub fn tray(h: HWND, add: bool) -> bool {
         data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         data.uCallbackMessage = TRAY_MESSAGE;
         data.hIcon = LoadIconW(GetModuleHandleW(null()), IDI_APPLICATION);
-        let tip = wide("Appel Studio · Rappels actifs");
+        let tip = wide("NoteAI · Rappels actifs");
         data.szTip[..tip.len()].copy_from_slice(&tip);
         Shell_NotifyIconW(if add { NIM_ADD } else { NIM_DELETE }, &data) != 0
     }
@@ -616,7 +616,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             0
         }
         WAKE_MESSAGE => {
-            // A double click or « Appel Studio »: the Studio comes to the front.
+            // A double click or « NoteAI »: the Studio comes to the front.
             // An order keeps the screen as it is; the island answers.
             if crate::platform::voice::comes_forward(w) {
                 tray(h, false);
@@ -870,7 +870,7 @@ pub fn acquire_instance() -> anyhow::Result<Option<Instance>> {
             return Ok(Some(instance));
         }
         let open = FindWindowW(name().as_ptr(), null());
-        anyhow::ensure!(!open.is_null(), "Appel Studio est déjà ouvert.");
+        anyhow::ensure!(!open.is_null(), "NoteAI est déjà ouvert.");
         let voice = WOKEN.load(std::sync::atomic::Ordering::Relaxed);
         PostMessageW(open, WAKE_MESSAGE, voice, 0);
         Ok(None)
@@ -932,7 +932,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
         s.main = CreateWindowExW(
             0,
             name().as_ptr(),
-            wide("Appel Studio").as_ptr(),
+            wide("NoteAI").as_ptr(),
             WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
             (area.left + area.right - w) / 2,
             (area.top + area.bottom - h) / 2,
@@ -946,7 +946,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
         s.mini = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             name().as_ptr(),
-            wide("Mini Studio").as_ptr(),
+            wide("NoteAI Mini").as_ptr(),
             WS_POPUP,
             0,
             0,

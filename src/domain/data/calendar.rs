@@ -22,8 +22,7 @@ fn escape(s: &str) -> String {
         .replace(';', "\\;")
 }
 pub fn export(s: &Store) -> String {
-    let mut out =
-        String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Appel Studio//Tasks//FR\r\n");
+    let mut out = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NoteAI//Tasks//FR\r\n");
     for m in s.meetings.iter().chain([&s.personal]).filter(|m| !m.demo) {
         for a in m.actions() {
             let done = status(m, a) == "Terminé";

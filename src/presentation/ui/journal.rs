@@ -136,7 +136,7 @@ impl Studio {
                     y += 28;
                 }
                 y += 12;
-                c.button("tab:1", [x, y, w, 36], "Lire dans le Studio", 1);
+                c.button("tab:1", [x, y, w, 36], "Lire dans NoteAI", 1);
                 y += 44;
                 let bw = (w - 8) / 2;
                 c.button("page:edit", [x, y, bw, 34], "Montage", 2);

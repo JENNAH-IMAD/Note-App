@@ -190,7 +190,7 @@ impl Studio {
             );
             y += 42;
         }
-        y += c.wrap(x, y, w, "Les rappels suivent l’heure locale. Garde le Studio ou Mini Studio ouvert pour les recevoir à l’heure.", 13, DIM) + 11;
+        y += c.wrap(x, y, w, "Les rappels suivent l’heure locale. Garde NoteAI ou NoteAI Mini ouvert pour les recevoir à l’heure.", 13, DIM) + 11;
         y = notes(c, [x, y, w], &p.notes, "plan");
         for (j, _) in m
             .items

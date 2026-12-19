@@ -22,7 +22,7 @@ impl Studio {
             y + 13,
             size - 36,
             if self.query.is_empty() {
-                "Discute avec Appel Studio"
+                "Discute avec NoteAI"
             } else {
                 &self.query
             },
@@ -34,7 +34,7 @@ impl Studio {
             x + 18,
             y + 44,
             size - 36,
-            "Pose une question ou donne une commande · « Appel Studio… » si la voix est activée",
+            "Pose une question ou donne une commande · « NoteAI… » si la voix est activée",
             13,
             false,
             DIM,
@@ -44,7 +44,7 @@ impl Studio {
             "ask",
             [x + 18, y + 72, button_width, 38],
             if self.answer.is_empty() {
-                "Écrire à Studio"
+                "Écrire à NoteAI"
             } else {
                 "Autre sujet"
             },

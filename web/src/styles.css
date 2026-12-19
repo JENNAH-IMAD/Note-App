@@ -1,4 +1,4 @@
-/* Appel Studio — site. Ink canvas, one accent (iris), the aurora only for voice.
+/* NoteAI — site. Ink canvas, one accent (iris), the aurora only for voice.
    Spacing scale: 4 8 12 16 24 32 48 64 96. */
 :root {
   --bg: #07070b;
@@ -450,9 +450,8 @@ svg { flex: none; }
 .foot-hero h2 { margin: 0; font-size: clamp(40px, 6vw, 76px); letter-spacing: -.04em; line-height: 1; font-weight: 740; color: var(--ink); }
 .word { overflow: hidden; padding-bottom: .06em; margin: 72px 0 0; font-size: min(12.4vw, 194px); font-weight: 780; letter-spacing: -.055em; line-height: .9; color: var(--ink); white-space: nowrap; perspective: 900px; text-align: center; user-select: none; }
 .word-l { display: inline-block; transform-origin: 50% 100%; }
-.word-s .word-l { background: var(--aurora); background-size: 600% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
-.word-s .word-l:nth-child(1) { background-position: 0 0; } .word-s .word-l:nth-child(2) { background-position: 20% 0; } .word-s .word-l:nth-child(3) { background-position: 40% 0; }
-.word-s .word-l:nth-child(4) { background-position: 60% 0; } .word-s .word-l:nth-child(5) { background-position: 80% 0; } .word-s .word-l:nth-child(6) { background-position: 100% 0; }
+.word-s .word-l { background: var(--aurora); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.word-s .word-l:nth-child(1) { background-position: 0 0; } .word-s .word-l:nth-child(2) { background-position: 100% 0; }
 
 @media (max-width: 960px) {
   .tile-in, .tile-in.w7, .tile-in.w5 { grid-column: 1 / -1; }

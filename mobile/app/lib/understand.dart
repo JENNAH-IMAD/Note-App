@@ -79,14 +79,17 @@ String replyLanguage(String text) {
 }
 
 const _wake = [
+  'noteai', 'note ai', 'note ia', 'note a i', 'note i a', 'hey note ai', 'ok note ai', 'dis note ai',
+  'نوت اي اي', 'نوت ايه اي', 'نوت ai',
+  // The old name still works.
   'appel studio', 'apple studio', 'appelle studio', 'appeul studio', 'hey apple studio', 'ok appel studio',
   'ابل ستوديو', 'ابل استوديو', 'اپل ستوديو',
 ];
 
-/// The sentence without « Appel Studio » in front.
+/// The sentence without « NoteAI » in front.
 String withoutWake(String text) {
   final words = text.trim().split(RegExp(r'\s+'));
-  for (var n = 3; n >= 2; n--) {
+  for (var n = 4; n >= 1; n--) {
     if (words.length < n) continue;
     if (_wake.contains(plain(words.take(n).join(' ')).trim().replaceAll(RegExp(r'\s+'), ' '))) {
       return words.skip(n).join(' ').replaceFirst(RegExp(r'^[\s,.:;!،]+'), '');
@@ -195,7 +198,7 @@ String _title(String text) =>
 
 String _capital(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-/// The request in [said], « Appel Studio » or not in front.
+/// The request in [said], « NoteAI » or not in front.
 Ask understand(String said, {DateTime? now}) {
   final text = withoutWake(said);
   final words = <String>[];

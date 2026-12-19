@@ -31,4 +31,4 @@ $package = if ($Engine -eq 'whisperx') { 'whisperx==3.8.6' } else { 'qwen-asr==0
 if ($LASTEXITCODE) { throw "Installation des dépendances impossible." }
 & $python -I -B $worker $Engine $root --prepare
 if ($LASTEXITCODE) { throw "Préparation du moteur $Engine impossible." }
-Write-Output "$Engine est prêt dans Appel Studio."
+Write-Output "$Engine est prêt dans NoteAI."

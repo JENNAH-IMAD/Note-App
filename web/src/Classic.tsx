@@ -85,7 +85,7 @@ function AskMock() {
       <p className="label">Dis simplement</p>
       <div className="ask-box">
         <div className="said" dir={L.dir}>{typed}{!done && <span className="caret" />}</div>
-        <div className="ask-foot"><span className="chip iris">{L.name}</span><span>Mot d’éveil : « Appel Studio »</span><span className="send"><Icon name="mic" /></span></div>
+        <div className="ask-foot"><span className="chip iris">{L.name}</span><span>Mot d’éveil : « NoteAI »</span><span className="send"><Icon name="mic" /></span></div>
       </div>
       <div className={`done ${done ? 'show' : ''}`}><Icon name="check" /><span>{DONE[order]}</span></div>
     </div>
@@ -120,7 +120,7 @@ const TILES = [
   { cls: '', visual: <CaptureMock />, title: 'Capture', text: 'Voix seule, son du PC ou écran complet. Décompte 3-2-1, repères nommés, pause, arrêt automatique sur silence.' },
   { cls: '', visual: <AskMock />, title: 'Commandes vocales', text: 'Lance, mets en pause, arrête, enregistre ou annule une réunion à la voix. En français, anglais, arabe et darija.' },
   { cls: 'w7', visual: <DocMock />, title: 'Compte rendu et tâches', text: 'Transcription locale, résumé, décisions et tâches avec responsable et échéance. Rien ne quitte ton appareil.' },
-  { cls: 'w5', visual: <DeskMock />, title: 'Mini Studio', text: 'Pendant que tu travailles, l’île reste en haut de l’écran : un geste pour la pause, le repère ou l’arrêt.' },
+  { cls: 'w5', visual: <DeskMock />, title: 'NoteAI Mini', text: 'Pendant que tu travailles, l’île reste en haut de l’écran : un geste pour la pause, le repère ou l’arrêt.' },
 ];
 
 /** The four illustrated tiles of the first site, rising in 3D as they enter. */
@@ -249,8 +249,8 @@ export function DownloadStage({ children, pills }: { children: ReactNode; pills:
     <div className="dl-stage">
       <Starfield />
       <div className="dl-in">
-        <TypeTitle text="Télécharger Appel Studio" />
-        <p className="lead2">Gratuit, sans compte. Installe le Studio sur ton PC et l’app sur ton téléphone : chacun fonctionne seul, hors ligne.</p>
+        <TypeTitle text="Télécharger NoteAI" />
+        <p className="lead2">Gratuit, sans compte. Installe NoteAI sur ton PC et l’app sur ton téléphone : chacun fonctionne seul, hors ligne.</p>
         <div className="pills">{pills}</div>
         {children}
       </div>
@@ -258,7 +258,7 @@ export function DownloadStage({ children, pills }: { children: ReactNode; pills:
   );
 }
 
-/** "Appel Studio" in giant letters, standing up in 3D as the page ends. */
+/** "NoteAI" in giant letters, standing up in 3D as the page ends. */
 export function Wordmark() {
   const root = useRef<HTMLParagraphElement>(null);
   useGSAP(() => {
@@ -273,9 +273,9 @@ export function Wordmark() {
   }, { scope: root });
   const letters = (w: string, cls = '') => [...w].map((ch, i) => <span key={w + i} className={`word-l ${cls}`}>{ch}</span>);
   return (
-    <p className="word" ref={root} aria-label="Appel Studio">
-      <span aria-hidden="true">{letters('Appel')}</span>{' '}
-      <span aria-hidden="true" className="word-s">{letters('Studio', 'aurora-text')}</span>
+    <p className="word" ref={root} aria-label="NoteAI">
+      <span aria-hidden="true">{letters('Note')}</span>
+      <span aria-hidden="true" className="word-s">{letters('AI', 'aurora-text')}</span>
     </p>
   );
 }

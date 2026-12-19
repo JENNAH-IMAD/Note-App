@@ -58,7 +58,7 @@ fn check(cancel: &AtomicBool) -> Result<()> {
 
 fn system(ctx: &Context) -> String {
     let mut s = String::from(
-        "You are Appel Studio, a friendly, capable assistant inside a meeting app on the user's Windows PC. \
+        "You are NoteAI, a friendly, capable assistant inside a meeting app on the user's Windows PC. \
 Talk naturally, like a helpful chat assistant: answer any question, explain, brainstorm, write, translate, summarise. \
 Understand French, English, Modern Standard Arabic, Moroccan Darija (in Arabic letters or Latin letters such as 'bghit', '3afak', 'daba'), and mixes of them. \
 Always reply in the language and script the user used in the last message; for Darija reply in Darija. \
@@ -522,7 +522,7 @@ mod live {
         assert!(
             matches!(&task.actions[..], [Action::Task { due: Some(d), .. }] if d == "2026-12-19")
         );
-        let start = ask("Appel Studio, lance une réunion s'il te plaît");
+        let start = ask("NoteAI, lance une réunion s'il te plaît");
         assert_eq!(start.actions, vec![Action::Order("start".into())]);
     }
 }

@@ -545,7 +545,7 @@ self.tab=0; self.scroll=0;
                 }
             }
             "mini-auto" => self.store.prefs.mini = !self.store.prefs.mini,
-            "voice-heard" => self.notify("« Appel Studio » · je t’écoute", 3),
+            "voice-heard" => self.notify("« NoteAI » · je t’écoute", 3),
             "voice-help" => host::message(h, crate::platform::voice::HELP),
             // An order of the voice listener: « said:start », « said:wait »…
             "said" => self.voice_order(param)?,
@@ -558,7 +558,7 @@ self.tab=0; self.scroll=0;
                 if on
                     && !host::confirm(
                         self.main,
-                        "Dis « Appel Studio » pour ouvrir le Studio, même fermé. Une petite écoute démarre avec Windows et garde le micro ouvert : Windows affiche l’icône du micro en permanence. La reconnaissance reste sur ce PC, rien n’est enregistré ni envoyé.",
+                        "Dis « NoteAI » pour ouvrir NoteAI, même fermé. Une petite écoute démarre avec Windows et garde le micro ouvert : Windows affiche l’icône du micro en permanence. La reconnaissance reste sur ce PC, rien n’est enregistré ni envoyé.",
                     )
                 {
                     return Ok(());
@@ -566,7 +566,7 @@ self.tab=0; self.scroll=0;
                 crate::platform::voice::set(on)?;
                 self.notify(
                     if on {
-                        "Dis « Appel Studio » pour ouvrir le Studio"
+                        "Dis « NoteAI » pour ouvrir NoteAI"
                     } else {
                         "Lancement à la voix désactivé"
                     },
@@ -1052,7 +1052,7 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                             host::message(
                                 h,
                                 &format!(
-                                    "{} n’est pas encore installé.\n\nDepuis le dossier d’Appel Studio, ouvre PowerShell et lance :\n.\\scripts\\install-stt.ps1 -Engine {}\n\nWhisper reste disponible pendant le téléchargement.",
+                                    "{} n’est pas encore installé.\n\nDepuis le dossier de NoteAI, ouvre PowerShell et lance :\n.\\scripts\\install-stt.ps1 -Engine {}\n\nWhisper reste disponible pendant le téléchargement.",
                                     engine.label(),
                                     engine.id()
                                 ),
@@ -1187,7 +1187,7 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                     "mail" => "txt",
                     v => v,
                 };
-                if let Some(path) = host::file(h, ext, &format!("Appel-Studio-{param}.{ext}")) {
+                if let Some(path) = host::file(h, ext, &format!("NoteAI-{param}.{ext}")) {
                     ensure!(
                         !path.starts_with(&self.root)
                             && !self

@@ -1,5 +1,14 @@
 # Journal des modifications
 
+## 1.2.1 · NoteAI et Assistant IA du 19 décembre 2026
+
+- Nouveau nom, **NoteAI**, et nouveau logo : deux chevrons autour de trois niveaux de voix inclinés, blanc sur un carré noir arrondi. Le même tracé vectoriel sert à l’icône Windows, aux fenêtres, aux icônes Android et iPhone, au site et au README.
+- Mot d’activation « NoteAI » (« Note A I », « Note IA ») sur le PC et le téléphone ; « Appel Studio » reste compris. La phrase « note : … » reste une dictée.
+- Assistant IA façon chat sur le PC : page dédiée, à l’écrit ou au micro (fin automatique au silence), réponse en direct et lue à voix haute, suggestions, copie. Modèle local Qwen3 8B par Ollama, gratuit et hors ligne. Il comprend le français, l’anglais, l’arabe et la darija, cherche dans les réunions et peut lancer ou arrêter une réunion, ajouter une tâche avec échéance ou une note.
+- Toute phrase dite après « NoteAI » qui n’est pas une commande part à l’assistant, qui répond à voix haute.
+- Téléphone : Gemma 4 E2B tourne sur l’appareil (2 Go à installer une fois depuis l’assistant), pour discuter de tout hors ligne. Android 11 minimum, 64 bits.
+- L’installeur s’appelle NoteAI et remplace les raccourcis « Appel Studio ». Le dossier de données et l’identifiant d’application restent les mêmes : la bibliothèque et les réglages sont conservés.
+
 ## 1.2.1 · Commandes vocales, identité commune et site du 18 décembre 2026
 
 - Commandes vocales après « Appel Studio » : lancer une réunion (audio, ou avec l’écran), mettre en pause, reprendre, ajouter un repère, arrêter et enregistrer, annuler, nouvelle note. En français et en anglais, Windows les comprend aussitôt, d’une traite (« Appel Studio, lance une réunion ») ou après le signal de l’île. En arabe et en darija (lettres arabes ou latines), la phrase passe par Whisper Large v3, sur le PC, dans la langue de transcription choisie dans Paramètres : quelques secondes, le modèle étant préchargé dès « Appel Studio ».

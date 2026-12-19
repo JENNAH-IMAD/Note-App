@@ -66,7 +66,7 @@ pub fn message(h: HWND, text: &str) {
             MessageBoxW(
                 h,
                 wide(text).as_ptr(),
-                wide("Appel Studio").as_ptr(),
+                wide("NoteAI").as_ptr(),
                 MB_ICONINFORMATION,
             );
         }
@@ -316,7 +316,7 @@ fn modal(owner: HWND, title: &str, value: &str, kind: Kind) -> Option<String> {
         let wnd = CreateWindowExW(
             WS_EX_DLGMODALFRAME | (GetWindowLongPtrW(owner, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST),
             wide("AppelStudio.Field").as_ptr(),
-            wide("Appel Studio").as_ptr(),
+            wide("NoteAI").as_ptr(),
             WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
             left,
             top,

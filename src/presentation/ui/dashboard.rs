@@ -138,7 +138,7 @@ impl Studio {
                 "rec",
                 "Enregistrer",
                 "Micro · Son du PC · Écran",
-                "Ouvrir le mini studio",
+                "Ouvrir NoteAI Mini",
             ),
         );
         recent.truncate(count as usize);
@@ -336,7 +336,7 @@ impl Studio {
                 x + 68,
                 y + 13,
                 w - 330,
-                "« Appel Studio » : ouvre, lance ou arrête une réunion à la voix",
+                "« NoteAI » : ouvre, lance ou arrête une réunion à la voix",
                 15,
                 true,
                 INK,

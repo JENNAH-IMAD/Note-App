@@ -18,19 +18,19 @@ export type Order = (typeof ORDERS)[number][0];
 
 export const LANGS: Record<Lang, { name: string; dir: 'ltr' | 'rtl'; wake: string; cmds: Record<Order, string>; latin?: Partial<Record<Order, string>> }> = {
   fr: {
-    name: 'Français', dir: 'ltr', wake: 'Appel Studio',
+    name: 'Français', dir: 'ltr', wake: 'NoteAI',
     cmds: { start: 'lance une réunion', screen: 'lance une réunion avec l’écran', pause: 'pause', resume: 'reprends', marker: 'ajoute un repère', stop: 'arrête la réunion', cancel: 'annule la réunion', note: 'nouvelle note' },
   },
   en: {
-    name: 'English', dir: 'ltr', wake: 'Apple Studio',
+    name: 'English', dir: 'ltr', wake: 'Note AI',
     cmds: { start: 'start a meeting', screen: 'start a meeting with screen', pause: 'pause the meeting', resume: 'resume', marker: 'add a marker', stop: 'stop the meeting', cancel: 'cancel the meeting', note: 'new note' },
   },
   ar: {
-    name: 'العربية', dir: 'rtl', wake: 'آبل ستوديو',
+    name: 'العربية', dir: 'rtl', wake: 'نوت إي آي',
     cmds: { start: 'ابدأ الاجتماع', screen: 'ابدأ الاجتماع مع الشاشة', pause: 'توقف مؤقتًا', resume: 'تابع', marker: 'ضع علامة', stop: 'أنهِ الاجتماع', cancel: 'ألغِ الاجتماع', note: 'ملاحظة جديدة' },
   },
   ma: {
-    name: 'Darija', dir: 'rtl', wake: 'آبل ستوديو',
+    name: 'Darija', dir: 'rtl', wake: 'نوت إي آي',
     cmds: { start: 'بدا الريونيون', screen: 'بدا مع الشاشة', pause: 'وقف شوية', resume: 'كمل', marker: 'دير علامة', stop: 'سالي الريونيون', cancel: 'لغي الريونيون', note: 'نوطة جديدة' },
     latin: { start: 'bda r-réunion', screen: 'bda m3a chacha', pause: 'wqef chwiya', resume: 'kemmel', marker: 'dir 3alama', stop: 'sali r-réunion', cancel: 'lghi r-réunion', note: 'nouta jdida' },
   },
@@ -42,18 +42,18 @@ export const FEATURES = [
   { k: 'langs', title: '99 langues, darija en tête', text: 'Whisper comprend 99 langues. Sur le PC, MoulSot et fihrIA, spécialisés en darija, suivent même les phrases mélangées.' },
   { k: 'brief', title: 'Points clés et tâches', text: 'Décisions, responsables et échéances ressortent de la réunion. Une tâche se crée d’un geste.', wide: true },
   { k: 'assistant', title: 'Un assistant qui agit', text: '« Tâche : envoyer le devis vendredi. » Il crée, lance, arrête et répond, à l’écrit ou à voix haute.' },
-  { k: 'private', title: 'Chaque appareil, son Studio', text: 'Aucun compte, aucun nuage, aucune liaison : le PC et le téléphone travaillent chacun chez toi.', wide: true },
+  { k: 'private', title: 'Chaque appareil, son NoteAI', text: 'Aucun compte, aucun nuage, aucune liaison : le PC et le téléphone travaillent chacun chez toi.', wide: true },
 ] as const;
 
 export const STEPS = [
-  ['Lance', 'mic', 'Dis « Appel Studio, lance une réunion » ou touche Enregistrer. Le décompte 3-2-1 te laisse le temps d’annuler.'],
+  ['Lance', 'mic', 'Dis « NoteAI, lance une réunion » ou touche Enregistrer. Le décompte 3-2-1 te laisse le temps d’annuler.'],
   ['Capture', 'wave', 'L’île dynamique affiche la durée et le niveau. Pause, repère, arrêt : au clic ou à la voix.'],
   ['Comprend', 'spark', 'Whisper transcrit sur l’appareil. Le résumé, les décisions et les tâches sont rédigés automatiquement.'],
   ['Retrouve', 'refresh', 'Demande « résume la dernière réunion » ou cherche dans tout le texte de tes réunions, notes et tâches.'],
 ] as const;
 
 export const CHAT: [boolean, string][] = [
-  [true, 'Appel Studio, tâche : envoyer le devis vendredi'],
+  [true, 'NoteAI, tâche : envoyer le devis vendredi'],
   [false, 'Tâche ajoutée : « Envoyer le devis » (vendredi).'],
   [true, 'Mes tâches aujourd’hui ?'],
   [false, '2 tâches pour aujourd’hui :\n• Préparer la démo Atlas\n• Rappeler Karim'],

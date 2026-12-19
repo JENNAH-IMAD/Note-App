@@ -36,9 +36,12 @@ fn main() {
     fs::write(&path, ico).unwrap();
     let mut res = tauri_winres::WindowsResource::new();
     res.set_icon(path.to_str().unwrap());
-    res.set("ProductName", "Appel Studio");
-    res.set("FileDescription", "Appel Studio • Réunions et montage")
-        .set("OriginalFilename", "AppelStudio.exe");
+    res.set("ProductName", "NoteAI");
+    res.set(
+        "FileDescription",
+        "NoteAI • Réunions, notes et assistant IA",
+    )
+    .set("OriginalFilename", "AppelStudio.exe");
     res.compile()
         .expect("Windows icon resource compilation failed");
 }

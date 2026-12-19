@@ -687,7 +687,7 @@ impl Studio {
             warnings,
         })
     }
-    /// « Appel Studio, lance une réunion » : the capture of the button, without
+    /// « NoteAI, lance une réunion » : the capture of the button, without
     /// its question since the voice asked. The island always counts 3-2-1, so
     /// « annule » or a click stops a sentence heard wrong before any recording.
     fn record_by_voice(&mut self, screen: bool) -> Result<()> {
@@ -705,7 +705,7 @@ impl Studio {
             (true, true) => "Réunion avec l’écran dans 3 s".to_owned(),
             _ => "Réunion dans 3 s".to_owned(),
         };
-        text.push_str(" · « Appel Studio, annule » pour arrêter");
+        text.push_str(" · « NoteAI, annule » pour arrêter");
         self.countdown = Some((Instant::now(), false, ready.encoder));
         if !self.mini.is_null() {
             unsafe {
@@ -715,7 +715,7 @@ impl Studio {
         self.notify(text, 3);
         Ok(())
     }
-    /// An order said after « Appel Studio ». It does what the buttons do, and
+    /// An order said after « NoteAI ». It does what the buttons do, and
     /// answers on the island: the Studio may be behind the meeting. A wrong
     /// order never deletes anything: « annule » asks before removing a capture.
     pub(crate) fn voice_order(&mut self, code: &str) -> Result<()> {
@@ -727,10 +727,7 @@ impl Studio {
                 Ok(())
             }
             ("unknown", _) => {
-                self.voice_notify(
-                    "Commande non comprise · « Appel Studio », puis la commande",
-                    2,
-                );
+                self.voice_notify("Commande non comprise · « NoteAI », puis la commande", 2);
                 Ok(())
             }
             ("noengine", _) => {
@@ -751,7 +748,7 @@ impl Studio {
                 ctrl.paused.store(pause, Relaxed);
                 self.voice_notify(
                     if pause {
-                        "Pause · « Appel Studio, reprends » pour continuer"
+                        "Pause · « NoteAI, reprends » pour continuer"
                     } else {
                         "La capture reprend"
                     },
@@ -800,7 +797,7 @@ impl Studio {
     /// meeting being stopped, and a question only reads the meetings.
     fn dictated(&mut self, ctrl: Option<Arc<capture::Control>>) -> Result<()> {
         let Some(said) = crate::platform::voice::take_dictation() else {
-            self.voice_notify("Dictée perdue · redis-la après « Appel Studio »", 2);
+            self.voice_notify("Dictée perdue · redis-la après « NoteAI »", 2);
             return Ok(());
         };
         self.apply_dictation(said, ctrl)

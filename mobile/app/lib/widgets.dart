@@ -45,19 +45,21 @@ class _MarkPainter extends CustomPainter {
     canvas.scale(size.width / 100);
     canvas.drawRRect(
       RRect.fromRectAndRadius(const Rect.fromLTWH(1, 1, 98, 98), const Radius.circular(24)),
-      Paint()..color = const Color(0xFF282826),
+      Paint()..color = const Color(0xFF0B0B0D),
     );
+    // NoteAI: two brackets around three rising voice levels (same geometry as src/brand.rs).
     final ink = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = 11.2;
-    canvas.drawPath(Path()..moveTo(20, 73)..lineTo(50, 23)..lineTo(80, 73), ink);
-    ink.strokeWidth = 8;
-    canvas.drawLine(const Offset(50, 55), const Offset(50, 74.5), ink);
-    canvas.drawLine(const Offset(38.4, 68), const Offset(38.4, 74.5), ink);
-    canvas.drawLine(const Offset(61.6, 68), const Offset(61.6, 74.5), ink);
+      ..strokeWidth = 6.8;
+    canvas.drawPath(Path()..moveTo(34, 31)..lineTo(18.5, 50)..lineTo(34, 69), ink);
+    canvas.drawPath(Path()..moveTo(66, 31)..lineTo(81.5, 50)..lineTo(66, 69), ink);
+    ink.strokeWidth = 5.8;
+    canvas.drawLine(const Offset(36.6, 55), const Offset(39.6, 49), ink);
+    canvas.drawLine(const Offset(44.4, 58.6), const Offset(49, 44.2), ink);
+    canvas.drawLine(const Offset(54.4, 58.6), const Offset(59.6, 36.4), ink);
   }
 
   @override

@@ -2,9 +2,9 @@
 
 <img src="docs/images/logo.svg" alt="" width="72" height="72" />
 
-# Appel Studio
+# NoteAI
 
-**Enregistre tes réunions, transcris-les en local et transforme-les en notes et en tâches, à la voix.**<br/>
+**Enregistre tes réunions, transcris-les en local, transforme-les en notes et en tâches, et discute avec une IA gratuite qui tourne sur ton appareil.**<br/>
 Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni cloud
 
 [![Windows](https://github.com/JENNAH-IMAD/Note-App/actions/workflows/windows.yml/badge.svg)](https://github.com/JENNAH-IMAD/Note-App/actions/workflows/windows.yml)
@@ -18,19 +18,20 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 
 <br/>
 
-<img src="docs/images/accueil-sombre.png" alt="Accueil d’Appel Studio sur Windows, thème sombre, données fictives" width="68%" />
+<img src="docs/images/accueil-sombre.png" alt="Accueil de NoteAI sur Windows, thème sombre, données fictives" width="68%" />
 &nbsp;
-<img src="docs/images/mobile-sombre.png" alt="Accueil d’Appel Studio sur téléphone, thème sombre, données fictives" width="22%" />
+<img src="docs/images/mobile-sombre.png" alt="Accueil de NoteAI sur téléphone, thème sombre, données fictives" width="22%" />
 
 </div>
 
 ---
 
-## Pourquoi Appel Studio
+## Pourquoi NoteAI
 
 - **Tout reste sur l’appareil.** La capture, la transcription, les comptes rendus et la recherche tournent en local. Aucun compte, aucun abonnement, aucun envoi vers un serveur.
 - **Pensé pour le Maroc.** Darija, français, anglais et arabe, même mélangés dans une phrase. Des moteurs spécialisés en darija ([MoulSot](https://huggingface.co/atlasia/moulsot.v0.3), [fihrIA](https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B)) complètent Whisper sur le PC.
-- **Piloté à la voix.** « Appel Studio, lance une réunion avec l’écran », « note : rappeler Sara », « tâche : envoyer le devis demain ».
+- **Piloté à la voix.** « NoteAI, lance une réunion avec l’écran », « note : rappeler Sara », « tâche : envoyer le devis demain ».
+- **Un assistant comme un chat.** Pose n’importe quelle question, à l’écrit ou à la voix, en français, anglais, arabe ou darija. Il répond, lit à voix haute, et peut lancer une réunion, ajouter une tâche ou une note. Le modèle tourne sur l’appareil : gratuit, sans compte, hors ligne.
 - **Des réunions aux actions.** Points clés, décisions, tâches avec responsable et échéance, rappels Windows.
 - **Deux applications indépendantes.** Le PC et le téléphone ont chacun leur bibliothèque et leur transcription. Rien ne les relie, rien ne transite entre eux.
 
@@ -46,8 +47,9 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 | Transcription en direct pendant la réunion | ✓ | — |
 | Points clés et tâches extraits de la transcription | ✓ | ✓ |
 | Compte rendu rédigé par une IA locale (Ollama) | ✓ | — |
-| Commandes vocales « Appel Studio… » | ✓ | ✓ |
-| Assistant conversationnel (questions sur les réunions, actions confirmées) | ✓ Mémoire IA | ✓ règles sur le téléphone |
+| Commandes vocales « NoteAI… » | ✓ | ✓ |
+| Assistant IA façon chat, à l’écrit ou à la voix | ✓ Qwen3 8B (Ollama) | ✓ Gemma 4 E2B sur le téléphone |
+| Questions sur les réunions et actions par l’assistant | ✓ | ✓ |
 | Notes en blocs, sous-pages, favoris, corbeille | ✓ | Notes simples |
 | Tâches : table, Kanban, horaire, calendrier, alarmes | ✓ | Liste et échéances |
 | Lecteur, montage, captures d’écran avec OCR | ✓ | Lecture |
@@ -58,13 +60,15 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 
 > Toutes les captures utilisent des données fictives.
 
+![Assistant IA sur Windows : conversation en français et en darija, données fictives](docs/images/assistant.png)
+
 | Capture audio et vidéo | Mémoire IA |
 |---|---|
 | ![Page Enregistrer](docs/images/capture.png) | ![Mémoire IA](docs/images/memoire.png) |
 | **Séquences et transcription** | **Validation des engagements** |
 | ![Séquences](docs/images/sequences.png) | ![Validation](docs/images/validation.png) |
-| **Mini Studio et capsule de capture** | **Langues et Mix Maroc** |
-| ![Mini Studio](docs/images/mini-actif.png) | ![Mix Maroc](docs/images/mix-maroc.png) |
+| **NoteAI Mini et capsule de capture** | **Langues et Mix Maroc** |
+| ![NoteAI Mini](docs/images/mini-actif.png) | ![Mix Maroc](docs/images/mix-maroc.png) |
 
 <p align="center">
   <img src="docs/images/mobile-accueil.png" alt="Accueil mobile, thème clair" width="24%" />
@@ -78,28 +82,29 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 
 | Plateforme | Fichier | Configuration |
 |---|---|---|
-| **Windows** | `Appel-Studio-1.2.1-Setup.exe` | Windows 10 ou 11, 64 bits. Prévoir environ 20 Go pour les modèles. |
-| **Android** | `AppelStudio.apk` | ARM 32 ou 64 bits. Autorise l’installation depuis cette source. |
+| **Windows** | `NoteAI-1.2.1-Setup.exe` | Windows 10 ou 11, 64 bits. Prévoir environ 20 Go pour les modèles. |
+| **Android** | `NoteAI.apk` | Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source. |
 | **iPhone** | compilation Xcode ou CI | iOS 15.6 ou plus récent. Pas encore sur l’App Store. |
 
 L’installateur et l’APK sont produits par les scripts du dépôt (voir [Compiler](#compiler-depuis-les-sources)) et proposés sur le site. Le binaire Windows n’est pas signé : Windows peut demander une confirmation.
 
 ### Premier lancement sur Windows
 
-1. Ouvre Appel Studio. Un exemple fictif présente les pages.
+1. Ouvre NoteAI. Un exemple fictif présente les pages.
 2. Choisis **Préparer les modèles** dans l’Accueil ou les Réglages : Whisper Large V3, FFmpeg et Ollama avec Qwen3 8B. Internet n’est utile que pour ce téléchargement.
 3. Dans **Réglages → Transcription audio**, choisis **Mix Maroc** pour la darija mêlée de français, ou **Auto** pour les autres langues.
-4. Préviens les participants, puis clique sur **Enregistrer**, ou dis « Appel Studio, lance une réunion ».
+4. Préviens les participants, puis clique sur **Enregistrer**, ou dis « NoteAI, lance une réunion ».
+5. Ouvre **Assistant IA** dans le menu pour discuter librement avec le modèle local, au clavier ou avec le micro.
 
 Le [guide complet](docs/GUIDE.md) détaille chaque écran.
 
 ### Sur le téléphone
 
-Ouvre **Transcription** et télécharge un modèle une seule fois : *Rapide* (60 Mo), *Précis* (190 Mo) ou *Turbo* (574 Mo). Chaque modèle est vérifié par SHA-256. Ensuite tout fonctionne hors connexion. Le bouton micro de l’accueil ouvre l’assistant.
+Ouvre **Transcription** et télécharge un modèle une seule fois : *Rapide* (60 Mo), *Précis* (190 Mo) ou *Turbo* (574 Mo). Chaque modèle est vérifié par SHA-256. Ensuite tout fonctionne hors connexion. Le bouton micro de l’accueil ouvre l’assistant. Pour discuter de tout comme avec un chat, installe une fois **Gemma 4** depuis l’assistant (2 Go, gratuit) : il répond ensuite hors ligne.
 
 ## Commandes vocales
 
-Dis « Appel Studio », puis :
+Dis « NoteAI » (« Note A I » ou « Note IA »), puis :
 
 | Action | Français | English | العربية | Darija |
 |---|---|---|---|---|
@@ -111,6 +116,8 @@ Dis « Appel Studio », puis :
 | Arrêter | arrête la réunion | stop the meeting | أنهِ الاجتماع | سالي الريونيون |
 | Annuler | annule la réunion | cancel the meeting | ألغِ الاجتماع | لغي الريونيون |
 | Note | nouvelle note | new note | ملاحظة جديدة | نوطة جديدة |
+
+Une phrase qui n’est pas une commande part à l’assistant IA, qui y répond à voix haute. L’ancien nom, « Appel Studio », reste compris. En français, le plus fiable est de dire « NoteAI », d’attendre le signal de l’île, puis la commande.
 
 La voix sert aussi à dicter : « note : rappeler Sara », « tâche : envoyer le devis demain ». Sur Windows, le français et l’anglais sont reconnus aussitôt ; l’arabe et la darija passent par Whisper en quelques secondes. Une réunion lancée à la voix démarre après un décompte 3-2-1, et « annule » demande toujours une confirmation avant de supprimer quoi que ce soit.
 

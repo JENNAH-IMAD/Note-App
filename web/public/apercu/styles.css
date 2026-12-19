@@ -1,4 +1,4 @@
-/* Appel Studio — site produit.
+/* NoteAI — site produit.
    Identité commune au site, à l'app Windows et à l'app mobile :
    encre noire pour les actions, accent « iris », dégradé « aurore » pour la voix. */
 :root {
@@ -77,7 +77,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .nav { position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, .86); backdrop-filter: saturate(1.4) blur(16px); -webkit-backdrop-filter: saturate(1.4) blur(16px); }
 .nav-in { display: flex; align-items: center; gap: 28px; height: 64px; width: min(1360px, calc(100% - 48px)); margin: 0 auto; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
-/* The mark of the Studio, as on Windows and Android: an A whose bar is three voice levels. */
+/* The NoteAI mark, as on Windows and Android: two brackets around three voice levels. */
 .mark { width: 30px; height: 30px; flex: none; display: block; }
 .links { display: flex; gap: 6px; margin-left: 8px; }
 .links a { padding: 8px 12px; border-radius: 999px; color: #3c3f4a; font-size: 15.5px; transition: background .2s, color .2s; }
@@ -200,7 +200,7 @@ section { position: relative; }
 .doc .line b { font-weight: 600; min-width: 52px; }
 .doc .fade { opacity: .45; }
 
-/* Carte « Mini Studio » */
+/* Carte « NoteAI Mini » */
 .desk { width: 100%; max-width: 420px; aspect-ratio: 4 / 3; border-radius: 22px; position: relative; overflow: hidden; background: linear-gradient(140deg, #c9d8ff 0%, #e6d6ff 45%, #ffd9e6 75%, #ffe6cc 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
 .desk .win { position: absolute; left: 8%; right: 8%; bottom: 10%; top: 34%; background: rgba(255, 255, 255, .72); border-radius: 14px; backdrop-filter: blur(6px); box-shadow: 0 20px 40px rgba(60, 50, 120, .18); padding: 14px; }
 .desk .win i { display: block; height: 9px; border-radius: 6px; background: rgba(15, 16, 21, .1); margin: 8px 0; }

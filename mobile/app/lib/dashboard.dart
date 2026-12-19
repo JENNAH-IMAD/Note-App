@@ -617,7 +617,7 @@ class _AssistantCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Parle à Appel Studio',
+                          'Parle à NoteAI',
                           style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 2),

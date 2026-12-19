@@ -12,7 +12,7 @@ impl Studio {
         if side >= 150 {
             c.hit("page:dashboard", [8, 6, side - 60, BAR - 12]);
             c.mark(16, mid - 11, 22);
-            c.txt(46, mid - 10, side - 100, "Appel Studio", 14, true, INK);
+            c.txt(46, mid - 10, side - 100, "NoteAI", 14, true, INK);
             c.tool("compact", "open", side - 44, mid - 15, DIM);
         } else if side > 0 {
             c.tool("compact", "open", (side - 30) / 2, mid - 15, DIM);
@@ -51,7 +51,7 @@ impl Studio {
             if sw < 260 {
                 "Rechercher"
             } else {
-                "Rechercher dans tout le Studio"
+                "Rechercher dans NoteAI"
             },
             13,
             false,

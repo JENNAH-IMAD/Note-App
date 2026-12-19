@@ -126,7 +126,7 @@ class ScreenService : Service() {
             }
         }, Handler(Looper.getMainLooper()))
         display = p.createVirtualDisplay(
-            "Appel Studio", width, height, dpi,
+            "NoteAI", width, height, dpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null,
         )
         r.start()
@@ -210,7 +210,7 @@ class ScreenService : Service() {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
         builder
             .setSmallIcon(R.drawable.ic_stat_capture)
-            .setContentTitle(if (paused) "Capture en pause" else "Appel Studio enregistre l’écran")
+            .setContentTitle(if (paused) "Capture en pause" else "NoteAI enregistre l’écran")
             .setContentText(title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

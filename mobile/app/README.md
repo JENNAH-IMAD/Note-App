@@ -1,4 +1,4 @@
-# Appel Studio mobile (Android et iPhone)
+# NoteAI mobile (Android et iPhone)
 
 Application Flutter native : un seul code pour Android (`.apk`) et iPhone (`.ipa`). Elle fonctionne seule, sans le Studio du PC : enregistrement, bibliothèque et transcription restent sur le téléphone.
 

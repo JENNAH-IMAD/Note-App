@@ -1,4 +1,4 @@
-# Appel Studio 1.2.1
+# NoteAI 1.2.1
 
 L’[audit de la phase 0](docs/AUDIT.md) détaille le schéma JSON, le parcours d’une capture, les risques et les critères de validation de la migration envisagée.
 

@@ -140,7 +140,7 @@ class Recorder extends ChangeNotifier {
         togglePause();
       case 'stop':
         final before = saved;
-        stop().then((_) => Native.toast(saved > before ? 'Capture enregistrée dans Appel Studio' : 'Capture arrêtée'));
+        stop().then((_) => Native.toast(saved > before ? 'Capture enregistrée dans NoteAI' : 'Capture arrêtée'));
       case 'ended':
         // Screen sharing stopped from the status bar: keep what was recorded.
         stop();
@@ -196,7 +196,7 @@ class Recorder extends ChangeNotifier {
         if (Platform.isAndroid) {
           await FlutterForegroundTask.startService(
             serviceTypes: [ForegroundServiceTypes.microphone],
-            notificationTitle: 'Appel Studio enregistre',
+            notificationTitle: 'NoteAI enregistre',
             notificationText: _title,
             notificationButtons: _buttons,
             callback: startCallback,
@@ -263,7 +263,7 @@ class Recorder extends ChangeNotifier {
     }
     if (Platform.isAndroid && !screen) {
       await FlutterForegroundTask.updateService(
-        notificationTitle: paused ? 'Capture en pause' : 'Appel Studio enregistre',
+        notificationTitle: paused ? 'Capture en pause' : 'NoteAI enregistre',
         notificationText: _title,
         notificationButtons: _buttons,
       );

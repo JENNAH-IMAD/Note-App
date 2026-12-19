@@ -19,7 +19,7 @@ pub(crate) struct Talk {
     pub heard_at: Option<Instant>,
     /// Whisper is reading what was said.
     pub hearing: bool,
-    /// This answer was asked by voice (« Appel Studio, … »): it is spoken.
+    /// This answer was asked by voice (« NoteAI, … »): it is spoken.
     pub spoken_once: bool,
     pub error: String,
 }

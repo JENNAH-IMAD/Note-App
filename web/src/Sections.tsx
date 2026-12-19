@@ -119,12 +119,12 @@ export function Voice() {
     <section className="section" id="voix">
       <div className="wrap voice">
         <div>
-          <Heading eyebrow="Commandes vocales" title={<>Ta voix pilote<br /><span className="aurora-text">le Studio.</span></>}
-            text="Commence par le mot d’éveil « Appel Studio », puis dis ta commande, d’un seul souffle ou après le signal." />
+          <Heading eyebrow="Commandes vocales" title={<>Ta voix pilote<br /><span className="aurora-text">NoteAI.</span></>}
+            text="Commence par le mot d’éveil « NoteAI », puis dis ta commande, d’un seul souffle ou après le signal." />
           <Reveal delay={0.08}>
             <ol className="how">
               <li><b>1</b><p>Sur Windows : Réglages → Démarrage → <strong>Lancement à la voix</strong>. Sur le téléphone : touche le micro.</p></li>
-              <li><b>2</b><p>Dis « Appel Studio » : l’île répond « Je t’écoute ».</p></li>
+              <li><b>2</b><p>Dis « NoteAI » : l’île répond « Je t’écoute ».</p></li>
               <li><b>3</b><p>Dis la commande. L’île confirme ce qu’elle a compris.</p></li>
             </ol>
             <p className="note">Sur le PC, le français et l’anglais sont reconnus tout de suite par Windows ; l’arabe et la darija passent par Whisper, en quelques secondes. « Annule » demande toujours une confirmation avant d’effacer.</p>
@@ -172,11 +172,12 @@ export function Assistant() {
     <section className="section" id="assistant">
       <div className="wrap split">
         <div>
-          <Heading eyebrow="Assistant" title={<>Il écoute, il comprend,<br /><span className="aurora-text">il agit.</span></>}
-            text="Sur le téléphone, parle ou écris à Appel Studio : il lance la réunion, crée notes et tâches avec leur échéance, te dit ce qui reste à faire et résume la dernière réunion. Il répond à voix haute, en mains libres si tu veux." />
+          <Heading eyebrow="Assistant IA" title={<>Parle-lui de tout,<br /><span className="aurora-text">comme à un chat.</span></>}
+            text="Sur le PC comme sur le téléphone, écris ou parle à NoteAI : il répond à n’importe quelle question, résume la dernière réunion, lance une capture, crée notes et tâches avec leur échéance. Il répond à voix haute, en mains libres si tu veux." />
           <Reveal delay={0.1}>
             <ul className="ticks">
-              <li><Icon name="check" />Whisper sur le téléphone : rien ne part sur Internet</li>
+              <li><Icon name="check" />Gratuit et hors ligne : Qwen3 8B sur le PC, Gemma 4 sur le téléphone</li>
+              <li><Icon name="check" />Whisper pour la voix : rien ne part sur Internet</li>
               <li><Icon name="check" />« demain », « vendredi », « غدا » deviennent une échéance</li>
               <li><Icon name="check" />Réponses dans la langue de la question</li>
             </ul>
@@ -194,7 +195,7 @@ export function Assistant() {
               ))}
             </AnimatePresence>
           </div>
-          <div className="composer"><span>Écris à Appel Studio</span><span className="mic"><Icon name="mic" /></span></div>
+          <div className="composer"><span>Écris à NoteAI</span><span className="mic"><Icon name="mic" /></span></div>
         </div>
       </div>
     </section>
@@ -214,11 +215,11 @@ export function Preview() {
   return (
     <section className="section preview" id="apercu">
       <div className="wrap">
-        <Heading eyebrow="Aperçu interactif" title="Essaie le Studio avant de l’installer."
+        <Heading eyebrow="Aperçu interactif" title="Essaie NoteAI avant de l’installer."
           text="Lance une capture, mets-la en pause, ouvre le compte rendu, simule une commande vocale. Ordinateur ou téléphone, clair ou sombre." />
         <Reveal>
           <div className="frame">
-            <iframe title="Aperçu interactif d’Appel Studio" src="./apercu/" style={{ height: h }} loading="lazy" />
+            <iframe title="Aperçu interactif de NoteAI" src="./apercu/" style={{ height: h }} loading="lazy" />
           </div>
         </Reveal>
       </div>
@@ -258,7 +259,7 @@ export function Downloads() {
         </>}>
           <div className="dl-grid">
             {card('windows', 'pc', 'Windows', 'Windows 10 ou 11, 64 bits. Moteurs de transcription installés depuis les Réglages.', 'Installer pour Windows')}
-            {card('android', 'phone', 'Android', 'Android 8 ou plus récent. Autorise l’installation depuis cette source, puis ouvre l’APK.', 'Télécharger l’APK')}
+            {card('android', 'phone', 'Android', 'Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source, puis ouvre l’APK.', 'Télécharger l’APK')}
             <Tilt className="dl-card">
               <div className="dl-top" id="ios"><span className="f-icon"><Icon name="phone" /></span><span className="badge-v soon">TestFlight</span></div>
               <h3>iPhone</h3>

@@ -1,4 +1,4 @@
-# Transcription locale · Appel Studio 1.2.1
+# Transcription locale · NoteAI 1.2.1
 
 ## Choisir la langue
 
@@ -20,7 +20,7 @@ Whisper Large V3 reste le moteur du direct et des transcriptions lancées automa
 
 ### Installer les moteurs optionnels
 
-Installe [uv](https://docs.astral.sh/uv/getting-started/installation/) puis ouvre PowerShell dans le dossier Appel Studio. Exécute la commande correspondant au moteur souhaité.
+Installe [uv](https://docs.astral.sh/uv/getting-started/installation/) puis ouvre PowerShell dans le dossier NoteAI. Exécute la commande correspondant au moteur souhaité.
 
 ```powershell
 .\scripts\install-stt.ps1 -Engine moulsot

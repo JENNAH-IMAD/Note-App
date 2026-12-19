@@ -40,13 +40,13 @@ export function Icon({ name, ...rest }: { name: string } & SVGProps<SVGSVGElemen
   );
 }
 
-/** The mark of the Studio, as on Windows and the phones. */
+/** The NoteAI mark: two brackets around three rising voice levels (src/brand.rs). */
 export function Mark({ size = 30 }: { size?: number }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
-      <rect x="1" y="1" width="98" height="98" rx="24" fill="#282826" />
-      <path d="M20 73 50 23 80 73" fill="none" stroke="#fff" strokeWidth="11.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M50 55v19.5M38.4 68v6.5M61.6 68v6.5" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" />
+      <rect x="1" y="1" width="98" height="98" rx="24" fill="#0b0b0d" />
+      <path d="M34 31 18.5 50 34 69M66 31 81.5 50 66 69" fill="none" stroke="#fff" strokeWidth="6.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M36.6 55 39.6 49M44.4 58.6 49 44.2M54.4 58.6 59.6 36.4" fill="none" stroke="#fff" strokeWidth="5.8" strokeLinecap="round" />
     </svg>
   );
 }

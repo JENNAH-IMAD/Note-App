@@ -119,7 +119,7 @@ impl Studio {
             y + 4,
             size - 34,
             "mini-auto",
-            "Démarrer en mode Mini Studio",
+            "Démarrer en mode NoteAI Mini",
             p.mini,
         );
         y += 49;
@@ -130,7 +130,7 @@ impl Studio {
             y + 4,
             size - 34,
             "voice",
-            "Commandes vocales « Appel Studio »",
+            "Commandes vocales « NoteAI »",
             !cfg!(test) && crate::platform::voice::enabled(),
         );
         y += 49;

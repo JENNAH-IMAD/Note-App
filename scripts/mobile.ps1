@@ -1,4 +1,4 @@
-﻿# Builds the Android app (AppelStudio.apk) from mobile\app with Flutter.
+﻿# Builds the Android app (NoteAI.apk) from mobile\app with Flutter.
 # The iPhone app (.ipa) is built on a Mac: see mobile\app\README.md.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -40,11 +40,12 @@ keyPassword=$secret
 
 Push-Location $app
 try {
-    # Phones only (ARM 32 and 64 bits): the x86_64 build serves emulators alone
-    # and would add 40 Mo of native libraries (Whisper, FFmpeg) to every download.
-    & $flutter build apk --release --target-platform android-arm,android-arm64
+    # Phones only, 64 bits: the on-device model (LiteRT-LM) exists for arm64 alone,
+    # and Android 11 phones are 64 bits. Other ABIs would add native libraries
+    # (Whisper, FFmpeg) to every download for nothing.
+    & $flutter build apk --release --target-platform android-arm64
     if ($LASTEXITCODE) { throw 'Compilation Android échouée' }
 } finally { Pop-Location }
 $apk = Join-Path $app 'build\app\outputs\flutter-apk\app-release.apk'
-Copy-Item $apk (Join-Path $root 'AppelStudio.apk') -Force
-"APK prête : $(Join-Path $root 'AppelStudio.apk') ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) Mo)"
+Copy-Item $apk (Join-Path $root 'NoteAI.apk') -Force
+"APK prête : $(Join-Path $root 'NoteAI.apk') ($([math]::Round((Get-Item $apk).Length / 1MB, 1)) Mo)"

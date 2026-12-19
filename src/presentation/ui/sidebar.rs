@@ -146,7 +146,7 @@ impl Studio {
         ];
         // Named groups instead of bare dividers.
         let group = |id: &str| match id {
-            "page:dashboard" => Some("Studio"),
+            "page:dashboard" => Some("Accueil"),
             "page:all" => Some("Bibliothèque"),
             "page:tasks" => Some("Planifier"),
             "memory-shortcut" => Some("Outils"),
@@ -284,7 +284,7 @@ impl Studio {
                 lx + 30,
                 ly + 9,
                 lw - 38,
-                "À l’écoute · dis « Appel Studio »",
+                "À l’écoute · dis « NoteAI »",
                 12,
                 false,
                 DIM,
@@ -346,7 +346,7 @@ impl Studio {
                 ix + 31,
                 mid - 11,
                 iw - 62,
-                "Mini Studio",
+                "NoteAI Mini",
                 13,
                 true,
                 island::TEXT,

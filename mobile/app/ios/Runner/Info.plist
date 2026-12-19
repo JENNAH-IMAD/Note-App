@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Appel Studio</string>
+	<string>NoteAI</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Appel Studio enregistre tes réunions avec le micro.</string>
+	<string>NoteAI enregistre tes réunions avec le micro.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

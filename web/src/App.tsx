@@ -24,7 +24,7 @@ function Nav() {
   return (
     <nav className={`nav ${scrolled ? 'scrolled' : ''}`} aria-label="Navigation">
       <div className="wrap nav-in">
-        <a href="#top" className="brand"><Mark size={28} />Appel Studio</a>
+        <a href="#top" className="brand"><Mark size={28} />NoteAI</a>
         <ul className="links">{LINKS.map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
         <a className="btn primary sm" href="#telecharger"><Icon name="download" />Télécharger</a>
         <button className="burger" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}><Icon name={open ? 'close' : 'menu'} /></button>
@@ -82,7 +82,7 @@ export default function App() {
         </div>
         <div className="wrap foot-grid">
           <div className="foot-brand">
-            <span className="brand"><Mark size={26} />Appel Studio</span>
+            <span className="brand"><Mark size={26} />NoteAI</span>
             <p>Tes réunions, à la voix. Enregistrement, transcription et tâches, sur ton PC et ton téléphone, sans cloud.</p>
           </div>
           <nav aria-label="Produit">
@@ -108,7 +108,7 @@ export default function App() {
         </div>
         <div className="wrap"><Wordmark /></div>
         <div className="wrap foot-base">
-          <span>Appel Studio 1.2.1</span>
+          <span>NoteAI 1.2.1</span>
           <span>Darija · Français · English · العربية · et 95 autres langues</span>
           <span>Aucun cookie, aucun traceur sur ce site.</span>
         </div>

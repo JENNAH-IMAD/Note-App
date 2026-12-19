@@ -1,4 +1,4 @@
-# Contribuer à Appel Studio
+# Contribuer à NoteAI
 
 Travaille sur Windows x64 avec Rust stable MSVC, les outils C++ et le SDK Windows. Crée une branche par correction. Conserve les couches décrites dans [l’architecture](ARCHITECTURE.md).
 

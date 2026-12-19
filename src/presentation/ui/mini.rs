@@ -197,11 +197,11 @@ impl Studio {
         } else {
             c.hover.as_str()
         } {
-            "open" => Some("Ouvrir Studio"),
+            "open" => Some("Ouvrir NoteAI"),
             "more" if self.expanded => Some("Replier"),
             "more" => Some("Garder ouvert"),
             "exit" => Some("Quitter"),
-            "return-studio" => Some("Studio"),
+            "return-studio" => Some("NoteAI"),
             "mic" if muted => Some("Micro coupé"),
             "mic" => Some("Micro actif"),
             "pause" if paused => Some("Reprendre"),
@@ -214,7 +214,7 @@ impl Studio {
             self.capture_light(c, 64, 20);
             c.txt(79, 8, 56, &clock(self.elapsed() as f64), 15, true, TEXT);
         } else {
-            c.txt(56, 8, 82, "Mini Studio", 14, true, TEXT);
+            c.txt(56, 8, 82, "NoteAI Mini", 14, true, TEXT);
         }
         if let Some(text) = hint {
             c.txt(56, 29, 80, text, 12, false, ACCENT);
@@ -335,7 +335,7 @@ impl Studio {
             }
             let warn = self.store.prefs.snapshots > 0 || !ready;
             let hint = if self.busy {
-                "Traitement en cours dans le Studio…"
+                "Traitement en cours dans NoteAI…"
             } else if !ready {
                 "Active le micro ou le son du PC."
             } else if self.store.prefs.snapshots > 0 {

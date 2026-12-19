@@ -247,7 +247,7 @@ impl Studio {
             MessageBoxW(
                 null_mut(),
                 wide(&body).as_ptr(),
-                wide("Appel Studio · Rappel de tâche").as_ptr(),
+                wide("NoteAI · Rappel de tâche").as_ptr(),
                 MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND,
             );
         });

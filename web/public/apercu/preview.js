@@ -1,5 +1,5 @@
 'use strict';
-// Appel Studio — site produit : animations, commandes vocales, téléchargements
+// NoteAI — site produit : animations, commandes vocales, téléchargements
 // et aperçu interactif (données fictives, aucun accès au micro).
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
@@ -27,16 +27,16 @@
     note: ['note', 'Ouvre une nouvelle note'],
   };
   const LANGS = {
-    fr: { name: 'Français', dir: 'ltr', wake: 'Appel Studio', cmds: {
+    fr: { name: 'Français', dir: 'ltr', wake: 'NoteAI', cmds: {
       start: 'lance une réunion', screen: 'lance une réunion avec l’écran', pause: 'pause', resume: 'reprends',
       marker: 'ajoute un repère', stop: 'arrête la réunion', save: 'enregistre la réunion', cancel: 'annule la réunion', note: 'nouvelle note' } },
-    en: { name: 'English', dir: 'ltr', wake: 'Apple Studio', cmds: {
+    en: { name: 'English', dir: 'ltr', wake: 'Note AI', cmds: {
       start: 'start a meeting', screen: 'start a meeting with screen', pause: 'pause the meeting', resume: 'resume',
       marker: 'add a marker', stop: 'stop the meeting', save: 'save the meeting', cancel: 'cancel the meeting', note: 'new note' } },
-    ar: { name: 'العربية', dir: 'rtl', wake: 'آبل ستوديو', cmds: {
+    ar: { name: 'العربية', dir: 'rtl', wake: 'نوت إي آي', cmds: {
       start: 'ابدأ الاجتماع', screen: 'ابدأ الاجتماع مع الشاشة', pause: 'توقف مؤقتًا', resume: 'تابع',
       marker: 'ضع علامة', stop: 'أنهِ الاجتماع', save: 'احفظ الاجتماع', cancel: 'ألغِ الاجتماع', note: 'ملاحظة جديدة' } },
-    ma: { name: 'الدارجة', dir: 'rtl', wake: 'آبل ستوديو', cmds: {
+    ma: { name: 'الدارجة', dir: 'rtl', wake: 'نوت إي آي', cmds: {
       start: 'بدا الريونيون', screen: 'بدا مع الشاشة', pause: 'وقف شوية', resume: 'كمل',
       marker: 'دير علامة', stop: 'سالي الريونيون', save: 'سجل الريونيون', cancel: 'لغي الريونيون', note: 'نوطة جديدة' },
       latin: { start: 'bda r-réunion', screen: 'bda m3a chacha', pause: 'wqef chwiya', resume: 'kemmel', marker: 'dir 3alama',
@@ -129,10 +129,10 @@
     const counts = { meetings: S.meetings.length, tasks: T().length, notes: S.notes.length };
     const side = SIDE.map((r) => r ? `<button class="row ${cur === r[0] ? 'on' : ''}" data-a="go" data-v="${r[0]}" ${cur === r[0] ? 'aria-current="page"' : ''}>${icon(r[1])}${r[2]}${counts[r[0]] ? `<span class="n">${counts[r[0]]}</span>` : ''}</button>` : '<div class="grp">Outils</div>').join('');
     return `<div class="app desk-app ${S.theme}" role="application" aria-label="Aperçu de l’app Windows">
-      <div class="tb"><svg class="mark" aria-hidden="true"><use href="#i-logo"/></svg><b>Appel Studio</b><div class="search">${icon('search')}Rechercher dans tout le Studio<kbd>Ctrl K</kbd></div><div class="wc" aria-hidden="true"><i></i><i></i><i></i></div></div>
+      <div class="tb"><svg class="mark" aria-hidden="true"><use href="#i-logo"/></svg><b>NoteAI</b><div class="search">${icon('search')}Rechercher dans NoteAI<kbd>Ctrl K</kbd></div><div class="wc" aria-hidden="true"><i></i><i></i><i></i></div></div>
       <div class="d-body">
-        <nav class="side" aria-label="Pages"><span class="sel" style="top:${S.selTop ?? 14}px"></span><div class="grp" style="margin-top:2px">Studio</div>${side}
-          <div class="listen"><i></i><span>${S.opts.voice ? 'À l’écoute · dis <b>« Appel Studio »</b>' : 'Commandes vocales désactivées'}</span></div></nav>
+        <nav class="side" aria-label="Pages"><span class="sel" style="top:${S.selTop ?? 14}px"></span><div class="grp" style="margin-top:2px">NoteAI</div>${side}
+          <div class="listen"><i></i><span>${S.opts.voice ? 'À l’écoute · dis <b>« NoteAI »</b>' : 'Commandes vocales désactivées'}</span></div></nav>
         <section class="d-main"><div class="page-in">${deskPage()}</div></section>
       </div>
       <div class="a-island" data-a="isl"></div>
@@ -164,7 +164,7 @@
     const mins = Math.round(S.meetings.reduce((a, m) => a + m.dur, 0) / 60);
     const kpi = (v, l, ic, alert) => `<div class="card kpi ${alert ? 'alert' : ''}"><div class="v" data-count="${v}">${v}</div><div class="l">${icon(ic)}${l}</div></div>`;
     return `<div class="head"><div><h1>${today.getHours() < 18 ? 'Bonjour' : 'Bonsoir'}</h1><div class="sub">${longDay} · ${T().length} tâches à faire</div></div><div class="right"><button class="a-btn" data-a="newnote">${icon('plus')}Note</button><button class="a-btn ink" data-a="go" data-v="capture">${icon('mic')}Nouvelle capture</button></div></div>
-      ${S.voiceCard ? `<div class="voicecard"><span class="orbit">${icon('mic')}</span><div><b>Dis « Appel Studio, lance une réunion »</b><span class="dim">Puis « pause », « ajoute un repère », « arrête la réunion »… en 4 langues.</span></div><div class="right"><button class="a-btn" data-a="later">Plus tard</button><button class="a-btn iris" data-a="trysay">Essayer</button></div></div>` : ''}
+      ${S.voiceCard ? `<div class="voicecard"><span class="orbit">${icon('mic')}</span><div><b>Dis « NoteAI, lance une réunion »</b><span class="dim">Puis « pause », « ajoute un repère », « arrête la réunion »… en 4 langues.</span></div><div class="right"><button class="a-btn" data-a="later">Plus tard</button><button class="a-btn iris" data-a="trysay">Essayer</button></div></div>` : ''}
       <div class="kpis">${kpi(S.meetings.length, 'Réunions', 'wave')}${kpi(T().length, 'À faire', 'tasks')}${kpi(late, 'En retard', 'cal', late > 0)}${kpi(mins, 'Minutes transcrites', 'spark')}</div>
       <div class="cols"><div class="card list"><div class="lh"><h2>Prochaines tâches</h2><span class="more" data-a="go" data-v="tasks" role="button" tabindex="0">Tout voir</span></div>${T().slice(0, 4).map(taskRow).join('') || '<p class="dim" style="padding:10px">Tout est fait.</p>'}</div>
       <div class="card list"><div class="lh"><h2>Dernières réunions</h2><span class="more" data-a="go" data-v="meetings" role="button" tabindex="0">Tout voir</span></div>${S.meetings.slice(0, 4).map((m) => meetRow(m)).join('')}</div></div>`;
@@ -172,7 +172,7 @@
   function capturePage() {
     const r = S.rec;
     const lines = r ? SCRIPT.slice(0, r.shown) : [];
-    const state = S.count ? `Démarrage dans ${S.count}…` : r ? (r.paused ? 'En pause · dis « reprends » ou touche Reprendre' : `Enregistrement · ${sources()}`) : 'Prête · touche le bouton ou dis « Appel Studio, lance une réunion »';
+    const state = S.count ? `Démarrage dans ${S.count}…` : r ? (r.paused ? 'En pause · dis « reprends » ou touche Reprendre' : `Enregistrement · ${sources()}`) : 'Prête · touche le bouton ou dis « NoteAI, lance une réunion »';
     const src = (k, ic, l) => `<button class="src ${S.opts[k] ? 'on' : ''}" data-a="src" data-v="${k}" aria-pressed="${S.opts[k]}" ${r ? 'aria-disabled="true"' : ''}>${icon(ic)}${l}</button>`;
     const opt = (k, l, d) => `<div class="opt"><span class="grow"><b>${l}</b><small>${d}</small></span><span class="switch ${S.opts[k] ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${S.opts[k]}" aria-label="${l}" data-a="opt" data-v="${k}"></span></div>`;
     return `<div class="head"><div><h1>Capture</h1><div class="sub">${esc(state)}</div></div></div>
@@ -186,7 +186,7 @@
           ${r ? `<div class="cap-actions"><button class="a-btn" data-a="pause">${icon(r.paused ? 'play' : 'pause')}${r.paused ? 'Reprendre' : 'Pause'}</button><button class="a-btn" data-a="marker">${icon('flag')}Repère</button><button class="a-btn ink" data-a="stop">${icon('stop')}Arrêter et enregistrer</button><button class="a-btn red" data-a="del">${icon('trash')}Supprimer</button></div>` : ''}
         </div>
         <div>
-          <div class="card opts">${opt('countdown', 'Décompte 3-2-1', 'Avant chaque capture')}${opt('voice', 'Commandes vocales', '« Appel Studio » + la commande')}${opt('silence', 'Arrêt sur silence', 'Sauvegarde après 10 min sans voix')}</div>
+          <div class="card opts">${opt('countdown', 'Décompte 3-2-1', 'Avant chaque capture')}${opt('voice', 'Commandes vocales', '« NoteAI » + la commande')}${opt('silence', 'Arrêt sur silence', 'Sauvegarde après 10 min sans voix')}</div>
           <div class="card live"><div class="lh"><h2>Transcription en direct</h2><span class="pilltag iris badge">Whisper · local</span></div>
             <div data-lines>${lines.length ? lines.map(([w, s], k) => `<div class="tline"><b>${clock(k * 2800 + 2000)}</b><span><span class="who">${w}</span>${esc(s)}</span></div>`).join('') : '<p class="dim" style="margin:0">Le texte apparaît ici pendant la capture.</p>'}
             ${r ? r.marks.map(([t, l]) => `<div class="mk">${icon('flag')}${t} · ${esc(l)}</div>`).join('') : ''}</div></div>
@@ -216,9 +216,9 @@
     const opt = (k, l, d) => `<div class="opt"><span class="grow"><b>${l}</b><small>${d}</small></span><span class="switch ${S.opts[k] ? 'on' : ''}" role="switch" tabindex="0" aria-checked="${S.opts[k]}" aria-label="${l}" data-a="opt" data-v="${k}"></span></div>`;
     return `<div class="head"><div><h1>Réglages</h1><div class="sub">Tout reste sur ce PC</div></div></div>
       <div class="prefs">
-        <div class="card">${opt('voice', 'Lancement à la voix', 'Dis « Appel Studio » pour ouvrir le Studio et le piloter')}
+        <div class="card">${opt('voice', 'Lancement à la voix', 'Dis « NoteAI » pour ouvrir NoteAI et le piloter')}
           <div class="opt"><span class="grow"><b>Langues des commandes</b><small>Français et anglais avec Windows, arabe et darija avec Whisper</small></span><span class="langchips"><span>FR</span><span>EN</span><span lang="ar">العربية</span><span lang="ar">الدارجة</span></span></div>
-          <div class="opt"><span class="status-ok"><i></i>${S.opts.voice ? 'À l’écoute · « Appel Studio » reconnu à 14:18 (92 %)' : 'Écoute arrêtée'}</span></div></div>
+          <div class="opt"><span class="status-ok"><i></i>${S.opts.voice ? 'À l’écoute · « NoteAI » reconnu à 14:18 (92 %)' : 'Écoute arrêtée'}</span></div></div>
         <div class="card">${opt('countdown', 'Décompte 3-2-1', 'Laisse le temps d’annuler avant de capturer')}${opt('silence', 'Arrêt sur silence', 'Sauvegarde automatique après 10 minutes sans voix')}</div>
         <div class="card"><div class="opt"><span class="grow"><b>Thème</b><small>Clair, sombre ou comme Windows</small></span><span class="filters">${[['light', 'Clair'], ['dark', 'Sombre']].map(([k, l]) => `<button class="${S.theme === k ? 'on' : ''}" data-a="theme" data-v="${k}">${l}</button>`).join('')}</span></div></div>
       </div>`;
@@ -255,7 +255,7 @@
       case 'meeting': return `<div class="m-detail">${meetingPage(true)}</div>`;
       default: {
         const late = S.tasks.filter((t) => t.late && !t.done).length;
-        return `<div class="m-top"><svg class="mark" aria-hidden="true" style="width:24px;height:24px"><use href="#i-logo"/></svg><b>Appel Studio</b><span class="who">${icon('spark')}Transcription</span></div>
+        return `<div class="m-top"><svg class="mark" aria-hidden="true" style="width:24px;height:24px"><use href="#i-logo"/></svg><b>NoteAI</b><span class="who">${icon('spark')}Transcription</span></div>
           <p class="m-hello">${today.getHours() < 18 ? 'Bonjour' : 'Bonsoir'}</p><div class="dim">${longDay}</div>
           <div class="m-rec" data-a="msheet" role="button" tabindex="0"><div class="mic"><span></span></div><b>Enregistrer</b><small>Micro ou écran · décompte 3-2-1</small><span class="go">${icon('arrow')}</span></div>
           <div class="m-quick"><div class="card hit" data-a="newnote" role="button" tabindex="0">${icon('note')}<b>Nouvelle note</b><small>Idées et listes</small></div><div class="card hit" data-a="mgo" data-v="tasks" role="button" tabindex="0">${icon('tasks')}<b>Nouvelle tâche</b><small>Avec une échéance</small></div></div>

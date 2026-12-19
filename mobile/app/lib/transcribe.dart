@@ -341,9 +341,9 @@ class Transcriber extends ChangeNotifier {
           audio: audio,
           language: code,
           initialPrompt: switch (code) {
-            'fr' => 'Appel Studio, lance une réunion.',
-            'en' => 'Apple Studio, start a meeting.',
-            'ar' => 'آبل ستوديو، بدا الاجتماع.',
+            'fr' => 'NoteAI, lance une réunion.',
+            'en' => 'NoteAI, start a meeting.',
+            'ar' => 'نوت إي آي، بدا الاجتماع.',
             _ => null,
           },
           threads: max(1, min(4, Platform.numberOfProcessors - 1)),

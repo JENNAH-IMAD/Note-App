@@ -451,10 +451,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             // The mark of the Studio, as on Windows and the launcher.
             const Mark(size: 30),
             const SizedBox(width: 10),
-            Text('Appel Studio', style: TextStyle(color: p.ink, fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('NoteAI', style: TextStyle(color: p.ink, fontSize: 18, fontWeight: FontWeight.w700)),
             const Spacer(),
             Round(Icons.mic_rounded,
-                size: 38, background: p.ink, color: p.onInk, tooltip: 'Parler à Appel Studio', onTap: _assistant),
+                size: 38, background: p.ink, color: p.onInk, tooltip: 'Parler à NoteAI', onTap: _assistant),
             const SizedBox(width: 8),
             // Everything stays here: the transcription settings of the phone.
             Material(

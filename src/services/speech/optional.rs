@@ -109,9 +109,12 @@ pub fn transcribe(
     glossary: &str,
     cancel: &AtomicBool,
 ) -> Result<Vec<crate::Evidence>> {
-    ensure!(engine != Engine::Whisper && engine.ready(),
-        "{} est indisponible. Lance scripts/install-stt.ps1 -Engine {} depuis le dossier Appel Studio.",
-        engine.label(), engine.id());
+    ensure!(
+        engine != Engine::Whisper && engine.ready(),
+        "{} est indisponible. Lance scripts/install-stt.ps1 -Engine {} depuis le dossier NoteAI.",
+        engine.label(),
+        engine.id()
+    );
     ensure!(
         engine.accepts(language),
         "Choisis Mix Maroc ou utilise Whisper pour cette langue."

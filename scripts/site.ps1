@@ -1,6 +1,6 @@
 ﻿# Prépare le site (dossier site) avec les fichiers à télécharger :
-# l'installeur Windows (dist\Appel-Studio-*-Setup.exe, sinon AppelStudio.exe)
-# et l'application Android (AppelStudio.apk, voir scripts\mobile.ps1).
+# l'installeur Windows (dist\NoteAI-*-Setup.exe, sinon AppelStudio.exe)
+# et l'application Android (NoteAI.apk, voir scripts\mobile.ps1).
 # Écrit site\downloads\manifest.js : version, taille et empreinte SHA-256.
 #
 #   .\scripts\site.ps1                      copie les fichiers dans site\downloads
@@ -13,12 +13,12 @@ $out = Join-Path $root 'web\public\downloads'
 $null = New-Item -ItemType Directory -Force $out
 
 $version = ((Get-Content (Join-Path $root 'Cargo.toml')) -match '^version\s*=' | Select-Object -First 1) -replace '.*"(.+)".*', '$1'
-$setup = Get-ChildItem (Join-Path $root 'dist') -Filter 'Appel-Studio-*-Setup.exe' -ErrorAction SilentlyContinue |
+$setup = Get-ChildItem (Join-Path $root 'dist') -Filter 'NoteAI-*-Setup.exe' -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $files = @(
-    @{ key = 'windows'; name = $(if ($setup) { 'Appel-Studio-Setup.exe' } else { 'AppelStudio.exe' })
+    @{ key = 'windows'; name = $(if ($setup) { 'NoteAI-Setup.exe' } else { 'NoteAI.exe' })
        from = $(if ($setup) { $setup.FullName } else { Join-Path $root 'AppelStudio.exe' }) },
-    @{ key = 'android'; name = 'AppelStudio.apk'; from = Join-Path $root 'AppelStudio.apk' }
+    @{ key = 'android'; name = 'NoteAI.apk'; from = Join-Path $root 'NoteAI.apk' }
 )
 
 function Quote([string]$s) { "'" + ($s -replace "\\", '\\' -replace "'", "\'") + "'" }

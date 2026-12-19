@@ -32,7 +32,7 @@ String _today() {
   return '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
 }
 
-/// "Appel Studio" on the phone: it listens (Whisper, on the phone), understands
+/// "NoteAI" on the phone: it listens (Whisper, on the phone), understands
 /// the four languages, acts on the library and the capture, and answers in
 /// writing and aloud. Nothing goes to the PC nor to the Internet.
 class Assistant extends ChangeNotifier {
@@ -495,7 +495,7 @@ class _AssistantPageState extends State<AssistantPage> {
           ),
         ),
         const SizedBox(height: 18),
-        Text('Parle à Appel Studio', textAlign: TextAlign.center, style: TextStyle(color: p.ink, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+        Text('Parle à NoteAI', textAlign: TextAlign.center, style: TextStyle(color: p.ink, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
         const SizedBox(height: 6),
         Text('Français, anglais, arabe ou darija. Tout se passe sur ce téléphone.',
             textAlign: TextAlign.center, style: TextStyle(color: p.dim, fontSize: 15, height: 1.35)),
@@ -591,7 +591,7 @@ class _AssistantPageState extends State<AssistantPage> {
             textInputAction: TextInputAction.send,
             onSubmitted: send,
             decoration: InputDecoration(
-              hintText: a.listening ? 'Je t’écoute…' : (busy ? 'Je réfléchis…' : 'Écris à Appel Studio'),
+              hintText: a.listening ? 'Je t’écoute…' : (busy ? 'Je réfléchis…' : 'Écris à NoteAI'),
               suffixIcon: IconButton(icon: Icon(Icons.arrow_upward_rounded, color: p.ink), onPressed: () => send(field.text)),
             ),
           ),

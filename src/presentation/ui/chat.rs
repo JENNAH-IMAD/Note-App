@@ -159,11 +159,7 @@ impl Studio {
                 x + 24,
                 top + 16,
                 width - 170,
-                if empty {
-                    "Écris à Appel Studio…"
-                } else {
-                    &draft
-                },
+                if empty { "Écris à NoteAI…" } else { &draft },
                 16,
                 false,
                 if empty { DIM } else { INK },

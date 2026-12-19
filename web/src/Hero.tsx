@@ -66,7 +66,7 @@ export function Island() {
           )}
           {scene === 'heard' && (
             <motion.span key="heard" className="isl-row" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
-              <span className="orb"><Icon name="mic" /></span>« Appel Studio, lance une réunion »
+              <span className="orb"><Icon name="mic" /></span>« NoteAI, lance une réunion »
             </motion.span>
           )}
           {scene === 'count' && (
@@ -107,10 +107,10 @@ function Showcase() {
     <div className="showcase" ref={root}>
       <div className="show-halo" aria-hidden="true" />
       <figure className="show-pc">
-        <img src="./shots/desktop.png" width={930} height={610} alt="Accueil d’Appel Studio sur Windows, thème sombre, données fictives" />
+        <img src="./shots/desktop.png" width={930} height={610} alt="Accueil de NoteAI sur Windows, thème sombre, données fictives" />
       </figure>
       <figure className="show-phone">
-        <img src="./shots/phone.png" width={390} height={844} alt="Accueil d’Appel Studio sur téléphone, thème sombre, données fictives" />
+        <img src="./shots/phone.png" width={390} height={844} alt="Accueil de NoteAI sur téléphone, thème sombre, données fictives" />
       </figure>
     </div>
   );
@@ -142,7 +142,7 @@ export function Hero() {
       <Suspense fallback={null}><VoiceOrb /></Suspense>
       <div className="wrap hero-in">
         <motion.a href="#assistant" className="badge" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }}>
-          <span className="badge-new">Nouveau</span> MoulSot et fihrIA pour la darija <Icon name="arrow" />
+          <span className="badge-new">Nouveau</span> Assistant IA gratuit, sur ton appareil <Icon name="arrow" />
         </motion.a>
         <h1 className="display">
           {words.map((w, i) => w === '|' ? <br key={i} /> : (
@@ -155,7 +155,7 @@ export function Hero() {
           ))}
         </h1>
         <motion.p className="lead" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.5, ease }}>
-          Dis « Appel Studio, lance une réunion ». Le Studio enregistre ta voix ou ton écran, transcrit dans 99 langues, la darija en tête,
+          Dis « NoteAI, lance une réunion ». NoteAI enregistre ta voix ou ton écran, transcrit dans 99 langues, la darija en tête,
           puis te rend points clés et tâches. Sur Windows, Android et iPhone, chacun en local.
         </motion.p>
         <motion.div className="cta" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease }}>
