@@ -180,6 +180,8 @@ npm run build                         # produit site\
 npm run preview                       # http://localhost:4173
 ```
 
+Pour le mettre en ligne sur Vercel (projet `noteapp`), après un `npx vercel login` unique : `.\scripts\vercel.ps1` construit le site et le publie en production, `-Preview` pour une version d’aperçu. Le site est statique : Vercel ne le recompile pas.
+
 Le site construit se sert en HTTP : un double-clic sur le fichier HTML ne suffit pas.
 
 ## Confidentialité et limites

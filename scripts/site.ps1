@@ -11,6 +11,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'web\public\downloads'
 $null = New-Item -ItemType Directory -Force $out
+# Only the files of this run: no older installer or APK left behind.
+Get-ChildItem $out -File | Remove-Item -Force
 
 $version = ((Get-Content (Join-Path $root 'Cargo.toml')) -match '^version\s*=' | Select-Object -First 1) -replace '.*"(.+)".*', '$1'
 $setup = Get-ChildItem (Join-Path $root 'dist') -Filter 'NoteAI-*-Setup.exe' -ErrorAction SilentlyContinue |
