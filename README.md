@@ -5,7 +5,8 @@
 # NoteAI
 
 **Enregistre tes réunions, transcris-les en local, transforme-les en notes et en tâches, et discute avec une IA gratuite qui tourne sur ton appareil.**<br/>
-Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni cloud
+Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni cloud<br/>
+**Site : [noteai-studio.vercel.app](https://noteai-studio.vercel.app)**
 
 [![Windows](https://github.com/JENNAH-IMAD/Note-App/actions/workflows/windows.yml/badge.svg)](https://github.com/JENNAH-IMAD/Note-App/actions/workflows/windows.yml)
 ![Version](https://img.shields.io/badge/version-1.2.1-5b4df5)
@@ -180,7 +181,7 @@ npm run build                         # produit site\
 npm run preview                       # http://localhost:4173
 ```
 
-En ligne sur Vercel (projet `noteapp`, dossier racine `web`) : chaque push sur `main` reconstruit et publie le site. Les fichiers à télécharger ne sont pas dans le dépôt : `.\scripts\site.ps1 -BaseUrl <adresse des fichiers>` écrit les liens vers leur hébergement (par exemple une version GitHub).
+En ligne sur [noteai-studio.vercel.app](https://noteai-studio.vercel.app) (Vercel, projet `noteapp`, dossier racine `web`) : chaque push sur `main` reconstruit et publie le site. Les fichiers à télécharger ne sont pas dans le dépôt : `.\scripts\site.ps1 -BaseUrl <adresse des fichiers>` écrit les liens vers leur hébergement (par exemple une version GitHub).
 
 Le site construit se sert en HTTP : un double-clic sur le fichier HTML ne suffit pas.
 
