@@ -40,6 +40,7 @@ enum Page {
     Edit,
     Tasks,
     Memory,
+    Chat,
     Settings,
     Export,
 }
@@ -49,6 +50,7 @@ enum Event {
     Done(Result<Done>),
     Live(String, bool),
     Partial(String),
+    Talk(application::talk::TalkEvent),
 }
 enum Done {
     Recovered(Vec<PathBuf>),
@@ -175,6 +177,7 @@ struct Studio {
     installed: (bool, bool),
     live_busy: Arc<AtomicBool>,
     last_live: u64,
+    talk: application::talk::Talk,
 }
 fn stamp() -> String {
     Local::now().format("%Y%m%d-%H%M%S-%f").to_string()
@@ -350,6 +353,7 @@ fn run() -> Result<()> {
         installed: engines::available(),
         live_busy: Arc::default(),
         last_live: 0,
+        talk: Default::default(),
     };
     if !s.store.desktop_layout {
         s.store.desktop_layout = true;
@@ -404,6 +408,31 @@ fn run() -> Result<()> {
                 c.png(&p.join(format!("{id}-{w}.png")))?
             }
         }
+        // The Assistant: its welcome, then a fictional conversation.
+        s.page = Page::Chat;
+        let mut c = Canvas::new(1260, 805, 1.);
+        s.draw(&mut c);
+        c.png(&p.join("Assistant-accueil.png"))?;
+        for (role, text) in [
+            ("user", "Résume ma dernière réunion et dis-moi ce qui reste à faire"),
+            ("assistant", "Lors du « Point hebdo » du 12 décembre, l’équipe a validé les maquettes et fixé la démonstration client à mardi.\n\nIl reste :\n• Envoyer le devis au client (Karim, vendredi)\n• Préparer la démonstration (Sofia, mardi)"),
+            ("user", "Ajoute une tâche : rappeler Nadia demain"),
+            ("assistant", "C’est noté : « Rappeler Nadia » pour demain."),
+            ("user", "شنو خاصني نوجد للاجتماع ديال الاثنين؟"),
+        ] {
+            s.talk.turns.push(services::chat::Turn { role: role.into(), text: text.into() });
+        }
+        s.talk.busy = true;
+        s.talk.live = "خاصك توجد ثلاثة ديال الحوايج: جدول الأعمال، الأرقام ديال الميزانية".into();
+        for (w, h) in [(1260, 805), (930, 610)] {
+            s.scroll = i32::MAX / 2;
+            let mut c = Canvas::new(w, h, 1.);
+            s.draw(&mut c);
+            s.draw(&mut c);
+            c.png(&p.join(format!("Assistant-{w}.png")))?;
+        }
+        s.talk = Default::default();
+        s.scroll = 0;
         // A page transition caught a third of the way, Accueil to Tâches.
         let mut before = Vec::new();
         s.page = Page::Dashboard;

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'brain.dart';
 import 'editor.dart';
 import 'recorder.dart';
 import 'store.dart';
@@ -21,7 +22,7 @@ import 'widgets.dart';
 class Line {
   Line(this.mine, this.text);
   final bool mine;
-  final String text;
+  String text;
 }
 
 String _t(String lang, String fr, String en, String ar) => switch (lang) { 'en' => en, 'ar' => ar, _ => fr };
@@ -72,6 +73,10 @@ class Assistant extends ChangeNotifier {
   Future<void> reply(String text, String lang) async {
     lines.add(Line(false, text));
     notifyListeners();
+    await _say(text, lang);
+  }
+
+  Future<void> _say(String text, String lang) async {
     if (!speak) return;
     try {
       await _tts.awaitSpeakCompletion(true);
@@ -128,6 +133,8 @@ class Assistant extends ChangeNotifier {
       case Query(:final what, :final text):
         await reply(await _answer(what, text, lang), lang);
       case Unknown():
+        // Free conversation: the model on the phone answers anything.
+        if (await _converse(lang)) return true;
         await reply(
             _t(lang, 'Je n’ai pas compris. Essaie « lance une réunion », « note : … », « tâche : … demain » ou « mes tâches aujourd’hui ».',
                 'I did not understand. Try “start a meeting”, “note: …”, “task: … tomorrow” or “my tasks today”.',
@@ -190,6 +197,32 @@ class Assistant extends ChangeNotifier {
         return reply(_t(lang, 'Réunion$named enregistrée dans Mes réunions.', 'Meeting$named saved in My meetings.',
             'تسجل الاجتماع$named فالاجتماعات ديالي.'), lang);
     }
+  }
+
+  /// Gemma answers the conversation, word by word. False when it is not installed.
+  Future<bool> _converse(String lang) async {
+    final brain = Brain.instance;
+    await brain.load();
+    if (!brain.ready) return false;
+    final history = [for (final l in lines) (l.mine, l.text)];
+    final line = Line(false, '');
+    lines.add(line);
+    thinking = true;
+    notifyListeners();
+    try {
+      await for (final piece in brain.answer(history, lang)) {
+        line.text += piece;
+        notifyListeners();
+      }
+    } catch (e) {
+      line.text = _t(lang, 'Je n’ai pas pu répondre : $e', 'I could not answer: $e', 'ما قدرتش نجاوب: $e');
+    } finally {
+      thinking = false;
+      line.text = line.text.trim().isEmpty ? '…' : line.text.trim();
+      notifyListeners();
+    }
+    await _say(line.text, lang);
+    return true;
   }
 
   Future<String> _answer(String what, String text, String lang) async {
@@ -354,12 +387,15 @@ class _AssistantPageState extends State<AssistantPage> {
     'Résume la dernière réunion',
     'بدا الاجتماع',
     'Start a meeting',
+    'Aide-moi à préparer une présentation claire',
+    'كيفاش نقاد اجتماع ناجح؟',
   ];
 
   @override
   void initState() {
     super.initState();
     a.load();
+    Brain.instance.load();
     a.addListener(_follow);
     if (widget.listenAtStart) WidgetsBinding.instance.addPostFrameCallback((_) => a.listen(context));
   }
@@ -431,6 +467,7 @@ class _AssistantPageState extends State<AssistantPage> {
                       itemBuilder: (_, i) => Appear(key: ValueKey(i), child: _bubble(p, a.lines[i])),
                     ),
             ),
+            _brainCard(p),
             if (a.count > 0) _countdown(p),
             if (Recorder.instance.running)
               Padding(
@@ -468,6 +505,48 @@ class _AssistantPageState extends State<AssistantPage> {
             ActionChip(label: Text(e), onPressed: () => send(e)),
         ]),
       ]);
+
+  /// Until Gemma is on the phone, the assistant only knows its orders: offer it.
+  Widget _brainCard(P p) => ListenableBuilder(
+        listenable: Brain.instance,
+        builder: (context, _) {
+          final b = Brain.instance;
+          if (b.ready || !Brain.supported) return const SizedBox.shrink();
+          final pct = b.progress;
+          return Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(18), boxShadow: p.lift),
+            child: Row(children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(gradient: P.auroraGradient, shape: BoxShape.circle),
+                child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text('Discuter de tout, comme avec un chat', style: TextStyle(color: p.ink, fontWeight: FontWeight.w700, fontSize: 14.5)),
+                  const SizedBox(height: 2),
+                  Text(
+                      pct != null
+                          ? 'Téléchargement de Gemma 4 · ${(pct * 100).round()} %'
+                          : (b.error.isNotEmpty ? b.error : 'Gemma 4 sur le téléphone · ${Brain.size}, gratuit et hors ligne'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.dim, fontSize: 13)),
+                  if (pct != null) ...[
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(value: pct, minHeight: 4, borderRadius: BorderRadius.circular(4)),
+                  ],
+                ]),
+              ),
+              if (pct == null) ...[const SizedBox(width: 8), Pill('Installer', kind: 1, onTap: b.download)],
+            ]),
+          );
+        },
+      );
 
   Widget _bubble(P p, Line l) => Align(
         alignment: l.mine ? Alignment.centerRight : Alignment.centerLeft,

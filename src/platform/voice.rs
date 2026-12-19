@@ -744,10 +744,21 @@ fn spoken() -> bool {
 /// Says a short answer with the voices of Windows, in the background. The
 /// text travels in the environment: it is never part of the script.
 pub fn say(text: &str) {
-    if cfg!(test) || !spoken() {
+    if !spoken() {
+        return;
+    }
+    speak(text);
+}
+
+/// Reads a text aloud now, whatever the voice setting: the assistant answers
+/// the user who asked it to speak. Markdown marks are not read.
+pub fn speak(text: &str) {
+    if cfg!(test) {
         return;
     }
     let text: String = text
+        .replace(['*', '#', '`', '_'], "")
+        .replace("\n- ", ". ")
         .replace(['·', '«', '»'], ", ")
         .chars()
         .take(600)
@@ -1367,12 +1378,56 @@ fn hear(clip: &Path) -> Heard {
     };
     let language = order_language();
     match transcribe(clip, &whisper, &model, language) {
+        // Anything else is a sentence for the assistant: it understands free speech.
         Ok(text) => dictation(&text).map_or_else(
-            || understand(&text).map_or(Heard::Unclear, Heard::Order),
+            || {
+                understand(&text).map_or_else(
+                    || match conversation(&text) {
+                        Some(said) => Heard::Dictation(Dictation::Ask(said)),
+                        None => Heard::Unclear,
+                    },
+                    Heard::Order,
+                )
+            },
             Heard::Dictation,
         ),
         Err(_) => Heard::Unclear,
     }
+}
+
+/// A sentence worth an answer: at least two words once « Appel Studio » and the
+/// marks Whisper writes for noise (« [Musique] », « (rires) ») are gone.
+fn conversation(text: &str) -> Option<String> {
+    let clean = BRACKETS.replace_all(text, " ");
+    let words: Vec<_> = clean
+        .split_whitespace()
+        .skip_while(|w| {
+            matches!(
+                plain(w).as_str(),
+                "appel" | "apple" | "studio" | "ابل" | "ستوديو"
+            )
+        })
+        .collect();
+    (words.len() >= 2).then(|| words.join(" ").trim_matches([',', '،', ' ']).to_owned())
+}
+static BRACKETS: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"\[[^\]]*\]|\([^)]*\)").unwrap());
+
+/// Whisper on a short spoken message of the assistant (the microphone of the chat).
+pub fn hear_message(clip: &Path) -> Result<String> {
+    let (whisper, model, _) = crate::engines::local_audio()
+        .context("Installe d’abord Whisper dans Réglages → Moteurs.")?;
+    let text = transcribe(clip, &whisper, &model, order_language())?;
+    let text = BRACKETS
+        .replace_all(&text, " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    ensure!(
+        !text.is_empty(),
+        "Je n’ai rien entendu. Réessaie un peu plus près du micro."
+    );
+    Ok(text)
 }
 
 /// Samples of a PCM 16-bit WAV, mixed to mono and brought to 16 kHz for Whisper.

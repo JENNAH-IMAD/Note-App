@@ -8,7 +8,6 @@ import 'package:appel_studio/meeting.dart';
 import 'package:appel_studio/recorder.dart';
 import 'package:appel_studio/store.dart';
 import 'package:appel_studio/theme.dart';
-import 'package:flutter/painting.dart' show debugDisableShadows;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

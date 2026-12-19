@@ -8,4 +8,5 @@ pub(crate) mod mobile;
 mod observer;
 mod planning;
 mod player;
+pub(crate) mod talk;
 mod tasks;

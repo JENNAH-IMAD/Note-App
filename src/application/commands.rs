@@ -87,6 +87,35 @@ impl Studio {
             "caption" => host::caption_action(h, param),
             "guide" => return self.act(&format!("page:{param}")),
             "memory-shortcut" => return self.act("page:memory"),
+            "chat" => self.pending_edit = Some("chat".into()),
+            "chat-send" => {
+                let text = self.talk.draft.clone();
+                self.talk_send(text, false)?;
+                self.pending_edit = Some("chat".into());
+            }
+            "chat-stop" => self.talk_stop(),
+            "chat-mic" => self.talk_mic()?,
+            "chat-new" => self.talk_clear(),
+            "chat-speak" => self.talk.speak = !self.talk.speak,
+            "chat-suggest" => {
+                let idea = crate::presentation::ui::chat::SUGGESTIONS
+                    .get(param.parse::<usize>()?)
+                    .context("Suggestion inconnue")?;
+                self.talk_send((*idea).into(), false)?;
+            }
+            "chat-copy" | "chat-say" => {
+                let turn = self
+                    .talk
+                    .turns
+                    .get(param.parse::<usize>()?)
+                    .context("Message introuvable")?;
+                if cmd == "chat-copy" {
+                    host::copy(h, &turn.text)?;
+                    self.notify("Réponse copiée", 1);
+                } else {
+                    crate::platform::voice::speak(&turn.text);
+                }
+            }
             "desk" => return self.workspace_command(param),
             "session" => return self.session_command(param),
             "all-open" => self.act("page:open")?,
@@ -273,6 +302,7 @@ impl Studio {
                     "edit" => Page::Edit,
                     "tasks" | "open" | "urgent" => Page::Tasks,
                     "memory" => Page::Memory,
+                    "chat" => Page::Chat,
                     "prefs" => Page::Settings,
                     "export" | "edit-export" => Page::Export,
                     _ => Page::Home,
@@ -284,6 +314,10 @@ impl Studio {
                 self.passages.clear();
                 if self.page == Page::Edit {
                     self.timeline()
+                }
+                if self.page == Page::Chat {
+                    self.scroll = i32::MAX / 2;
+                    self.pending_edit = Some("chat".into());
                 }
             }
             _ if self.busy => {

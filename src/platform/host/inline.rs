@@ -64,7 +64,11 @@ pub(super) unsafe fn changed(s: &mut Studio, wnd: HWND) {
     let text = String::from_utf16_lossy(&value[..n as usize]).replace("\r\n", "\n");
     FIELD.with_borrow_mut(|field| {
         let Some(e) = field else { return };
-        if e.id == "lookup" {
+        if e.id == "chat" {
+            if s.talk.draft != text {
+                s.talk.draft = text;
+            }
+        } else if e.id == "lookup" {
             // The in-memory title and transcript match updates at once. The SQLite
             // full-text query is deferred to the main timer, off the keystroke path.
             if text.trim().is_empty() {
@@ -108,6 +112,8 @@ pub(super) unsafe fn layout(s: &mut Studio, k: f32) {
     if let Some((id, doc, h)) = active {
         let valid = if id == "lookup" {
             s.page == Page::Search
+        } else if id == "chat" {
+            s.page == Page::Chat && s.talk.mic.is_none() && !s.talk.hearing
         } else {
             s.page == Page::Document && s.doc == doc
         };
@@ -147,6 +153,8 @@ pub(super) unsafe fn layout(s: &mut Studio, k: f32) {
     let [x, y, w, height] = hit.r;
     let (text, size, multi) = if id == "lookup" {
         (&s.search, 16, false)
+    } else if id == "chat" {
+        (&s.talk.draft, 16, false)
     } else if let Some(doc) = s.store.pages.get(s.doc) {
         if id == "session:body" {
             let Some(room) = doc.session.as_ref() else {
@@ -305,6 +313,10 @@ pub(super) unsafe fn key(msg: &MSG) -> bool {
     );
     with(|s| {
         finish(s);
+        if id == "chat" && key == VK_RETURN && !ctrl {
+            queue("chat-send".into());
+            return;
+        }
         if key == VK_ESCAPE || ctrl || id == "lookup" {
             return;
         }

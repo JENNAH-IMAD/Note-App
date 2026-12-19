@@ -333,6 +333,7 @@ impl Studio {
     }
     pub(crate) fn tick(&mut self) {
         self.alarms();
+        self.talk_tick();
         let mut changed = false;
         while let Ok(event) = self.rx.try_recv() {
             changed = true;
@@ -342,6 +343,7 @@ impl Studio {
                     self.status = "Capture ajoutée".into();
                 }
                 Event::Note(t) => self.status = t,
+                Event::Talk(e) => self.talk_event(e),
                 Event::Partial(t) => {
                     self.live.push_str(&t);
                     self.live.push('\n')
@@ -848,14 +850,13 @@ impl Studio {
                 }
                 None => self.voice_notify("Aucune réunion en cours", 3),
             },
+            // Free speech: the assistant answers aloud and may act or read the meetings.
             Dictation::Ask(question) => {
-                let followup =
-                    crate::platform::voice::is_followup(&question) && !self.answer.is_empty();
-                if let Err(error) = self.ask_workspace(question, followup, true) {
+                if let Err(error) = self.talk_send(question, true) {
                     self.voice_notify(error.to_string(), 2);
                     return Ok(());
                 }
-                self.voice_notify("Question entendue · je cherche dans tes réunions", 3);
+                self.notify("Je t’écoute · je réfléchis…", 3);
             }
         }
         Ok(())

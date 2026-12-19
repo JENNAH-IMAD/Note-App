@@ -26,7 +26,8 @@ android {
 
     defaultConfig {
         applicationId = "com.appelstudio.mobile"
-        minSdk = flutter.minSdkVersion
+        // Android 11: LiteRT-LM runs Gemma, the model of the assistant, from API 30.
+        minSdk = 30
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

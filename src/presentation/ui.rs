@@ -1,3 +1,4 @@
+pub(crate) mod chat;
 mod editor;
 mod exports;
 mod meeting;
@@ -851,11 +852,20 @@ impl Studio {
         if self.page == Page::Home && self.tab == 1 && self.m().media.is_some() && !self.busy {
             top = self.player_panel(c, left, top, size, end);
         }
+        // The message bar of the Assistant stays at the bottom, out of the scroll.
+        let composer = (self.page == Page::Chat).then_some(end - chat::COMPOSER);
+        let end = composer.unwrap_or(end);
         c.clip(top, end - 4);
         let mut y = top - self.scroll;
         if matches!(
             self.page,
-            Page::Settings | Page::Tasks | Page::Record | Page::Memory | Page::Export | Page::Edit
+            Page::Settings
+                | Page::Tasks
+                | Page::Record
+                | Page::Memory
+                | Page::Chat
+                | Page::Export
+                | Page::Edit
         ) && self.detail.is_none()
         {
             // Title and a quiet subtitle, as in the preview on the site.
@@ -883,6 +893,7 @@ impl Studio {
             Page::Settings => y = self.settings(c, x, y, size),
             Page::Tasks => y = self.tasks(c, x, y, size),
             Page::Memory => y = self.memory(c, x, y, size),
+            Page::Chat => y = self.chat(c, x, y, size),
             Page::Export => y = self.exports(c, x, y, size),
             Page::Edit => y = self.editor(c, x, y, size, top, end),
         }
@@ -905,6 +916,9 @@ impl Studio {
                 0xbcbcb8,
             )
         }
+        if let Some(bar) = composer {
+            self.chat_composer(c, x, bar, size);
+        }
     }
     /// One line under the page title: what the page holds, in numbers when it can.
     fn subtitle(&self) -> String {
@@ -925,6 +939,9 @@ impl Studio {
             }
             Page::Record => "Micro, son du PC et écran · tout reste sur ce PC".into(),
             Page::Memory => "Questions sur tes réunions · réponses avec leurs sources".into(),
+            Page::Chat => {
+                "Discute librement, à l’écrit ou à la voix · modèle local et gratuit".into()
+            }
             Page::Settings => "Apparence, langues, voix et moteurs de transcription".into(),
             Page::Export => "PDF, DOCX, JSON, ZIP et calendrier ICS".into(),
             Page::Edit => "Couper, corriger et exporter un enregistrement".into(),
