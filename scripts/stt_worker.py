@@ -8,7 +8,6 @@ from pathlib import Path
 
 ALIGNMENT_LANGUAGES = ("ar", "fr", "en")
 MODELS = {
-    "moulsot": ("atlasia/moulsot.v0.3", "8ae8d752ab4218c84e59a7b2ce69becb30cc6393"),
     "fihria": ("fihriaLab/fihrIA-ASR-1.7B", "2d32f2426891705769b512abc4481f68683cb39c"),
 }
 LANGUAGE_PREFIX = re.compile(r"^language\s+[A-Za-z]+\s*(?:<asr_text>)?\s*")
@@ -54,8 +53,6 @@ def qwen(engine, path):
     )
 
     def infer(audio):
-        if engine == "moulsot":
-            return model.transcribe(audio=(audio, 16000), language="Arabic")[0].text
         # fihrIA uses a custom tokenizer with different EOS IDs from upstream Qwen.
         prompt = ("<|im_start|>system\n<|im_end|>\n"
                   "<|im_start|>user\n<|audio_start|><|audio_pad|><|audio_end|><|im_end|>\n"

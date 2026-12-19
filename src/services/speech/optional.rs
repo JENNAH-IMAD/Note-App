@@ -6,18 +6,16 @@ use serde_json::json;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Engine {
     Whisper,
-    MoulSot,
     Fihria,
     WhisperX,
 }
 
 impl Engine {
-    pub const ALL: [Self; 4] = [Self::Whisper, Self::MoulSot, Self::Fihria, Self::WhisperX];
+    pub const ALL: [Self; 3] = [Self::Whisper, Self::Fihria, Self::WhisperX];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Whisper => "Whisper Large V3 · multilingue",
-            Self::MoulSot => "MoulSot v0.3 · darija et Mix Maroc",
             Self::Fihria => "fihrIA 1.7B · darija et Mix Maroc",
             Self::WhisperX => "WhisperX · alignement des passages",
         }
@@ -26,7 +24,6 @@ impl Engine {
     pub fn id(self) -> &'static str {
         match self {
             Self::Whisper => "whisper",
-            Self::MoulSot => "moulsot",
             Self::Fihria => "fihria",
             Self::WhisperX => "whisperx",
         }
@@ -62,8 +59,7 @@ impl Engine {
     }
 
     pub fn accepts(self, language: &str) -> bool {
-        !matches!(self, Self::MoulSot | Self::Fihria)
-            || matches!(language, "auto" | "ma" | "ary" | "ar")
+        self != Self::Fihria || matches!(language, "auto" | "ma" | "ary" | "ar")
     }
 }
 

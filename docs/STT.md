@@ -15,8 +15,7 @@ Whisper Large V3 reste le moteur du direct et des transcriptions lancées automa
 
 | Option | Usage |
 | --- | --- |
-| MoulSot v0.3 | Darija et Mix Maroc. Sous-titres par passage audio. |
-| fihrIA 1.7B | Seconde option spécialisée en darija. Sous-titres par passage audio. |
+| fihrIA 1.7B | Spécialisé en darija et Mix Maroc : garde les mots français en lettres latines. Sous-titres par passage audio. |
 | WhisperX | Transcription multilingue par Whisper Turbo, suivie d’un alignement lorsqu’un modèle local convient. Les passages restent lisibles si l’alignement est indisponible. Cette configuration ne sépare pas les voix d’une piste commune. |
 
 ### Installer les moteurs optionnels
@@ -24,14 +23,13 @@ Whisper Large V3 reste le moteur du direct et des transcriptions lancées automa
 Installe [uv](https://docs.astral.sh/uv/getting-started/installation/) puis ouvre PowerShell dans le dossier NoteAI. Exécute la commande correspondant au moteur souhaité.
 
 ```powershell
-.\scripts\install-stt.ps1 -Engine moulsot
 .\scripts\install-stt.ps1 -Engine fihria
 .\scripts\install-stt.ps1 -Engine whisperx
 ```
 
 Les téléchargements peuvent faire plusieurs gigaoctets. Qwen utilise PyTorch CUDA 12.8 par défaut. Ajoute `-Cpu` à la commande si tu veux installer son environnement CPU, qui peut être sensiblement plus lent. WhisperX utilise le CPU et précharge les modèles d’alignement arabe, français et anglais lorsqu’ils sont disponibles. Sa transcription peut fonctionner avec d’autres langues, avec horodatage au niveau des passages si l’alignement correspondant est absent.
 
-Le script installe les dépendances Python 3.12, précharge les poids et marque le moteur comme prêt. Les fichiers sont enregistrés dans `%LOCALAPPDATA%\AppelStudio\Moteurs\STT`. Si la mémoire vidéo est occupée, MoulSot et fihrIA passent sur le processeur. Les réunions ne sont pas envoyées pour inférence. Avant le premier usage, prépare FFmpeg depuis les réglages Windows si nécessaire.
+Le script installe les dépendances Python 3.12, précharge les poids et marque le moteur comme prêt. Les fichiers sont enregistrés dans `%LOCALAPPDATA%\AppelStudio\Moteurs\STT`. Si la mémoire vidéo est occupée, fihrIA passe sur le processeur. Les réunions ne sont pas envoyées pour inférence. Avant le premier usage, prépare FFmpeg depuis les réglages Windows si nécessaire.
 
 ### Essai comparatif sur ce PC
 
@@ -44,8 +42,8 @@ Extrait public de 3 secondes en darija mêlée de français (échantillon du mod
 | Whisper Large V3 | تليفون ديالي طاح وتهرس لي الإلكرون | 25 s |
 | WhisperX | تليفون ديالي تاحو تحرسلي لك خو (avec horodatage par mot) | 50 s |
 
-Un seul extrait ne mesure pas un taux d’erreur : c’est un contrôle que les moteurs fonctionnent et une indication. Seul fihrIA garde « l’écran » en lettres latines. Il est donc proposé en premier pour **Retranscrire** en darija ou Mix Maroc quand il est installé, puis MoulSot. Whisper reste le moteur du direct et des autres langues ; WhisperX sert aux horodatages par mot.
+Un seul extrait ne mesure pas un taux d’erreur : c’est un contrôle que les moteurs fonctionnent et une indication. Seul fihrIA garde « l’écran » en lettres latines. Il est donc proposé en premier pour **Retranscrire** en darija ou Mix Maroc quand il est installé. MoulSot, deux fois plus lent et qui écrit aussi les mots français en lettres arabes, a été retiré de NoteAI. Whisper reste le moteur du direct et des autres langues ; WhisperX sert aux horodatages par mot.
 
 ## Android et iPhone
 
-Dans **Transcription**, choisis un modèle et télécharge-le une fois. **Rapide** utilise Whisper Base, **Précis** utilise Whisper Small et **Turbo** utilise Whisper Large V3 Turbo quantifié (574 Mo). Essaie **Précis** pour la darija avant **Turbo** sur les téléphones avec peu de mémoire. Les modèles MoulSot, fihrIA et WhisperX de cette livraison s’exécutent sur Windows. Le téléphone utilise sa propre bibliothèque et transcrit localement avec le modèle Whisper choisi.
+Dans **Transcription**, choisis un modèle et télécharge-le une fois. **Rapide** utilise Whisper Base, **Précis** utilise Whisper Small et **Turbo** utilise Whisper Large V3 Turbo quantifié (574 Mo). Essaie **Précis** pour la darija avant **Turbo** sur les téléphones avec peu de mémoire. Les moteurs fihrIA et WhisperX de cette livraison s’exécutent sur Windows. Le téléphone utilise sa propre bibliothèque et transcrit localement avec le modèle Whisper choisi.

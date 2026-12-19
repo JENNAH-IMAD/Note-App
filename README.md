@@ -13,7 +13,7 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 ![Rust](https://img.shields.io/badge/Rust-Win32%20·%20GDI-000000?logo=rust&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-Android%20·%20iOS-02569B?logo=flutter&logoColor=white)
 ![Site](https://img.shields.io/badge/Site-Vite%20·%20React%2019-646CFF?logo=vite&logoColor=white)
-![Whisper](https://img.shields.io/badge/STT-Whisper%20·%20MoulSot%20·%20fihrIA-111111)
+![Whisper](https://img.shields.io/badge/STT-Whisper%20·%20fihrIA-111111)
 
 [Fonctionnalités](#fonctionnalités) · [Captures](#captures) · [Installer](#installer) · [Moteurs](#moteurs-de-transcription) · [Compiler](#compiler-depuis-les-sources) · [Guide complet](docs/GUIDE.md)
 
@@ -30,7 +30,7 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 ## Pourquoi NoteAI
 
 - **Tout reste sur l’appareil.** La capture, la transcription, les comptes rendus et la recherche tournent en local. Aucun compte, aucun abonnement, aucun envoi vers un serveur.
-- **Pensé pour le Maroc.** Darija, français, anglais et arabe, même mélangés dans une phrase. Des moteurs spécialisés en darija ([MoulSot](https://huggingface.co/atlasia/moulsot.v0.3), [fihrIA](https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B)) complètent Whisper sur le PC.
+- **Pensé pour le Maroc.** Darija, français, anglais et arabe, même mélangés dans une phrase. Le moteur spécialisé en darija [fihrIA](https://huggingface.co/fihriaLab/fihrIA-ASR-1.7B) complète Whisper sur le PC.
 - **Piloté à la voix.** « NoteAI, lance une réunion avec l’écran », « note : rappeler Sara », « tâche : envoyer le devis demain ».
 - **Un assistant comme un chat.** Pose n’importe quelle question, à l’écrit ou à la voix, en français, anglais, arabe ou darija. Il répond, lit à voix haute, et peut lancer une réunion, ajouter une tâche ou une note. Le modèle tourne sur l’appareil : gratuit, sans compte, hors ligne.
 - **Des réunions aux actions.** Points clés, décisions, tâches avec responsable et échéance, rappels Windows.
@@ -44,7 +44,7 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 | Enregistrer le son du PC, en piste séparée | ✓ | — |
 | Enregistrer l’écran | ✓ | Android uniquement |
 | Transcription locale Whisper | Large V3 | Base, Small ou Large V3 Turbo |
-| Moteurs darija MoulSot et fihrIA, horodatage WhisperX | ✓ optionnels | — |
+| Moteur darija fihrIA, horodatage WhisperX | ✓ optionnels | — |
 | Transcription en direct pendant la réunion | ✓ | — |
 | Points clés et tâches extraits de la transcription | ✓ | ✓ |
 | Compte rendu rédigé par une IA locale (Ollama) | ✓ | — |
@@ -128,11 +128,10 @@ La voix sert aussi à dicter : « note : rappeler Sara », « tâche : envoyer l
 |---|---|---|
 | Whisper Large V3 (whisper.cpp) | Windows | Direct et transcription finale, 99 langues |
 | fihrIA ASR 1.7B | Windows, optionnel | Retranscription darija et Mix Maroc, proposé en premier |
-| MoulSot v0.3 | Windows, optionnel | Retranscription darija et Mix Maroc |
 | WhisperX | Windows, optionnel | Horodatage mot par mot |
 | Whisper Base, Small, Large V3 Turbo | Android et iPhone | Transcription sur le téléphone |
 
-Les moteurs optionnels s’installent avec `scripts\install-stt.ps1 -Engine fihria` (ou `moulsot`, `whisperx`). Un essai comparatif sur un extrait en darija figure dans [docs/STT.md](docs/STT.md).
+Les moteurs optionnels s’installent avec `scripts\install-stt.ps1 -Engine fihria` (ou `whisperx`). Un essai comparatif sur un extrait en darija figure dans [docs/STT.md](docs/STT.md).
 
 ## Architecture
 

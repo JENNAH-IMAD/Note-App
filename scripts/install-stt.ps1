@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('moulsot', 'fihria', 'whisperx')]
+    [ValidateSet('fihria', 'whisperx')]
     [string]$Engine,
     [switch]$Cpu
 )

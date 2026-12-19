@@ -9,7 +9,6 @@ const ease = [0.2, 0.8, 0.2, 1] as const;
 const ENGINES = [
   { name: 'fihrIA ASR 1.7B', where: 'Windows · optionnel', role: 'Retranscription darija et Mix Maroc', out: 'تلفون ديالي طاح وتهرس ليه l’écran', s: 19, best: true },
   { name: 'Whisper Large V3', where: 'Windows · par défaut', role: 'Direct et 99 langues', out: 'تليفون ديالي طاح وتهرس لي الإلكرون', s: 25 },
-  { name: 'MoulSot v0.3', where: 'Windows · optionnel', role: 'Retranscription darija', out: 'تيليفون ديالي طاح وتهرس ليه ليكرون', s: 42 },
   { name: 'WhisperX', where: 'Windows · optionnel', role: 'Horodatage mot par mot', out: 'تليفون ديالي تاحو تحرسلي لك خو', s: 50 },
 ];
 
@@ -51,7 +50,7 @@ export function Engines() {
 const FAQ = [
   ['Mes réunions sont-elles envoyées sur Internet ?', 'Non. La capture, la transcription, les comptes rendus et la recherche tournent sur l’appareil. Internet sert uniquement à télécharger les modèles, une seule fois.'],
   ['Le téléphone et le PC sont-ils synchronisés ?', 'Non, et c’est voulu. Chaque appareil garde sa propre bibliothèque et transcrit seul. Aucune donnée ne passe de l’un à l’autre.'],
-  ['Quelles langues sont comprises ?', '99 langues avec Whisper, y compris les conversations qui mélangent darija, français et anglais (mode Mix Maroc). Sur le PC, fihrIA et MoulSot améliorent la darija.'],
+  ['Quelles langues sont comprises ?', '99 langues avec Whisper, y compris les conversations qui mélangent darija, français et anglais (mode Mix Maroc). Sur le PC, fihrIA améliore la darija, écrite en lettres latines (3, 7, 9) avec les mots français en français.'],
   ['De quoi a besoin le PC ?', 'Windows 10 ou 11 en 64 bits et environ 20 Go pour les modèles. Une carte graphique NVIDIA accélère les moteurs darija ; sans elle, le processeur prend le relais, plus lentement.'],
   ['Est-ce gratuit ?', 'Oui. Pas de compte, pas d’abonnement, pas de clé API.'],
   ['Et sur iPhone ?', 'L’application se compile avec Xcode sur un Mac (iOS 15.6 ou plus récent). Elle n’est pas encore sur l’App Store, et iOS ne permet pas d’enregistrer l’écran depuis l’app.'],
