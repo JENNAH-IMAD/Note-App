@@ -68,6 +68,8 @@ pub struct Meeting {
 pub struct Prefs {
     pub lang: String,
     pub speech: String,
+    /// Darija of the transcript in "latin" letters (3, 7, 9, French words in French) or "arabic".
+    pub darija_script: String,
     pub glossary: String,
     pub owner: String,
     pub context: String,
@@ -99,6 +101,7 @@ impl Default for Prefs {
         Self {
             lang: "ary".into(),
             speech: "auto".into(),
+            darija_script: "latin".into(),
             glossary: String::new(),
             owner: String::new(),
             context: String::new(),

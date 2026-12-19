@@ -184,7 +184,7 @@ fn decode_response(raw: &[u8]) -> Result<String> {
     Ok(text.to_owned())
 }
 
-fn complete<T: DeserializeOwned>(
+pub(crate) fn complete<T: DeserializeOwned>(
     system: &str,
     input: Value,
     format: Value,

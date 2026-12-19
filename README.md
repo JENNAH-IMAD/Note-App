@@ -93,7 +93,7 @@ L’installateur et l’APK sont produits par les scripts du dépôt (voir [Comp
 
 1. Ouvre NoteAI. Un exemple fictif présente les pages.
 2. Choisis **Préparer les modèles** dans l’Accueil ou les Réglages : Whisper Large V3, FFmpeg et Ollama avec Qwen3 8B. Internet n’est utile que pour ce téléchargement.
-3. Dans **Réglages → Transcription audio**, choisis **Mix Maroc** pour la darija mêlée de français, ou **Auto** pour les autres langues.
+3. Dans **Réglages → Transcription audio**, choisis **Mix Maroc** pour la darija mêlée de français, ou **Auto** pour les autres langues. Par défaut, la darija est écrite en **lettres latines**, comme on la tape au téléphone (« wach ghadi tji l la réunion? », 3, 7, 9), et les mots français restent en français dans la même phrase. **Écriture de la darija → Lettres arabes** garde l’écriture arabe.
 4. Préviens les participants, puis clique sur **Enregistrer**, ou dis « NoteAI, lance une réunion ».
 5. Ouvre **Assistant IA** dans le menu pour discuter librement avec le modèle local, au clavier ou avec le micro.
 

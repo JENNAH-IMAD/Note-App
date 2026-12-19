@@ -76,6 +76,7 @@ impl Studio {
                 | "rename"
                 | "lang"
                 | "speech"
+                | "script"
                 | "mode"
                 | "theme"
                 | "restore"
@@ -658,6 +659,15 @@ self.tab=0; self.scroll=0;
                 .into();
             }
             "speech" => self.store.prefs.speech = param.into(),
+            "script" if matches!(param, "latin" | "arabic") => {
+                self.store.prefs.darija_script = param.into();
+                self.status = if param == "latin" {
+                    "Darija en lettres latines · les mots français restent en français."
+                } else {
+                    "Darija en lettres arabes."
+                }
+                .into();
+            }
             "speech-language" => {
                 let common = &speech::LANGUAGES[..21];
                 let mut choices: Vec<_> = common.iter().map(|(_, label)| *label).collect();

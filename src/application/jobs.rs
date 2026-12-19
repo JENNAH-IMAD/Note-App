@@ -126,6 +126,20 @@ impl Studio {
                 };
                 match result {
                     Ok(mut parts) => {
+                        // Darija in Latin letters: rules at once, then the local model.
+                        if crate::services::arabizi::applies(&p.speech, &p.darija_script) {
+                            let lines: Vec<String> = parts.iter().map(|v| v.text.clone()).collect();
+                            if engines::available().1 {
+                                let _ = engines::ensure_ollama(&mut |_| {}, &c);
+                            }
+                            let latin =
+                                crate::services::arabizi::rewrite(&lines, &c, &mut |i, n| {
+                                    note(&tx, &format!("Darija en lettres latines · {i} / {n}"))
+                                });
+                            for (part, text) in parts.iter_mut().zip(latin) {
+                                part.text = text;
+                            }
+                        }
                         for part in &mut parts {
                             part.speaker.clone_from(&speaker);
                         }
@@ -416,6 +430,13 @@ impl Studio {
                             &p.glossary,
                             &ctrl.stop,
                         );
+                        let preview = preview.map(|s| {
+                            if crate::services::arabizi::applies(&p.speech, &p.darija_script) {
+                                crate::services::arabizi::latin(&s)
+                            } else {
+                                s
+                            }
+                        });
                         if preview.is_err() && !ctrl.stop.load(Relaxed) {
                             note(&tx,"Aperçu indisponible · l’audio sera repris à la transcription finale");
                         }

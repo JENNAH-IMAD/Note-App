@@ -6,6 +6,7 @@ Dans les réglages de transcription, choisis **Automatique** pour laisser Whispe
 
 - **Arabe** utilise le mode arabe de Whisper. **Darija marocaine** ajoute un contexte marocain. **Mix Maroc** utilise la détection automatique avec un contexte marocain. Sur Windows, Mix Maroc utilise des intervalles plus courts.
 - Utilise **Mix Maroc** pour des échanges qui passent de la darija au français ou à l’anglais. Sur mobile, le modèle peut privilégier la langue dominante du fichier. La précision varie selon le dialecte, l’accent et le niveau sonore.
+- **Écriture de la darija** (Windows, Mix Maroc et Darija) : en **lettres latines** par défaut. Whisper et les moteurs darija écrivent en lettres arabes, y compris les mots français ; NoteAI réécrit ensuite chaque ligne : la darija en Arabizi (3 pour ع, 7 pour ح, 9 pour ق, kh, gh, ch), les mots français dans leur orthographe française, l’anglais en anglais. Le direct utilise un dictionnaire de mots fréquents et des règles ; la transcription finale passe en plus par le modèle local Qwen3 (environ une seconde par groupe de 30 lignes), qui ne traduit ni ne résume. Si le modèle est absent ou que sa réponse perd une ligne, les règles sont gardées.
 - La langue de transcription est indépendante de celle du brief et des commandes de l’assistant. Les commandes de l’assistant restent prévues pour le français, l’anglais, l’arabe et la darija.
 
 ## Windows

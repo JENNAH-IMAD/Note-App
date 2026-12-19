@@ -60,6 +60,12 @@ impl Studio {
                 ],
             ),
             (
+                "Écriture de la darija  ·  Mix Maroc et Darija : 3, 7, 9 et mots français en français",
+                "script",
+                &p.darija_script,
+                vec![("latin", "Lettres latines"), ("arabic", "Lettres arabes")],
+            ),
+            (
                 "Analyse  ·  Précision revérifie les passages sans texte après l’arrêt",
                 "mode",
                 &p.mode,
