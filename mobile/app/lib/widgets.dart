@@ -43,23 +43,42 @@ class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100);
+    // NoteAI: a black square lit from the top left, two brackets around three
+    // rising voice levels (same geometry as src/brand.rs and docs/images/logo.png).
+    const square = Rect.fromLTWH(1, 1, 98, 98);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(1, 1, 98, 98), const Radius.circular(24)),
-      Paint()..color = const Color(0xFF0B0B0D),
+      RRect.fromRectAndRadius(square, const Radius.circular(26)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF262626), Color(0xFF0E0E0E)],
+        ).createShader(square),
     );
-    // NoteAI: two brackets around three rising voice levels (same geometry as src/brand.rs).
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(1.6, 1.6, 96.8, 96.8), const Radius.circular(25.4)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x8CFFFFFF), Color(0x00FFFFFF)],
+          stops: [0, 0.45],
+        ).createShader(square),
+    );
     final ink = Paint()
       ..color = Colors.white
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..strokeWidth = 6.8;
-    canvas.drawPath(Path()..moveTo(34, 31)..lineTo(18.5, 50)..lineTo(34, 69), ink);
-    canvas.drawPath(Path()..moveTo(66, 31)..lineTo(81.5, 50)..lineTo(66, 69), ink);
-    ink.strokeWidth = 5.8;
-    canvas.drawLine(const Offset(36.6, 55), const Offset(39.6, 49), ink);
-    canvas.drawLine(const Offset(44.4, 58.6), const Offset(49, 44.2), ink);
-    canvas.drawLine(const Offset(54.4, 58.6), const Offset(59.6, 36.4), ink);
+    canvas.drawPath(Path()..moveTo(34, 32.1)..lineTo(19.2, 49.2)..lineTo(34, 66.3), ink);
+    canvas.drawPath(Path()..moveTo(66.2, 32.1)..lineTo(81, 49.2)..lineTo(66.2, 66.3), ink);
+    ink.strokeWidth = 6;
+    canvas.drawLine(const Offset(36.9, 53.8), const Offset(38.7, 48.7), ink);
+    canvas.drawLine(const Offset(45, 57.4), const Offset(48.6, 45.2), ink);
+    canvas.drawLine(const Offset(54.5, 57.9), const Offset(59.4, 36.8), ink);
   }
 
   @override

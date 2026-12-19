@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { SVGProps } from 'react';
 
 const paths: Record<string, string> = {
@@ -40,13 +41,26 @@ export function Icon({ name, ...rest }: { name: string } & SVGProps<SVGSVGElemen
   );
 }
 
-/** The NoteAI mark: two brackets around three rising voice levels (src/brand.rs). */
+/** The NoteAI mark: two brackets around three rising voice levels, on a black
+ * square lit from the top left (src/brand.rs, docs/images/logo.png). */
 export function Mark({ size = 30 }: { size?: number }) {
+  const id = useId().replace(/:/g, '');
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
-      <rect x="1" y="1" width="98" height="98" rx="24" fill="#0b0b0d" />
-      <path d="M34 31 18.5 50 34 69M66 31 81.5 50 66 69" fill="none" stroke="#fff" strokeWidth="6.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M36.6 55 39.6 49M44.4 58.6 49 44.2M54.4 58.6 59.6 36.4" fill="none" stroke="#fff" strokeWidth="5.8" strokeLinecap="round" />
+      <defs>
+        <linearGradient id={id + 'f'} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#262626" />
+          <stop offset="1" stopColor="#0e0e0e" />
+        </linearGradient>
+        <linearGradient id={id + 'r'} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity=".55" />
+          <stop offset=".45" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect x="1" y="1" width="98" height="98" rx="26" fill={`url(#${id}f)`} />
+      <rect x="1.6" y="1.6" width="96.8" height="96.8" rx="25.4" fill="none" stroke={`url(#${id}r)`} strokeWidth="1.2" />
+      <path d="M34 32.1 19.2 49.2 34 66.3M66.2 32.1 81 49.2 66.2 66.3" fill="none" stroke="#fff" strokeWidth="6.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M36.9 53.8 38.7 48.7M45 57.4 48.6 45.2M54.5 57.9 59.4 36.8" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
     </svg>
   );
 }

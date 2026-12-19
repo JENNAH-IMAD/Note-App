@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" alt="" width="72" height="72" />
+<img src="docs/images/logo.png" alt="Logo NoteAI" width="96" height="96" />
 
 # NoteAI
 

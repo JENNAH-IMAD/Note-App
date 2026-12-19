@@ -1,19 +1,26 @@
 //! The NoteAI mark, shared by the Windows resource and both windows: two code
-//! brackets around three rising voice levels, white on a black rounded square.
+//! brackets around three rising voice levels, white on a black rounded square
+//! lit from the top left. Measured on the reference artwork (1254 px, square
+//! from 57 to 1194): one unit is 11.6 px.
 //! The same 100-unit geometry is drawn by the phone (widgets.dart) and the site (icons.tsx).
 
 /// Stroke radius of the brackets, then of the voice levels.
 pub const STROKE: f32 = 3.4;
-pub const LEVEL: f32 = 2.9;
+pub const LEVEL: f32 = 3.0;
+/// Corner radius of the square, 98 units wide.
+pub const CORNER: f32 = 26.0;
 /// The brackets: three points each.
-pub const LEFT: [(f32, f32); 3] = [(34.0, 31.0), (18.5, 50.0), (34.0, 69.0)];
-pub const RIGHT: [(f32, f32); 3] = [(66.0, 31.0), (81.5, 50.0), (66.0, 69.0)];
+pub const LEFT: [(f32, f32); 3] = [(34.0, 32.1), (19.2, 49.2), (34.0, 66.3)];
+pub const RIGHT: [(f32, f32); 3] = [(66.2, 32.1), (81.0, 49.2), (66.2, 66.3)];
 /// The three voice levels, bottom to top, slanted like a forward slash.
 pub const LEVELS: [[(f32, f32); 2]; 3] = [
-    [(36.6, 55.0), (39.6, 49.0)],
-    [(44.4, 58.6), (49.0, 44.2)],
-    [(54.4, 58.6), (59.6, 36.4)],
+    [(36.9, 53.8), (38.7, 48.7)],
+    [(45.0, 57.4), (48.6, 45.2)],
+    [(54.5, 57.9), (59.4, 36.8)],
 ];
+/// The square: lighter at the top, almost black at the bottom.
+pub const TOP: u8 = 0x26;
+pub const BOTTOM: u8 = 0x0e;
 
 fn segment(x: f32, y: f32, a: (f32, f32), b: (f32, f32)) -> f32 {
     let (u, v) = (b.0 - a.0, b.1 - a.1);
@@ -32,10 +39,12 @@ pub fn pixel(x: u32, y: u32, size: u32) -> [u8; 4] {
     let py = (y as f32 + 0.5) / scale;
     let coverage = |distance: f32| (0.5 - distance * scale).clamp(0.0, 1.0);
 
-    // Rounded square, 98 units wide, corner radius 24.
-    let dx = ((px - 50.0).abs() - 25.0).max(0.0);
-    let dy = ((py - 50.0).abs() - 25.0).max(0.0);
-    let alpha = coverage(dx.hypot(dy) - 24.0);
+    // Rounded square, 98 units wide.
+    let half = 49.0 - CORNER;
+    let dx = ((px - 50.0).abs() - half).max(0.0);
+    let dy = ((py - 50.0).abs() - half).max(0.0);
+    let edge = dx.hypot(dy) - CORNER;
+    let alpha = coverage(edge);
 
     // Small shells get slightly bolder lines, so the bars do not vanish.
     let bold = 0.75 / scale;
@@ -48,16 +57,25 @@ pub fn pixel(x: u32, y: u32, size: u32) -> [u8; 4] {
         d = d.min(segment(px, py, a, b) - LEVEL.max(bold));
     }
     let ink = coverage(d);
-    let tint = |base: u8| (base as f32 + (255 - base) as f32 * ink).round() as u8;
+    // Vertical light, and a thin highlight on the rim, strongest at the top left.
+    let shade = |t: f32| BOTTOM as f32 + (TOP as f32 - BOTTOM as f32) * t;
+    let mut base = shade(1.0 - ((py - 1.0) / 98.0).clamp(0.0, 1.0));
+    if size >= 48 {
+        let rim = (1.0 + edge / 1.2).clamp(0.0, 1.0);
+        let light = (1.0 - (px + py - 2.0) / 120.0).clamp(0.0, 1.0);
+        base += (150.0 - base) * rim * light * 0.8;
+    }
+    let tint = |c: f32| (c + (255.0 - c) * ink).round() as u8;
+    let blue = base + 1.0;
     [
-        tint(0x0b),
-        tint(0x0b),
-        tint(0x0d),
+        tint(base),
+        tint(base),
+        tint(blue),
         (255.0 * alpha).round() as u8,
     ]
 }
 
-/// Writes the phone icons and a large proof: `cargo test brand_icons -- --ignored`.
+/// Writes a large proof of the vector mark: `cargo test brand_icons -- --ignored`.
 #[cfg(test)]
 mod icons {
     fn write(path: &std::path::Path, size: u32, opaque: bool) {
@@ -68,7 +86,7 @@ mod icons {
                 if opaque {
                     // iOS icons have no transparency: the system rounds the corners itself.
                     let a = p[3] as f32 / 255.0;
-                    for (c, bg) in [0x0b, 0x0b, 0x0d].into_iter().enumerate() {
+                    for (c, bg) in [super::BOTTOM; 3].into_iter().enumerate() {
                         p[c] = (p[c] as f32 * a + bg as f32 * (1.0 - a)).round() as u8;
                     }
                     p[3] = 255;
@@ -89,34 +107,6 @@ mod icons {
     fn brand_icons() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         write(&root.join("target/brand/mark-512.png"), 512, false);
-        let android = root.join("mobile/app/android/app/src/main/res");
-        for (dir, size) in [
-            ("mdpi", 48),
-            ("hdpi", 72),
-            ("xhdpi", 96),
-            ("xxhdpi", 144),
-            ("xxxhdpi", 192),
-        ] {
-            write(
-                &android.join(format!("mipmap-{dir}/ic_launcher.png")),
-                size,
-                false,
-            );
-        }
-        let ios = root.join("mobile/app/ios/Runner/Assets.xcassets/AppIcon.appiconset");
-        for entry in std::fs::read_dir(&ios).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_string_lossy().to_string();
-            let Some(spec) = name
-                .strip_prefix("Icon-App-")
-                .and_then(|s| s.strip_suffix(".png"))
-            else {
-                continue;
-            };
-            let (side, scale) = spec.split_once('@').unwrap();
-            let side: f32 = side.split('x').next().unwrap().parse().unwrap();
-            let scale: f32 = scale.trim_end_matches('x').parse().unwrap();
-            write(&path, (side * scale).round() as u32, true);
-        }
+        // The phone icons come from the artwork itself: scripts/icons.ps1.
     }
 }

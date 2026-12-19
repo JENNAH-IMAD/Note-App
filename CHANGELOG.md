@@ -2,6 +2,7 @@
 
 ## 1.2.1 · NoteAI et Assistant IA du 19 décembre 2026
 
+- Logo final : icônes Android et iPhone tirées de l’illustration de référence (docs/images/logo.png, texture et relief) par scripts/icons.ps1 ; tracé vectoriel mesuré sur elle (coins plus ronds, barres plus épaisses, carré noir en dégradé avec reflet en haut à gauche) pour l’icône Windows, les fenêtres, l’app, le site et le favicon.
 - MoulSot retiré : plus lent que fihrIA et Whisper sur la darija, il écrivait aussi les mots français en lettres arabes. fihrIA reste le moteur darija proposé en premier pour Retranscrire.
 - Darija en lettres latines (réglage « Écriture de la darija », activé par défaut pour Mix Maroc et Darija) : « واش غادي تجي للريونيون؟ » devient « wach ghadi tji l la réunion? ». Dans une phrase mélangée, la darija passe en Arabizi (3, 7, 9, kh, gh, ch) et les mots français retrouvent leur orthographe française. Le direct utilise un dictionnaire et des règles, instantanés ; la transcription finale est réécrite par le modèle local Qwen3, ligne par ligne, sans traduire ni résumer, avec retour aux règles si sa réponse ne garde pas chaque ligne.
 - Nouveau nom, **NoteAI**, et nouveau logo : deux chevrons autour de trois niveaux de voix inclinés, blanc sur un carré noir arrondi. Le même tracé vectoriel sert à l’icône Windows, aux fenêtres, aux icônes Android et iPhone, au site et au README.
