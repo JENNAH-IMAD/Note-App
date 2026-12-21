@@ -23,7 +23,6 @@ const paths: Record<string, string> = {
   note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h4',
   menu: 'M4 7h16M4 12h16M4 17h16',
   sound: 'M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
-  mute: 'M4 9h4l5-4v14l-5-4H4zM16.5 9.5l5 5M21.5 9.5l-5 5',
   chev: 'M9 6l6 6-6 6',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   close: 'M6 6l12 12M18 6L6 18',

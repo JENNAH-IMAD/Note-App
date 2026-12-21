@@ -137,7 +137,7 @@ Un même pack de 22 sons sert sur le PC, le téléphone et le site : des sons nu
 | Notification, rappel | Carillon de deux notes ; le rappel joue trois notes, deux fois |
 | Alerte, erreur | Deux impulsions de synthé ; une chute grave et courte |
 
-Les sons des touches restent discrets ; les alertes s’entendent de loin. Pendant une capture, les commandes (pause, micro, repère, capture d’écran) ont leur son ; il peut s’entendre dans l’enregistrement, et **Sons pendant la capture** le coupe. Les fichiers sont générés par `node scripts/sounds.mjs` (48 kHz, sans échantillon externe), y compris l’intro du site, qui joue à l’ouverture de la page (ou au premier toucher si le navigateur bloque le son) ; le bouton son de la barre la coupe.
+Les sons des touches restent discrets ; les alertes s’entendent de loin. Pendant une capture, les commandes (pause, micro, repère, capture d’écran) ont leur son ; il peut s’entendre dans l’enregistrement, et **Sons pendant la capture** le coupe. Les fichiers sont générés par `node scripts/sounds.mjs` (48 kHz, sans échantillon externe), y compris l’intro du site, qui joue à l’ouverture de la page, ou au premier toucher si le navigateur bloque le son. Les sons du site sont toujours actifs.
 
 ## Captures
 

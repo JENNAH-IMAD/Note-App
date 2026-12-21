@@ -58,7 +58,7 @@ export function Island() {
   const wide = scene === 'heard' || scene === 'rec';
   return (
     <div className="island-wrap">
-      <motion.button type="button" className="island" aria-label="Écouter l’intro NoteAI" data-sound-custom onClick={() => playIntro(true)}
+      <motion.button type="button" className="island" aria-label="Écouter l’intro NoteAI" data-sound-custom onClick={() => playIntro()}
         layout transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         style={{ borderRadius: 999 }} data-wide={wide}>
         <AnimatePresence mode="popLayout" initial={false}>
