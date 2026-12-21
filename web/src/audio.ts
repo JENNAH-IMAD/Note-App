@@ -14,13 +14,21 @@
 // engagement after several visits, or a site permission the visitor gave). No
 // page can get round that. So the intro is tried as the page opens, and if it is
 // refused it starts on the first touch, click or key anywhere on the page.
+// Scrolling does not count: browsers never unlock sound on a scroll.
+//
+// On a touch screen the finger going down is not yet an "activation" for the
+// browser; only the finger lifting is. Creating the audio context too early
+// leaves it muted, so the intro waits until navigator.userActivation says yes.
 
 let ctx: AudioContext | undefined;
 let out: GainNode | undefined;
+const bytes = new Map<string, Promise<ArrayBuffer | undefined>>();
 const buffers = new Map<string, Promise<AudioBuffer | undefined>>();
 // Two voices: a tap cuts the previous tap, never the intro.
 const voices: Record<'cue' | 'intro', AudioBufferSourceNode | undefined> = { cue: undefined, intro: undefined };
 let introDone = false;
+let introAt = 0;
+let probe: HTMLAudioElement | undefined;
 let quietClick = false;
 
 /** Created on a click (browsers allow audio only after one). */
@@ -34,11 +42,22 @@ function context() {
   return ctx;
 }
 
-/** Fetched and decoded once, then reused: taps sound instantly. */
+/** Downloaded early (no audio context needed), so the first touch plays at once. */
+function fetchBytes(url: string) {
+  let b = bytes.get(url);
+  if (!b) {
+    b = fetch(url).then((r) => r.arrayBuffer()).catch(() => undefined);
+    bytes.set(url, b);
+  }
+  return b;
+}
+
+/** Decoded once, then reused: taps sound instantly. */
 function load(url: string) {
   let b = buffers.get(url);
   if (!b) {
-    b = fetch(url).then((r) => r.arrayBuffer()).then((data) => context().decodeAudioData(data)).catch(() => undefined);
+    // A copy: decodeAudioData takes the buffer it is given.
+    b = fetchBytes(url).then((data) => (data ? context().decodeAudioData(data.slice(0)) : undefined)).catch(() => undefined);
     buffers.set(url, b);
   }
   return b;
@@ -65,26 +84,43 @@ export function playCue(name: string) {
   void play(cueUrl(name), name === '01-bouton' ? 0.7 : 0.9, 'cue');
 }
 
-/** Replays the intro (the island in the hero). */
-export function playIntro() {
+function intro() {
   introDone = true;
+  introAt = performance.now();
+  probe?.pause();
   void play(INTRO, 0.9, 'intro');
 }
 
-const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const;
+/** Replays the intro (the island in the hero); not when it has just started. */
+export function playIntro() {
+  if (performance.now() - introAt > 1500) intro();
+}
+
+// Every event that can carry a user activation. Which one does depends on the
+// device (mouse: pointerdown; finger: pointerup / touchend; keyboard: keydown).
+const GESTURES = ['pointerdown', 'mousedown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+
+/** True when the browser allows sound now (older browsers: assume yes on these events). */
+const activated = () => !('userActivation' in navigator) || navigator.userActivation.isActive;
 
 /** The intro as the page opens, or at the first touch if the browser refuses. */
 export function startIntro() {
   if (introDone) return;
   introDone = true;
-  const first = () => {
+  void fetchBytes(INTRO);
+  const first = (event: Event) => {
+    if (!activated()) return; // finger still down: wait for it to lift
     GESTURES.forEach((g) => removeEventListener(g, first, true));
-    quietClick = true; // the click that starts the intro does not also tick
-    void play(INTRO, 0.9, 'intro');
+    if (introAt) return; // the island already started it
+    quietClick = event.type !== 'keydown' && event.type !== 'click'; // no tick over the intro
+    intro();
   };
-  const probe = new Audio(INTRO);
+  probe = new Audio(INTRO);
   probe.volume = 0.9;
-  probe.play().catch(() => GESTURES.forEach((g) => addEventListener(g, first, { capture: true, passive: true })));
+  probe.play().then(
+    () => { introAt = performance.now(); },
+    () => GESTURES.forEach((g) => addEventListener(g, first, { capture: true, passive: true })),
+  );
 }
 
 /** A soft tick on every button and link. */
