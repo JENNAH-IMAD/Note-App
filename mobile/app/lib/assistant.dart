@@ -95,6 +95,14 @@ class Assistant extends ChangeNotifier {
     final rec = Recorder.instance;
     final store = Store.instance;
     switch (understand(text)) {
+      // « lance » during a pause: the meeting goes on.
+      case StartMeeting() when rec.running && rec.paused:
+        await _control('resume', lang, context);
+      // « enregistre la réunion » with nothing running: one starts, as on the PC.
+      case Control(what: 'save') when !rec.running && count == 0:
+        await reply(_t(lang, 'Réunion vocale dans 3 secondes. Dis « annule » pour l’arrêter.', 'Voice meeting in 3 seconds. Say “cancel” to stop it.',
+            'اجتماع صوتي من دابا 3 ثواني. قول « لغي » باش توقفو.'), lang);
+        _startIn(false, null);
       case StartMeeting(:final screen, :final title):
         if (rec.running || count > 0) {
           await reply(_t(lang, 'Une réunion est déjà en cours.', 'A meeting is already running.', 'كاين اجتماع خدام دابا.'), lang);

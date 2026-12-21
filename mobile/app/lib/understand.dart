@@ -80,6 +80,8 @@ String replyLanguage(String text) {
 
 const _wake = [
   'noteai', 'note ai', 'note ia', 'note a i', 'note i a', 'hey note ai', 'ok note ai', 'dis note ai',
+  // What Whisper often writes for « Note AI ».
+  'notre ai', 'notre ia', 'notre a i',
   'نوت اي اي', 'نوت ايه اي', 'نوت ai',
   // The old name still works.
   'appel studio', 'apple studio', 'appelle studio', 'appeul studio', 'hey apple studio', 'ok appel studio',
@@ -101,14 +103,32 @@ String withoutWake(String text) {
 bool _hit(List<String> words, List<String> list) => words.any((w) => list.any((k) =>
     k.endsWith('*') ? w.startsWith(k.substring(0, k.length - 1)) : w == k));
 
-const _cancel = ['الغ', 'الغي', 'الغاء', 'لغي*', 'احذف*', 'حذف*', 'امسح*', 'مسح*', 'حيد*', 'annul*', 'supprim*', 'effac*', 'cancel*', 'discard*', 'delete*', 'lghi*', 'l8i*', 'mse7*', 'msah*', '7ayed*', 'hayed*'];
-const _pause = ['موقت*', 'شوي*', 'تسن*', 'بوز', 'pause*', 'chwi*', 'chouia', 'chouiya', 'tsen*'];
-const _resume = ['تابع*', 'استانف*', 'كمل*', 'زيد', 'واصل*', 'repren*', 'repris', 'continu*', 'resum*', 'kemm*', 'kamm*', 'kmel*', 'zid'];
+const _cancel = [
+  'الغ', 'الغي', 'الغاء', 'لغي*', 'احذف*', 'حذف*', 'امسح*', 'مسح*', 'حيد*', 'annul*', 'supprim*', 'effac*', 'jett*', 'poubelle', 'detrui*',
+  'cancel*', 'discard*', 'delete*', 'trash*', 'throw', 'lghi*', 'l8i*', 'mse7*', 'msah*', '7ayed*', 'hayed*',
+];
+// Darija « wagaf », « وقف » : a pause, as people say it.
+const _pause = [
+  'موقت*', 'شوي*', 'تسن*', 'بوز', 'وقف*', 'pause*', 'pose', 'poser', 'suspend*', 'hold', 'chwi*', 'chouia', 'chouiya', 'tsen*',
+  'wqef*', 'wqf', 'wag*', 'weg*', 'wa9*', 'w9ef*',
+];
+const _resume = [
+  'تابع*', 'استانف*', 'كمل*', 'زيد', 'واصل*', 'repren*', 'repris', 'continu*', 'relanc*', 'unpaus*', 'carry', 'resum*',
+  'kemm*', 'kamm*', 'kmel*', 'kamel*', 'kaml*', 'zid',
+];
 const _marker = ['علام*', 'مارك*', 'repere*', 'marqu*', 'marker*', 'mark', 'bookmark*', '3alam*', 'alama', 'marki*'];
 const _screen = ['شاش*', 'ايكران', 'اكران', 'لايكران', 'ecran*', 'screen*', 'chach*', 'ikran*'];
 const _start = ['ابدا*', 'بدا*', 'بدي', 'ابدي', 'شعل*', 'طلق', 'لانسي*', 'lanc*', 'demarr*', 'commenc*', 'start*', 'begin*', 'bda*', 'ebda*', 'tle9*'];
-const _stop = ['اوقف*', 'وقف*', 'توقف*', 'حبس*', 'سالي*', 'صالي*', 'كفي', 'انهي*', 'انهاء', 'اختم*', 'arret*', 'stop*', 'termin*', 'end', '7bes*', 'hbes*', 'sali*', 'wqef*', 'wqf'];
-const _save = ['سجل*', 'احفظ*', 'حفظ*', 'سيفي*', 'enregistr*', 'sauvegard*', 'save*', 'record*', 'sejjel*', 'sajjel*', 'sjel*', 'sayvi*'];
+const _stop = [
+  'اوقف*', 'توقف*', 'حبس*', 'سالي*', 'صالي*', 'كفي', 'انهي*', 'انهاء', 'اختم*', 'arret*', 'stop*', 'termin*', 'fini*', 'fin', 'coupe*',
+  'end', 'finish*', '7bes*', 'hbes*', 'sali*',
+];
+const _save = [
+  'سجل*', 'احفظ*', 'حفظ*', 'سيفي*', 'enregistr*', 'sauvegard*', 'sauve', 'garde*', 'conserv*', 'save*', 'keep', 'sejjel*', 'sajjel*',
+  'sjel*', 'sayvi*',
+];
+// « ne supprime pas », « don’t delete it », « ma tmse7ch » : never a deletion.
+const _not = ['pas', 'not', 'dont', 'don', 'never', 'jamais', 'لا', 'ماشي', 'machi'];
 const _note = ['ملاحظ*', 'نوط*', 'note*', 'nouta*', 'noute*'];
 // Not « rappel* »: « note : rappeler Karim » is a note.
 const _task = ['tache*', 'task*', 'todo', 'مهم*', 'مهمه', 'مهام', 'tache', 'mouhim*'];
@@ -229,7 +249,9 @@ Ask understand(String said, {DateTime? now}) {
   if (any(_search)) return Query('search', _after(text, _search));
   if ((any(_task) || any(_question)) && any(_late)) return const Query('late');
   if ((any(_task) || any(_question)) && any(_today)) return const Query('today');
-  if (any(_last) && (any(_meeting) || any(['resum*', 'summar*', 'لخص*', 'ملخص*']))) return const Query('last');
+  // « résume la dernière réunion » is a summary; « resume the meeting » goes on recording.
+  final goesOn = any(['the', 'recording', 'it']) && !any(['last', 'summar*']);
+  if (!goesOn && any(_last) && (any(_meeting) || any(['resum*', 'summar*', 'لخص*', 'ملخص*']))) return const Query('last');
   if (any(_task) && any(_question)) return const Query('tasks');
   if (any(_note) && any(_question)) return const Query('notes');
   if (any(_help) && words.length <= 4) return const Query('help');
@@ -237,12 +259,31 @@ Ask understand(String said, {DateTime? now}) {
   // Orders, as on the PC. A sentence naming most of them is a prompt echo.
   final found = [_cancel, _pause, _resume, _marker, _screen, _start, _stop, _save].map(any).toList();
   if (found.where((f) => f).length >= 4) return const Unknown();
-  final [cancel, pause, resume, marker, screen, start, stop, save] = found;
+  final [cancelSaid, pause, resume, marker, screenSaid, start, stop, save] = found;
+  final denied = any(_not) ||
+      words.any((w) => (w.startsWith('ما') && w.endsWith('ش') && w.length > 4) || (w.startsWith('ma') && w.endsWith('ch') && w.length > 5));
+  final cancel = cancelSaid && !denied;
+  // « lance une réunion avec capture » : the capture of the screen.
+  final screen = screenSaid || [for (var i = 0; i + 1 < words.length; i++) '${words[i]} ${words[i + 1]}'].contains('avec capture');
+  // « arrête la pause », « fin de la pause », « end the pause » : it goes on.
+  String at(int i) => i < words.length ? words[i] : '';
+  final pauseEnds = pause &&
+      !cancel &&
+      [
+        for (var i = 0; i < words.length; i++)
+          ['fin', 'end', 'enleve', 'arrete', 'stop', 'termine'].contains(words[i]) &&
+              (at(i + 1) == 'pause' || (['la', 'de', 'the'].contains(at(i + 1)) && at(i + 2) == 'pause') ||
+                  (at(i + 1) == 'de' && at(i + 2) == 'la' && at(i + 3) == 'pause'))
+      ].any((x) => x);
+  if (pauseEnds) return const Control('resume');
+  // « record the meeting » starts one; « enregistre une réunion » is a new one.
+  final record = any(['record*']);
+  final fresh = save && any(_meeting) && any(['une', 'un', 'nouvelle', 'nouveau']);
   if (cancel) return const Control('cancel');
   if (pause) return const Control('pause');
   if (resume) return const Control('resume');
   if (marker) return Control('marker', _capital(_after(text, _marker)));
-  if (start || screen && !stop || (any(_new) && any(_meeting))) {
+  if (start || fresh || screen && !stop || (any(_new) && any(_meeting) && !stop && !save) || (record && !stop && !save)) {
     // « lance la réunion Point hebdo » : the words after « réunion » name it.
     final after = _after(text, _meeting);
     final name = _tokens(after)

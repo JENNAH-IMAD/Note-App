@@ -151,6 +151,7 @@ export function Voice() {
               ))}
             </motion.ul>
           </AnimatePresence>
+          <p className="wake also" dir={/[\u0600-\u06ff]/.test(L.also) ? 'rtl' : 'ltr'}>{L.also}</p>
         </Reveal>
       </div>
     </section>

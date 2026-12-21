@@ -29,7 +29,7 @@ const paths: Record<string, string> = {
 };
 
 export const ORDER_ICON: Record<string, string> = {
-  start: 'mic', screen: 'screen', pause: 'pause', resume: 'play', marker: 'flag', stop: 'stop', cancel: 'trash', note: 'note',
+  start: 'mic', screen: 'screen', pause: 'pause', resume: 'play', marker: 'flag', stop: 'stop', save: 'check', cancel: 'trash', note: 'note',
 };
 
 export function Icon({ name, ...rest }: { name: string } & SVGProps<SVGSVGElement>) {

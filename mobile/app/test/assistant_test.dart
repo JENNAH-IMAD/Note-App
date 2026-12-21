@@ -38,6 +38,49 @@ void main() {
     expect(understand('lghi', now: now), isA<Control>().having((c) => c.what, 'what', 'cancel'));
   });
 
+  test('the words people use, in French, English and Darija', () {
+    String? what(String said) => switch (understand(said, now: now)) {
+          StartMeeting() => 'start',
+          Control(:final what) => what,
+          _ => null,
+        };
+    const cases = {
+      'Notre AI, lance une réunion': 'start',
+      'Note AI, pose réunion': 'pause',
+      'Notre AI, enregistre la réunion': 'save',
+      'Notre AI, annule la réunion': 'cancel',
+      'Note AI, reprendre la réunion': 'resume',
+      'Notre AI, stop the meeting': 'stop',
+      'Note AI, start the meeting': 'start',
+      'Note AI, pause the meeting': 'pause',
+      'Note AI, save the meeting': 'save',
+      'Note AI, resume the meeting': 'resume',
+      'Note AI, cancel the meeting': 'cancel',
+      'Note AI bda meeting': 'start',
+      'Note AI bda la réunion': 'start',
+      'Note AI wagaf meeting': 'pause',
+      'Note AI wagef la réunion': 'pause',
+      'Note AI save meeting': 'save',
+      'Note AI enregistrée la réunion': 'save',
+      'Note AI msah meeting': 'cancel',
+      'Note AI kamel la réunion': 'resume',
+      'وقف الريونيون': 'pause',
+      'Supprime-la': 'cancel',
+      'Mets l’enregistrement en pause': 'pause',
+      'Enregistre-la': 'save',
+      'Ne supprime pas, enregistre-la': 'save',
+      'Fin de la pause': 'resume',
+      'Stoppe l’enregistrement': 'stop',
+      'Delete the recording': 'cancel',
+      'Record the meeting': 'start',
+      'Enregistre une réunion': 'start',
+    };
+    for (final e in cases.entries) {
+      expect(what(e.key), e.value, reason: e.key);
+    }
+    expect(understand('Ne supprime pas la réunion', now: now), isA<Unknown>());
+  });
+
   test('dictated notes and tasks, with their day', () {
     expect(understand('note : rappeler Karim pour le devis', now: now),
         isA<NewNote>().having((n) => n.body, 'body', 'Rappeler Karim pour le devis'));

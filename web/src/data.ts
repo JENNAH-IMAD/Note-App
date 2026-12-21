@@ -10,29 +10,34 @@ export const ORDERS = [
   ['resume', 'Reprend'],
   ['marker', 'Ajoute un repère (PC)'],
   ['stop', 'Arrête et enregistre'],
-  ['cancel', 'Annule, après confirmation'],
+  ['save', 'Enregistre (ou lance)'],
+  ['cancel', 'Supprime, après confirmation'],
   ['note', 'Nouvelle note'],
 ] as const;
 
 export type Order = (typeof ORDERS)[number][0];
 
-export const LANGS: Record<Lang, { name: string; dir: 'ltr' | 'rtl'; wake: string; cmds: Record<Order, string>; latin?: Partial<Record<Order, string>> }> = {
+export const LANGS: Record<Lang, { name: string; dir: 'ltr' | 'rtl'; wake: string; cmds: Record<Order, string>; latin?: Partial<Record<Order, string>>; also: string }> = {
   fr: {
     name: 'Français', dir: 'ltr', wake: 'NoteAI',
-    cmds: { start: 'lance une réunion', screen: 'lance une réunion avec l’écran', pause: 'pause', resume: 'reprends', marker: 'ajoute un repère', stop: 'arrête la réunion', cancel: 'annule la réunion', note: 'nouvelle note' },
+    cmds: { start: 'lance une réunion', screen: 'lance une réunion avec l’écran', pause: 'mets la réunion en pause', resume: 'reprends la réunion', marker: 'ajoute un repère', stop: 'arrête la réunion', save: 'enregistre la réunion', cancel: 'annule la réunion', note: 'nouvelle note' },
+    also: 'Aussi : « pose la réunion », « reprendre la réunion », « stoppe », « sauvegarde-la », « supprime-la »… « Notre AI » est compris. « Ne supprime pas » ne supprime rien.',
   },
   en: {
     name: 'English', dir: 'ltr', wake: 'Note AI',
-    cmds: { start: 'start a meeting', screen: 'start a meeting with screen', pause: 'pause the meeting', resume: 'resume', marker: 'add a marker', stop: 'stop the meeting', cancel: 'cancel the meeting', note: 'new note' },
+    cmds: { start: 'start the meeting', screen: 'start a meeting with screen', pause: 'pause the meeting', resume: 'resume the meeting', marker: 'add a marker', stop: 'stop the meeting', save: 'save the meeting', cancel: 'cancel the meeting', note: 'new note' },
+    also: 'Also: “put it on hold”, “continue”, “end it”, “save it”, “delete the recording”…',
   },
   ar: {
     name: 'العربية', dir: 'rtl', wake: 'نوت إي آي',
-    cmds: { start: 'ابدأ الاجتماع', screen: 'ابدأ الاجتماع مع الشاشة', pause: 'توقف مؤقتًا', resume: 'تابع', marker: 'ضع علامة', stop: 'أنهِ الاجتماع', cancel: 'ألغِ الاجتماع', note: 'ملاحظة جديدة' },
+    cmds: { start: 'ابدأ الاجتماع', screen: 'ابدأ الاجتماع مع الشاشة', pause: 'توقف مؤقتًا', resume: 'تابع', marker: 'ضع علامة', stop: 'أنهِ الاجتماع', save: 'احفظ الاجتماع', cancel: 'ألغِ الاجتماع', note: 'ملاحظة جديدة' },
+    also: 'أيضًا: « أوقف الاجتماع »، « احذف التسجيل »، « واصل »…',
   },
   ma: {
     name: 'Darija', dir: 'rtl', wake: 'نوت إي آي',
-    cmds: { start: 'بدا الريونيون', screen: 'بدا مع الشاشة', pause: 'وقف شوية', resume: 'كمل', marker: 'دير علامة', stop: 'سالي الريونيون', cancel: 'لغي الريونيون', note: 'نوطة جديدة' },
-    latin: { start: 'bda r-réunion', screen: 'bda m3a chacha', pause: 'wqef chwiya', resume: 'kemmel', marker: 'dir 3alama', stop: 'sali r-réunion', cancel: 'lghi r-réunion', note: 'nouta jdida' },
+    cmds: { start: 'بدا الريونيون', screen: 'بدا مع الشاشة', pause: 'وقف الريونيون', resume: 'كمل الريونيون', marker: 'دير علامة', stop: 'سالي الريونيون', save: 'سجل الريونيون', cancel: 'مسح الريونيون', note: 'نوطة جديدة' },
+    latin: { start: 'bda meeting', screen: 'bda m3a chacha', pause: 'wagaf réunion', resume: 'kamel meeting', marker: 'dir 3alama', stop: 'sali r-réunion', save: 'sajjel ola save meeting', cancel: 'msah meeting', note: 'nouta jdida' },
+    also: 'Meeting ola réunion, b jouj kayfhamhom. « lghi » w « kemmel » 7tta homa.',
   },
 };
 
