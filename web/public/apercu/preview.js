@@ -7,8 +7,8 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let audio;
   function sound(id) {
-    // Same switch as the site around it: silent unless the visitor turned sounds on.
-    try { if (localStorage.getItem('noteai.site.sound') !== 'on') return; } catch { return; }
+    // Same switch as the site around it: on unless the visitor muted the sounds.
+    try { if (localStorage.getItem('noteai.site.sound') === 'off') return; } catch { return; }
     audio?.pause();
     audio = new Audio('./sounds/' + id + '.wav');
     void audio.play().catch(() => {});

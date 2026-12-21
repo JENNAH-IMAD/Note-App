@@ -5,7 +5,7 @@ import { Hero, Marquee } from './Hero';
 import { Icon, Mark } from './icons';
 import { Engines, Faq } from './More';
 import { Assistant, Devices, Downloads, Preview, Steps, Voice } from './Sections';
-import { listenToSiteControls, toggleSiteSound, useSiteSound } from './audio';
+import { listenToSiteControls, startIntro, toggleSiteSound, useSiteSound } from './audio';
 import { hasDownloads } from './data';
 
 const LINKS = [['#principales', 'Fonctions'], ['#voix', 'Voix'], ['#assistant', 'Assistant'], ['#appareils', 'PC ou téléphone'], ['#apercu', 'Aperçu'], ['#faq', 'FAQ']];
@@ -27,7 +27,7 @@ function Nav() {
         <a href="#top" className="brand"><Mark size={28} />NoteAI</a>
         <ul className="links">{LINKS.map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
         <button type="button" className="sound-btn" aria-pressed={soundOn} data-sound-custom onClick={toggleSiteSound}
-          aria-label={soundOn ? 'Couper les sons du site' : 'Activer les sons du site (joue l’intro NoteAI)'} title={soundOn ? 'Couper les sons' : 'Activer les sons'}>
+          aria-label={soundOn ? 'Couper les sons du site' : 'Activer les sons du site'} title={soundOn ? 'Couper les sons' : 'Activer les sons'}>
           <Icon name={soundOn ? 'sound' : 'mute'} />
         </button>
         {hasDownloads()
@@ -48,6 +48,7 @@ function Nav() {
 
 export default function App() {
   useEffect(listenToSiteControls, []);
+  useEffect(startIntro, []);
   const soundOn = useSiteSound();
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 30 });

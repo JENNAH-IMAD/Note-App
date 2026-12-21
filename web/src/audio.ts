@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-// Site sounds, opt-in: nothing plays until the visitor turns them on (a page that
-// makes noise unasked surprises people in an office or on a train, and browsers
-// block it anyway). Turning them on plays the NoteAI intro, which confirms it.
-// The interactive preview (same origin) reads the same key.
+// Site sounds, on by default: the NoteAI intro greets each visit. The nav button
+// mutes them, and that choice is remembered. The interactive preview (same
+// origin) reads the same key.
 const KEY = 'noteai.site.sound';
-let enabled = localStorage.getItem(KEY) === 'on';
+let enabled = localStorage.getItem(KEY) !== 'off';
+let introDone = false;
+let probe: HTMLAudioElement | undefined;
+let quietClick = false;
 const listeners = new Set<() => void>();
 
 let ctx: AudioContext | undefined;
@@ -67,7 +69,30 @@ export function playCue(name: string) {
 
 /** `asked`: the visitor pressed the island, so the intro plays even with the sounds off. */
 export function playIntro(asked = false) {
-  if (enabled || asked) void play('./noteai-intro.wav', 0.9, 'intro');
+  if (!enabled && !asked) return;
+  introDone = true;
+  void play('./noteai-intro.wav', 0.9, 'intro');
+}
+
+const GESTURES = ['pointerdown', 'keydown', 'touchend'] as const;
+
+/**
+ * The intro as the page opens. Browsers refuse sound before the visitor has
+ * interacted with the page (except on sites they visit often): then the intro
+ * waits for the very first touch, click or key, anywhere on the page.
+ */
+export function startIntro() {
+  if (!enabled || introDone) return;
+  introDone = true;
+  const first = () => {
+    GESTURES.forEach((g) => removeEventListener(g, first, true));
+    if (!enabled) return;
+    quietClick = true; // the click that starts the intro does not also tick
+    void play('./noteai-intro.wav', 0.9, 'intro');
+  };
+  probe = new Audio('./noteai-intro.wav');
+  probe.volume = 0.9;
+  probe.play().catch(() => GESTURES.forEach((g) => addEventListener(g, first, { capture: true, passive: true })));
 }
 
 export function toggleSiteSound() {
@@ -78,6 +103,7 @@ export function toggleSiteSound() {
     playIntro();
   } else {
     for (const v of ['cue', 'intro'] as const) { voices[v]?.stop(); voices[v] = undefined; }
+    probe?.pause();
   }
   listeners.forEach((listener) => listener());
 }
@@ -86,6 +112,7 @@ export function toggleSiteSound() {
 export function listenToSiteControls() {
   const onClick = (event: MouseEvent) => {
     if (!event.isTrusted || !enabled || !(event.target instanceof Element)) return;
+    if (quietClick) { quietClick = false; return; }
     if (event.target.closest('[data-sound-custom]')) return;
     const button = event.target.closest('button, a[href], summary, [role="button"], input[type="checkbox"]');
     if (button && !button.closest('[aria-disabled="true"], :disabled')) playCue('01-bouton');
