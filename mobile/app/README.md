@@ -16,10 +16,11 @@ Même identité que le Studio du PC et le site : logo du Studio, encre profonde,
 - **Réunions** : lecture audio ou vidéo (avance et retour de 10 s), renommer, partager le fichier, importer un fichier (m4a, mp4, wav, ogg, webm). Une capture coupée (application fermée de force, téléphone éteint) revient au lancement suivant si son fichier est lisible.
 - **Transcription sur le téléphone** avec Whisper (whisper.cpp, paquet `whisper_ggml`), hors ligne :
   - langue au choix comme sur le PC : détection automatique, français, anglais, arabe ou darija ;
-  - deux modèles : *Rapide* (60 Mo) ou *Précis* (190 Mo, conseillé pour l'arabe et la darija), téléchargés une seule fois depuis le dépôt officiel de whisper.cpp et vérifiés (taille et SHA-256) ;
+  - trois modèles : *Rapide* (60 Mo), *Précis* (190 Mo, conseillé pour l'arabe et la darija) ou *Turbo* (574 Mo, Whisper Large V3 Turbo, pour les téléphones récents), téléchargés une seule fois depuis le dépôt officiel de whisper.cpp et vérifiés (taille et SHA-256) ;
   - texte horodaté, points clés extraits comme l'aperçu instantané du PC, tâches proposées d'un geste, copier, partager, créer une note ;
   - fonctionne aussi pour les captures d'écran et les fichiers importés (conversion audio par FFmpeg sur le téléphone) ;
   - option « Transcrire après chaque enregistrement ». Réglages : bouton **Transcription** en haut à droite.
+- **Sons** : un son par action (démarrer, pause, micro, repère, arrêt, note, tâche, suppression, rappel…), le même pack que sur le PC. **Transcription → Effets sonores** les coupe ; **Sons pendant la capture** coupe ceux des commandes pendant un enregistrement.
 
 ## Android
 

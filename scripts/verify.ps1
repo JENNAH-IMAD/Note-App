@@ -1,14 +1,18 @@
 $ErrorActionPreference = 'Stop'
+# Cargo writes its progress on stderr. Windows PowerShell 5.1 turns that into
+# errors (and stops, under "Stop") as soon as the output is redirected, so each
+# tool is judged on its exit code only.
+function Invoke-Tool([string]$failure, [scriptblock]$command) {
+    $ErrorActionPreference = 'Continue'
+    & $command 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE) { throw $failure }
+}
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    cargo fmt --check
-    if ($LASTEXITCODE) { throw 'Format Rust invalide' }
-    cargo clippy --locked --all-targets -- -D warnings
-    if ($LASTEXITCODE) { throw 'Clippy a signale une erreur' }
-    cargo test --release --locked
-    if ($LASTEXITCODE) { throw 'Echec des tests' }
-    cargo build --release --locked
-    if ($LASTEXITCODE) { throw 'Echec de compilation' }
+    Invoke-Tool 'Format Rust invalide' { cargo fmt --check }
+    Invoke-Tool 'Clippy a signale une erreur' { cargo clippy --locked --all-targets -- -D warnings }
+    Invoke-Tool 'Echec des tests' { cargo test --release --locked }
+    Invoke-Tool 'Echec de compilation' { cargo build --release --locked }
     $preview = Join-Path 'target' ("review-" + [guid]::NewGuid().ToString('N'))
     $process = Start-Process 'target/release/AppelStudio.exe' -ArgumentList '--preview', $preview -WindowStyle Hidden -Wait -PassThru
     if ($process.ExitCode) { throw 'Echec du rendu' }

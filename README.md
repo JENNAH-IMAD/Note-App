@@ -17,7 +17,7 @@ Windows · Android · iPhone · 99 langues, la darija en tête · sans compte ni
 
 ### [🌐 noteai-studio.vercel.app](https://noteai-studio.vercel.app)
 
-[Pourquoi NoteAI](#pourquoi-noteai) · [Fonctionnalités](#fonctionnalités) · [Assistant IA](#assistant-ia) · [Darija](#darija-et-langues-mélangées) · [Voix](#commandes-vocales) · [Installer](#installer) · [Compiler](#compiler-depuis-les-sources)
+[Pourquoi NoteAI](#pourquoi-noteai) · [Fonctionnalités](#fonctionnalités) · [Assistant IA](#assistant-ia) · [Darija](#darija-et-langues-mélangées) · [Voix](#commandes-vocales) · [Sons](#sons) · [Installer](#installer) · [Compiler](#compiler-depuis-les-sources)
 
 <br/>
 
@@ -163,7 +163,7 @@ Les sons des touches restent discrets ; les alertes s’entendent de loin. Penda
 
 | Plateforme | Fichier | Configuration |
 |---|---|---|
-| **Windows** | `NoteAI-1.2.1-Setup.exe` | Windows 10 ou 11, 64 bits. Prévoir environ 20 Go pour les modèles. |
+| **Windows** | `NoteAI-1.2.1-Setup.exe` (installeur) ou `NoteAI-1.2.1-Windows.zip` (portable, sans installation) | Windows 10 ou 11, 64 bits. Prévoir environ 20 Go pour les modèles. |
 | **Android** | `NoteAI.apk` | Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source. |
 | **iPhone** | compilation Xcode | iOS 15.6 ou plus récent. Pas encore sur l’App Store. |
 

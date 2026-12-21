@@ -1,5 +1,7 @@
 # Bilan local · Appel Studio 1.2.1
 
+> Document d’archive : l’application s’appelait alors Appel Studio ; elle s’appelle aujourd’hui NoteAI. Certaines pages décrites ici (Mémoire IA, liaison avec le téléphone) ont été retirées depuis : voir le [README](../README.md) et le [journal des modifications](../CHANGELOG.md).
+
 ## Vérification du 17 décembre 2026
 
 La capsule remplace automatiquement le Studio après confirmation. Le survol propose pause, reprise, arrêt, retour à la fenêtre et panneau détaillé. Sur téléphone, le chrono commande la capsule dans la page. Le [guide mobile](MOBILE.md) distingue les fonctionnalités locales et les services qui nécessitent le PC.

@@ -1,5 +1,7 @@
 # Appel Studio 1.2.1 — Audit et plan de réalisation
 
+> Document d’archive : l’application s’appelait alors Appel Studio ; elle s’appelle aujourd’hui NoteAI. Certaines pages décrites ici (Mémoire IA, liaison avec le téléphone) ont été retirées depuis : voir le [README](../README.md) et le [journal des modifications](../CHANGELOG.md).
+
 **Phase 0 · 15 décembre 2026 · Windows x64 · référence Git `9594d61`**
 
 **Décision proposée** — Valider d’abord le socle de données et sa restauration. Le premier jalon utile est de pouvoir ouvrir une copie de la bibliothèque, retrouver une page archivée, une tâche et son média, interrompre la migration, puis revenir à l’état initial. Le second est de pouvoir expliquer et relancer chaque traitement. Les captures et les tâches sourcées dépendent de ces deux garanties.

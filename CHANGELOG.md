@@ -22,6 +22,7 @@
 - Menus allégés sur le PC : Assistant IA monte en haut, sous Accueil ; Mémoire IA disparaît, car l’assistant cherche déjà dans les réunions (une réponse s’ouvre dans « Réponses et sources », sans le texte brut des extraits sous les passages à écouter) ; Mon horaire et Calendrier quittent la barre latérale, car ce sont des onglets de Mes tâches.
 - Téléphone : la barre du bas passe à Accueil, Notes, Tâches, Réunions et **Assistant** ; la Corbeille, rarement ouverte, devient un bouton en haut (à la place du micro, qui faisait doublon avec l’onglet Assistant), et n’affiche plus le bouton Enregistrer.
 - Accueil : dans une fenêtre étroite, le bandeau de la commande vocale prend une forme courte au lieu d’être coupé. Paramètres : la ligne de langue s’intitule « Langue de transcription ».
+- Analyse complète : deux clics qui pouvaient fermer le Studio sont devenus une erreur lisible (écouter une tâche retirée du compte rendu, ouvrir la source d’une réunion qui n’existe plus) ; `scripts/verify.ps1` ne s’arrête plus sur les messages de progression de Cargo sous Windows PowerShell ; site protégé par une politique de sécurité du contenu (scripts, images et sons servis par le site seulement, pas d’intégration dans un autre site) ; artefacts GitHub Actions renommés NoteAI ; documentation du téléphone à jour (modèle Turbo, sons, nom NoteAI).
 
 ## 1.2.1 · NoteAI et Assistant IA du 19 décembre 2026
 

@@ -1177,7 +1177,11 @@ impl Studio {
             }
             "evidence" => {
                 let (mi, j) = param.split_once(':').context("Source")?;
-                let m = &self.store.meetings[mi.parse::<usize>()?];
+                let m = self
+                    .store
+                    .meetings
+                    .get(mi.parse::<usize>()?)
+                    .context("Réunion introuvable")?;
                 let v = m
                     .items
                     .get(j.parse::<usize>()?)
@@ -1199,7 +1203,11 @@ impl Studio {
                     .context("Aucun média associé à cette réunion.")?;
                 let mut ix = self.clip;
                 if cmd == "listen" {
-                    let a = &m.brief.as_ref().unwrap().actions[n];
+                    let a = m
+                        .brief
+                        .as_ref()
+                        .and_then(|b| b.actions.get(n))
+                        .context("Cette tâche n’existe plus dans le compte rendu.")?;
                     ix = m
                         .clips
                         .iter()
