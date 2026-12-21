@@ -224,13 +224,16 @@ export function Preview() {
   );
 }
 
+/** How to install the unsigned iPhone file without a Mac. */
+const IOS_GUIDE = 'https://github.com/JENNAH-IMAD/Note-App/blob/main/mobile/app/README.md#installer-sur-iphone-sans-mac';
+
 export function Downloads() {
   const files = downloads();
   const link = (key: string) => {
     const f = files[key];
     return f ? (f.url ?? `./downloads/${f.file}`) : undefined;
   };
-  const card = (key: string, icon: string, name: string, needs: string, label: string) => {
+  const card = (key: string, icon: string, name: string, needs: string, label: string, extra?: ReactNode, soon = 'Pas encore publié') => {
     const f = files[key];
     const href = link(key);
     return (
@@ -239,30 +242,35 @@ export function Downloads() {
         <h3>{name}</h3>
         <p>{needs}</p>
         {f && <p className="meta">{f.size} · SHA-256<br /><code title={f.sha256}>{f.sha256.slice(0, 24)}…</code></p>}
-        {href
-          ? <a className="btn primary" href={href} download><Icon name="download" />{label}</a>
-          : <span className="btn ghost disabled" aria-disabled="true">Pas encore publié</span>}
+        <div className="dl-foot">
+          {href && extra}
+          {href
+            ? <a className="btn primary" href={href} download><Icon name="download" />{label}</a>
+            : <span className="btn ghost disabled" aria-disabled="true">{soon}</span>}
+        </div>
       </Tilt>
     );
   };
-  const win = link('windows'), apk = link('android');
-  const any = !!(win || apk);
+  const win = link('windows'), zip = link('portable'), apk = link('android'), ipa = link('ios');
+  const any = !!(win || apk || ipa);
   return (
     <section className="section downloads" id="telecharger">
       <div className="wrap">
         <DownloadStage ready={any} pills={any && <>
           {win && <a className="btn primary big" href={win} download><Icon name="pc" />Windows (x64)</a>}
           {apk && <a className={`btn ${win ? 'smoke' : 'primary'} big`} href={apk} download><Icon name="phone" />Android (APK)</a>}
+          {ipa && <a className="btn smoke big" href={ipa} download><Icon name="phone" />iPhone (IPA)</a>}
         </>}>
           <div className="dl-grid">
-            {card('windows', 'pc', 'Windows', 'Windows 10 ou 11, 64 bits. Moteurs de transcription installés depuis les Réglages.', 'Installer pour Windows')}
+            {card('windows', 'pc', 'Windows', 'Windows 10 ou 11, 64 bits. Moteurs de transcription installés depuis les Réglages.', 'Installer pour Windows',
+              zip && <a className="dl-alt" href={zip} download title="NoteAI.exe, sans installation">Version portable (.zip, {files.portable.size})</a>)}
             {card('android', 'phone', 'Android', 'Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source, puis ouvre l’APK.', 'Télécharger l’APK')}
-            <Tilt className="dl-card">
-              <div className="dl-top" id="ios"><span className="f-icon"><Icon name="phone" /></span><span className="badge-v soon">En préparation</span></div>
-              <h3>iPhone</h3>
-              <p>iOS 15.6 ou plus récent. Pas encore sur l’App Store : en attendant, l’app se compile sur un Mac avec Xcode.</p>
-              <span className="btn ghost disabled" aria-disabled="true">Pas encore sur l’App Store</span>
-            </Tilt>
+            {card('ios', 'phone', 'iPhone', ipa
+              ? 'iOS 15.6 ou plus récent. Pas encore sur l’App Store : installe le fichier avec Sideloadly ou AltStore et ton identifiant Apple.'
+              : 'iOS 15.6 ou plus récent. Pas encore sur l’App Store : en attendant, l’app se compile sur un Mac avec Xcode.',
+              'Télécharger pour iPhone',
+              <a className="dl-alt" href={IOS_GUIDE}>Comment l’installer sans Mac</a>,
+              'Pas encore sur l’App Store')}
           </div>
         </DownloadStage>
       </div>

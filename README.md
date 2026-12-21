@@ -161,13 +161,13 @@ Les sons des touches restent discrets ; les alertes s’entendent de loin. Penda
 
 ## Installer
 
-| Plateforme | Fichier | Configuration |
+| Plateforme | Télécharger | Configuration |
 |---|---|---|
-| **Windows** | `NoteAI-1.2.1-Setup.exe` (installeur) ou `NoteAI-1.2.1-Windows.zip` (portable, sans installation) | Windows 10 ou 11, 64 bits. Prévoir environ 20 Go pour les modèles. |
-| **Android** | `NoteAI.apk` | Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source. |
-| **iPhone** | compilation Xcode | iOS 15.6 ou plus récent. Pas encore sur l’App Store. |
+| **Windows** | [Installeur](https://github.com/JENNAH-IMAD/Note-App/releases/download/v1.2.1/NoteAI-1.2.1-Setup.exe) · [portable (.zip)](https://github.com/JENNAH-IMAD/Note-App/releases/download/v1.2.1/NoteAI-1.2.1-Windows.zip) | Windows 10 ou 11, 64 bits. Prévoir environ 20 Go pour les modèles. |
+| **Android** | [APK](https://github.com/JENNAH-IMAD/Note-App/releases/download/v1.2.1/NoteAI-1.2.1-Android.apk) | Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source. |
+| **iPhone** | [IPA non signée](https://github.com/JENNAH-IMAD/Note-App/releases/download/v1.2.1/NoteAI-1.2.1-iPhone-non-signe.ipa) | iOS 15.6 ou plus récent. Pas encore sur l’App Store : s’installe avec Sideloadly ou AltStore et ton identifiant Apple ([guide](mobile/app/README.md#installer-sur-iphone-sans-mac)). |
 
-L’installateur et l’APK se construisent avec les scripts du dépôt (voir [Compiler](#compiler-depuis-les-sources)). Ils seront proposés au téléchargement sur le site dès leur publication. Le binaire Windows n’est pas signé : Windows peut demander une confirmation.
+Les mêmes fichiers sont sur le [site](https://noteai-studio.vercel.app/#telecharger) et dans la [page des versions](https://github.com/JENNAH-IMAD/Note-App/releases/latest), avec leurs empreintes SHA-256. Le binaire Windows n’est pas signé : si Windows affiche « Windows a protégé votre ordinateur », choisis **Informations complémentaires → Exécuter quand même**.
 
 **Premier lancement sur Windows**
 
@@ -205,14 +205,14 @@ flutter test
 **Site** · Node 20 ou plus récent.
 
 ```powershell
-.\scripts\site.ps1                    # fichiers à télécharger dans web\public\downloads
+.\scripts\site.ps1 -Release           # liens du site vers la version GitHub (tailles, SHA-256)
 cd web
 npm ci
 npm run build                         # produit site\
 npm run preview                       # http://localhost:4173
 ```
 
-Le site est en ligne sur [noteai-studio.vercel.app](https://noteai-studio.vercel.app) : Vercel (projet `noteapp`, dossier racine `web`) le reconstruit à chaque push sur `main`. Les fichiers à télécharger ne sont pas dans le dépôt ; `.\scripts\site.ps1 -BaseUrl <adresse>` écrit les liens vers leur hébergement, par exemple une version GitHub.
+Le site est en ligne sur [noteai-studio.vercel.app](https://noteai-studio.vercel.app) : Vercel (projet `noteapp`, dossier racine `web`) le reconstruit à chaque push sur `main`. Les fichiers à télécharger ne sont pas dans le dépôt : ils sont joints à la [version GitHub](https://github.com/JENNAH-IMAD/Note-App/releases/latest), et `.\scripts\site.ps1 -Release` écrit les liens du site vers elle.
 
 ## Architecture
 

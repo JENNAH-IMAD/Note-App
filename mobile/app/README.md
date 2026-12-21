@@ -44,7 +44,17 @@ Apple impose un Mac avec Xcode pour produire un `.ipa`. Sur le Mac :
 
 Sur iPhone, la capture de l'écran et la bulle flottante n'existent pas : iOS les réserve à des extensions natives (« Broadcast Upload Extension » pour l'écran, « Live Activity » pour la Dynamic Island), écrites en Swift et compilées sur un Mac. L'enregistrement au micro, les notes, les tâches et la transcription fonctionnent (iOS 15.6 ou plus récent, exigé par whisper.cpp).
 
-Sans Mac, le workflow GitHub **Application iPhone** (lancement manuel dans l'onglet Actions) vérifie que l'application iPhone compile sur un Mac de GitHub. Il produit une archive non signée, qui ne s'installe pas telle quelle.
+Sans Mac, le workflow GitHub **Application iPhone** (lancement manuel dans l'onglet Actions) compile l'application sur un Mac de GitHub. Il produit une archive non signée : c'est le fichier `NoteAI-<version>-iPhone-non-signe.ipa` proposé sur le site.
+
+### Installer sur iPhone sans Mac
+
+Apple n'accepte une application hors App Store que signée par un identifiant Apple. Sideloadly (ou AltStore) la signe avec le tien, depuis un PC Windows ou un Mac :
+
+1. Télécharge `NoteAI-<version>-iPhone-non-signe.ipa` sur le [site](https://noteai-studio.vercel.app/#telecharger).
+2. Installe Sideloadly (sideloadly.io). Sur Windows, il a aussi besoin d'iTunes et d'iCloud : suis ce qu'il indique au premier lancement.
+3. Branche l'iPhone en USB, touche **Faire confiance** sur l'iPhone, glisse le fichier `.ipa` dans Sideloadly, entre ton identifiant Apple et clique sur **Start**. Si tu préfères, crée un identifiant Apple séparé pour cet usage.
+4. Sur l'iPhone, ouvre **Réglages → Général → VPN et gestion de l'appareil**, touche ton identifiant Apple puis **Faire confiance**. Sur iOS 16 ou plus récent, active aussi **Réglages → Confidentialité et sécurité → Mode développeur** (l'iPhone redémarre).
+5. Avec un identifiant Apple gratuit, l'application doit être réinstallée tous les 7 jours ; tes notes et réunions restent. AltStore peut s'en charger tout seul. Avec un compte Apple Developer (99 $ par an), elle tient un an.
 
 ## Tests
 

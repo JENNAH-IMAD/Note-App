@@ -195,6 +195,10 @@ svg { flex: none; }
 .dl-card code { font-size: 12px; }
 .dl-card .btn { margin-top: auto; align-self: flex-start; }
 .dl-card p:last-of-type { margin-bottom: 20px; }
+.dl-card .dl-foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.dl-card .dl-foot .btn { margin-top: 0; }
+.dl-card .dl-alt { font-size: 14px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+.dl-card .dl-alt:hover { color: var(--ink); }
 
 .foot { border-top: 1px solid var(--line); padding: 32px 0; color: var(--faint); font-size: 14px; }
 .foot-in { display: flex; gap: 16px 32px; flex-wrap: wrap; justify-content: space-between; align-items: center; }
