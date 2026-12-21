@@ -204,6 +204,7 @@ src/                Application Windows en Rust (Win32, rendu GDI, SQLite)
 ├── presentation/   Dessin, thème, un module par écran
 └── services/       Moteurs, transcription, darija en lettres latines, IA locale
 mobile/app/         Application Flutter Android et iPhone
+mobile/             Client web privé servi par le PC (Node.js, HTTPS sur le réseau)
 web/                Site (Vite, React, Motion, GSAP), publié sur Vercel
 scripts/            Vérification, installateur, APK, icônes, moteurs, site
 docs/               Guide, transcription, logo, captures

@@ -316,7 +316,12 @@ impl Studio {
             if active { 3 } else { 0 },
         );
         y += 40;
-        y+=c.wrap(x,y,size,if active{"Liaison active. Coupe-la pour révoquer le code."}else{"Accès privé facultatif avec Node.js. Une adresse HTTPS est nécessaire sur téléphone."},14,DIM)+22;
+        let hint = if active {
+            "Liaison active. Coupe-la pour révoquer le code."
+        } else {
+            "Accès privé facultatif avec Node.js. Une adresse HTTPS est nécessaire sur téléphone."
+        };
+        y += c.wrap(x, y, size, hint, 14, DIM) + 22;
         c.txt(x, y, size, "Bibliothèque locale", 17, true, INK);
         y += 35;
         for (i, (cmd, label)) in [

@@ -470,3 +470,11 @@ svg { flex: none; }
 @media (prefers-reduced-motion: reduce) {
   .lvl i, .rec, .m-desk .toast, .m-ask .ask-box::before, .caret { animation: none; }
 }
+
+/* Small screens: the voice grid never grows past the screen, and the four language tabs fit. */
+.voice > * { min-width: 0; }
+@media (max-width: 960px) { .voice { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .board { padding: 16px; border-radius: 26px; }
+  .board .tabs button { padding: 10px 6px; font-size: 14px; white-space: nowrap; }
+}

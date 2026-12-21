@@ -129,14 +129,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.2"
-  cupertino_icons:
-    dependency: "direct main"
-    description:
-      name: cupertino_icons
-      sha256: "41e005c33bd814be4d3096aff55b1908d419fde52ca656c8c47719ec745873cd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.9"
   cupertino_ui:
     dependency: transitive
     description:
@@ -274,18 +266,18 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_edge_ai
-      sha256: "8b69d920e36821d4c5b203979f097518ff2ddb482a42e09637093d0e6f66c612"
+      sha256: "2ea9f8a0f1458d4dc63b89caf3c14df86d5ed330f354896a1899e7d486bbf43d"
       url: "https://pub.dev"
     source: hosted
-    version: "2.9.3"
+    version: "2.9.4"
   flutter_edge_ai_litertlm:
     dependency: "direct main"
     description:
       name: flutter_edge_ai_litertlm
-      sha256: "903b892661e20274e764ee075a8ea444222d7c3c7ea2fb009dedbec188116f0e"
+      sha256: "946dade95b25f653355fadbbfeba12f82b386cef73b9715763c654b84f7f6578"
       url: "https://pub.dev"
     source: hosted
-    version: "1.24.1"
+    version: "1.25.0"
   flutter_foreground_task:
     dependency: "direct main"
     description:
@@ -497,10 +489,10 @@ packages:
     dependency: transitive
     description:
       name: litertlm_dart
-      sha256: "37b4832558b84cac52be89d8be9acee28764a41906fc888d190a1f2a3715178d"
+      sha256: "4c25a1332e3b86bb38eb640af31f84ee198be2cba707d4bbed43219d0efbf94f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.2+1"
+    version: "0.21.0"
   logging:
     dependency: transitive
     description:
@@ -838,26 +830,26 @@ packages:
     dependency: "direct main"
     description:
       name: sqflite
-      sha256: "311c7c29259ff1e8b7f56c5a4bce7095360d28b8a70e16a6c5bb2a3909ad51d7"
+      sha256: bf2de447f90270654affca8ce75e17eee68bc3dfe333def75bf21b3cfd39d789
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.7"
+    version: "2.4.8"
   sqflite_android:
     dependency: transitive
     description:
       name: sqflite_android
-      sha256: d170983377e8fb34bb69c7c7390011a2925c9d830554cc65b359e9d1209a1b6f
+      sha256: c88a6f704fef798d6dc963e2bb86615fc0880f09202e1fa905a3eda423c8a6ef
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.7"
+    version: "2.4.8"
   sqflite_common:
     dependency: transitive
     description:
       name: sqflite_common
-      sha256: e0911e08f2acf12e55bbb411f8a79c2592fa8d27bbb5cd55163ecd80f7644162
+      sha256: ef817cad357aa0b58455367fe291b9aa1973d7141a9b2cc038461e40d0db6062
       url: "https://pub.dev"
     source: hosted
-    version: "2.5.18+1"
+    version: "2.5.19"
   sqflite_darwin:
     dependency: transitive
     description:
@@ -982,10 +974,10 @@ packages:
     dependency: transitive
     description:
       name: vector_math
-      sha256: "92b9910f66ed1057fd4da7b040ae7c74cafacf885bdc81be496928d5049b032d"
+      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.3"
+    version: "2.4.4"
   video_player:
     dependency: "direct main"
     description:

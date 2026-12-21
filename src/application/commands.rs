@@ -332,9 +332,28 @@ impl Studio {
                     if make { "Bibliotheque.zip" } else { "" },
                 ) {
                     let root = self.root.clone();
-                    if make {ensure!(!path.starts_with(&root),"Choisis un dossier extérieur.");let snapshot=self.store.clone();self.job(move|_,_|{archive::backup(snapshot,&path)?;Ok(Done::Ok("Sauvegarde créée".into()))});}
-else if host::confirm(h,"Restaurer une copie séparée et l’ouvrir au prochain démarrage ? La bibliothèque actuelle sera conservée."){
-let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir=archive::restore(&path,&base)?;fs::write(base.join("bibliotheque.txt"),dir.file_name().unwrap().to_string_lossy().as_bytes())?;Ok(Done::Ok("Copie vérifiée. Redémarre pour ouvrir la restauration.".into()))});}
+                    let question = "Restaurer une copie séparée et l’ouvrir au prochain démarrage ? La bibliothèque actuelle sera conservée.";
+                    if make {
+                        ensure!(!path.starts_with(&root), "Choisis un dossier extérieur.");
+                        let snapshot = self.store.clone();
+                        self.job(move |_, _| {
+                            archive::backup(snapshot, &path)?;
+                            Ok(Done::Ok("Sauvegarde créée".into()))
+                        });
+                    } else if host::confirm(h, question) {
+                        let base = root.parent().context("Dossier")?.to_owned();
+                        self.job(move |_, _| {
+                            let dir = archive::restore(&path, &base)?;
+                            let name = dir.file_name().context("Dossier de restauration")?;
+                            fs::write(
+                                base.join("bibliotheque.txt"),
+                                name.to_string_lossy().as_bytes(),
+                            )?;
+                            Ok(Done::Ok(
+                                "Copie vérifiée. Redémarre pour ouvrir la restauration.".into(),
+                            ))
+                        });
+                    }
                 }
             }
             "original" => {
@@ -539,10 +558,12 @@ let base=root.parent().context("Dossier")?.to_owned();self.job(move|_,_|{let dir
                     })
                     .collect();
                 if let Some(idx) = host::choose(h, &choices, None) {
-                    if host::confirm(h,"Restaurer cette version du brief ? La transcription actuelle restera inchangée. Vérifie les citations et les tâches après restauration.") {
-m.restore(idx)?;
-self.tab=0; self.scroll=0;
-}
+                    let question = "Restaurer cette version du brief ? La transcription actuelle restera inchangée. Vérifie les citations et les tâches après restauration.";
+                    if host::confirm(h, question) {
+                        m.restore(idx)?;
+                        self.tab = 0;
+                        self.scroll = 0;
+                    }
                 }
             }
             "mini-auto" => self.store.prefs.mini = !self.store.prefs.mini,
@@ -705,7 +726,16 @@ self.tab=0; self.scroll=0;
             "mode" => self.store.prefs.mode = param.into(),
             "field" => {
                 let p = &mut self.store.prefs;
-                let (title,value)=match param{"owner"=>("Ton nom et tes alias séparés par des virgules",&mut p.owner),"context"=>("Contexte professionnel de tes réunions",&mut p.context),_=>("Lexique · un terme ou une correction par ligne (forme entendue => correction)",&mut p.glossary)};
+                let glossary =
+                    "Lexique · un terme ou une correction par ligne (forme entendue => correction)";
+                let (title, value) = match param {
+                    "owner" => (
+                        "Ton nom et tes alias séparés par des virgules",
+                        &mut p.owner,
+                    ),
+                    "context" => ("Contexte professionnel de tes réunions", &mut p.context),
+                    _ => (glossary, &mut p.glossary),
+                };
                 if let Some(t) = host::input(h, title, value, param != "owner") {
                     *value = t;
                 }
@@ -749,7 +779,15 @@ self.tab=0; self.scroll=0;
                     v.corrected.as_ref().unwrap_or(&v.text),
                     true,
                 ) {
-                    if host::confirm(h,"Recréer le montage depuis les segments corrigés ? Les coupes seront réinitialisées."){v.corrected=Some(text);m.transcript=m.segment_text();m.clips=edit::clips(&m.transcript);m.preserve_accepted();m.replace_brief(None);self.save()?;}
+                    let question = "Recréer le montage depuis les segments corrigés ? Les coupes seront réinitialisées.";
+                    if host::confirm(h, question) {
+                        v.corrected = Some(text);
+                        m.transcript = m.segment_text();
+                        m.clips = edit::clips(&m.transcript);
+                        m.preserve_accepted();
+                        m.replace_brief(None);
+                        self.save()?;
+                    }
                 }
             }
             "image-task" | "remove-image" | "view-image" => {
@@ -763,10 +801,32 @@ self.tab=0; self.scroll=0;
                             == Some(self.root.join("medias").canonicalize()?.as_path()),
                     "Image hors de la bibliothèque."
                 );
-                match cmd{
-"view-image"=>host::folder(h,&path),
-"image-task"=>{if let Some(title)=host::input(h,"Nouvelle tâche depuis la capture","",false){m.add_task(&title,"","")?;let task=m.manual.last_mut().unwrap();task.evidence=format!("Capture {} · {}",clock(image.start as f64/1000.),image.text);m.items[n].links.push(task.id.clone());self.save()?;}},
-_=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà copiés dans les tâches et archives seront conservés."){fs::remove_file(path)?;m.items.remove(n);self.save()?;}}}
+                let question = "Supprimer ce PNG et son index OCR ? Les extraits déjà copiés dans les tâches et archives seront conservés.";
+                match cmd {
+                    "view-image" => host::folder(h, &path),
+                    "image-task" => {
+                        if let Some(title) =
+                            host::input(h, "Nouvelle tâche depuis la capture", "", false)
+                        {
+                            m.add_task(&title, "", "")?;
+                            let task = m.manual.last_mut().context("Tâche absente")?;
+                            task.evidence = format!(
+                                "Capture {} · {}",
+                                clock(image.start as f64 / 1000.),
+                                image.text
+                            );
+                            m.items[n].links.push(task.id.clone());
+                            self.save()?;
+                        }
+                    }
+                    _ => {
+                        if host::confirm(h, question) {
+                            fs::remove_file(path)?;
+                            m.items.remove(n);
+                            self.save()?;
+                        }
+                    }
+                }
             }
             "metadata" => {
                 let m = &mut self.store.meetings[i];
@@ -903,13 +963,24 @@ _=>{if host::confirm(h,"Supprimer ce PNG et son index OCR ? Les extraits déjà 
                     i < self.store.meetings.len() && !self.m().demo,
                     "Réunion indisponible."
                 );
-                if host::confirm(h,&format!("Retirer « {} », sa transcription et ses tâches de la bibliothèque ? Les fichiers audio et vidéo et les notes indépendantes seront conservés.",self.m().title)) {
-                    let before=self.store.clone();
+                let question = format!(
+                    "Retirer « {} », sa transcription et ses tâches de la bibliothèque ? Les fichiers audio et vidéo et les notes indépendantes seront conservés.",
+                    self.m().title
+                );
+                if host::confirm(h, &question) {
+                    let before = self.store.clone();
                     self.store.remove_meeting(i)?;
-                    if let Err(e)=self.save(){self.store=before;return Err(e);}
+                    if let Err(e) = self.save() {
+                        self.store = before;
+                        return Err(e);
+                    }
                     self.select(0);
-                    self.detail=None;self.media_filter=0;self.list_scroll=0;self.query.clear();self.page=Page::Home;
-                    self.status="Réunion retirée · fichiers conservés sur ce PC".into();
+                    self.detail = None;
+                    self.media_filter = 0;
+                    self.list_scroll = 0;
+                    self.query.clear();
+                    self.page = Page::Home;
+                    self.status = "Réunion retirée · fichiers conservés sur ce PC".into();
                 }
             }
             "meeting-note" => {

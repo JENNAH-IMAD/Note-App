@@ -62,7 +62,7 @@ function CaptureMock() {
   );
 }
 
-const DONE = { start: 'Réunion lancée · décompte 3-2-1', note: 'Nouvelle note ouverte', marker: 'Repère ajouté à 04:12', stop: 'Réunion arrêtée et enregistrée' } as const;
+const DONE = { start: 'Réunion lancée · décompte 3‑2‑1', note: 'Nouvelle note ouverte', marker: 'Repère ajouté à 04:12', stop: 'Réunion arrêtée et enregistrée' } as const;
 const SAYS: [Lang, keyof typeof DONE & Order][] = [['fr', 'start'], ['en', 'marker'], ['ma', 'stop'], ['ar', 'note']];
 
 /** Spoken orders typed letter by letter, in the four languages. */
@@ -117,7 +117,7 @@ const DeskMock = () => (
 );
 
 const TILES = [
-  { cls: '', visual: <CaptureMock />, title: 'Capture', text: 'Voix seule, son du PC ou écran complet. Décompte 3-2-1, repères nommés, pause, arrêt automatique sur silence.' },
+  { cls: '', visual: <CaptureMock />, title: 'Capture', text: 'Voix seule, son du PC ou écran complet. Décompte 3‑2‑1, repères nommés, pause, arrêt automatique sur silence.' },
   { cls: '', visual: <AskMock />, title: 'Commandes vocales', text: 'Lance, mets en pause, arrête, enregistre ou annule une réunion à la voix. En français, anglais, arabe et darija.' },
   { cls: 'w7', visual: <DocMock />, title: 'Compte rendu et tâches', text: 'Transcription locale, résumé, décisions et tâches avec responsable et échéance. Rien ne quitte ton appareil.' },
   { cls: 'w5', visual: <DeskMock />, title: 'NoteAI Mini', text: 'Pendant que tu travailles, l’île reste en haut de l’écran : un geste pour la pause, le repère ou l’arrêt.' },

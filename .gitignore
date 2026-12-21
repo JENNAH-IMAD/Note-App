@@ -33,7 +33,9 @@ audio-result.txt
 # Site : fichiers à télécharger copiés par scripts/site.ps1
 /site/
 /web/node_modules/
-/web/public/downloads/
+/web/public/downloads/*
+# Empty by default (no download on the hosted site); scripts/site.ps1 fills it.
+!/web/public/downloads/manifest.js
 
 # Réglages personnels de l’éditeur
 /.vscode/
