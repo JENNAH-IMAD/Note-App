@@ -43,8 +43,13 @@ try {
     # Phones only, 64 bits: the on-device model (LiteRT-LM) exists for arm64 alone,
     # and Android 11 phones are 64 bits. Other ABIs would add native libraries
     # (Whisper, FFmpeg) to every download for nothing.
-    & $flutter build apk --release --target-platform android-arm64
-    if ($LASTEXITCODE) { throw 'Compilation Android échouée' }
+    # Flutter writes warnings on stderr; Windows PowerShell 5.1 would stop on them
+    # under "Stop". The exit code decides.
+    $ErrorActionPreference = 'Continue'
+    & $flutter build apk --release --target-platform android-arm64 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($code) { throw 'Compilation Android échouée' }
 } finally { Pop-Location }
 $apk = Join-Path $app 'build\app\outputs\flutter-apk\app-release.apk'
 Copy-Item $apk (Join-Path $root 'NoteAI.apk') -Force
