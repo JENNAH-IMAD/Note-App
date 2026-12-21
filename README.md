@@ -97,22 +97,25 @@ Les moteurs optionnels s’installent avec `scripts\install-stt.ps1 -Engine fihr
 
 ## Commandes vocales
 
-Dis « NoteAI » (« Note A I » ou « Note IA »), puis la commande :
+Dis « NoteAI » (« Note A I », « Note IA » ; « Notre AI » est aussi compris), puis la commande :
 
 | Action | Français | English | العربية | Darija |
 |---|---|---|---|---|
-| Démarrer | lance une réunion | start a meeting | ابدأ الاجتماع | بدا الريونيون |
+| Démarrer | lance une réunion | start the meeting | ابدأ الاجتماع | بدا الريونيون · bda meeting |
 | Avec l’écran | lance une réunion avec l’écran | start a meeting with the screen | ابدأ الاجتماع مع الشاشة | بدا مع الشاشة |
-| Pause | pause | pause the meeting | توقف مؤقتًا | وقف شوية |
-| Reprendre | reprends | resume | تابع | كمل |
+| Pause | mets en pause, pose la réunion | pause the meeting | توقف مؤقتًا | وقف شوية · wagaf réunion |
+| Reprendre | reprends, reprendre la réunion | resume the meeting | تابع | كمل · kamel meeting |
 | Repère | ajoute un repère | add a marker | ضع علامة | دير علامة |
-| Arrêter | arrête la réunion | stop the meeting | أنهِ الاجتماع | سالي الريونيون |
-| Annuler | annule la réunion | cancel the meeting | ألغِ الاجتماع | لغي الريونيون |
+| Arrêter | arrête, stoppe, termine | stop the meeting | أنهِ الاجتماع | سالي الريونيون · sali |
+| Enregistrer | enregistre la réunion, sauvegarde-la | save the meeting | احفظ الاجتماع | سجل الريونيون · sajjel, save |
+| Supprimer | annule la réunion, supprime-la | cancel the meeting | ألغِ الاجتماع | لغي الريونيون · msah meeting |
 | Note | nouvelle note | new note | ملاحظة جديدة | نوطة جديدة |
 
-- En français, le plus fiable est de dire « NoteAI », d’attendre le signal de l’île, puis la commande. En anglais, d’une traite fonctionne aussi.
+- Chaque verbe se dit avec « la », « le », « la réunion », « l’enregistrement » ou « la capture » : « mets l’enregistrement en pause », « supprime-la ». Une phrase négative ne supprime rien (« ne supprime pas, enregistre-la »).
+- La commande tient compte de ce qui se passe : « lance » pendant une pause reprend la réunion, et « supprime-la » dans les 3 minutes qui suivent l’arrêt propose de retirer la réunion qui vient d’être enregistrée, avec confirmation.
+- En anglais, Windows comprend la commande aussitôt, d’une traite. En français, le plus fiable est de dire « NoteAI », d’attendre le signal de l’île, puis la commande ; Whisper la lit en quelques secondes si Windows ne l’a pas reconnue. La réponse s’affiche en entier sur l’île, même pendant l’enregistrement.
 - La voix sert aussi à dicter : « note : rappeler Sara », « tâche : envoyer le devis demain ».
-- Une réunion lancée à la voix démarre après un décompte 3-2-1 ; « annule » demande toujours une confirmation avant de supprimer.
+- Une réunion lancée à la voix démarre après un décompte 3-2-1 ; « supprime » demande toujours une confirmation avant d’effacer quoi que ce soit.
 - L’ancien nom, « Appel Studio », reste compris.
 
 ## Captures

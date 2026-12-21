@@ -97,7 +97,10 @@ impl Studio {
             x + 17,
             y + 17,
             size - 205,
-            speech::language_name(&p.speech).unwrap_or("Automatique"),
+            &format!(
+                "Langue de transcription  ·  {}",
+                speech::language_name(&p.speech).unwrap_or("détection automatique")
+            ),
             14,
             true,
             INK,

@@ -28,7 +28,7 @@ const VALUE: &str = "AppelStudio.Voix";
 const NO_WINDOW: u32 = 0x0800_0000;
 /// Phrases heard by the French recognizer.
 /// « NoteAI » is said « Note A I » or « Note IA »; the old name still works.
-pub const PHRASES: [&str; 9] = [
+pub const PHRASES: [&str; 10] = [
     "Note AI",
     "Ouvre Note AI",
     "Lance Note AI",
@@ -38,6 +38,7 @@ pub const PHRASES: [&str; 9] = [
     "Appel Studio",
     "Ouvre Appel Studio",
     "Apple Studio",
+    "Notre AI",
 ];
 /// Phrases heard by the English recognizer: the French one cannot hear
 /// "Note AI" said the English way.
@@ -49,8 +50,9 @@ pub const ENGLISH: [&str; 5] = [
     "Apple Studio",
 ];
 /// Wake words that can be followed by an order in the same breath.
-const WAKE_FR: [&str; 5] = [
+const WAKE_FR: [&str; 6] = [
     "Note AI",
+    "Notre AI",
     "Note A I",
     "Note IA",
     "Appel Studio",
@@ -69,7 +71,7 @@ fn wake_words(keys: &[&str]) -> usize {
             ["noteai" | "noteia" | "appel" | "apple" | "studio" | "ابل" | "ستوديو", ..] => {
                 1
             }
-            ["note" | "notes" | "nout" | "نوت", "ai" | "ia" | "aye" | "eye", ..] => 2,
+            ["note" | "notes" | "notre" | "nout" | "نوت", "ai" | "ia" | "aye" | "eye", ..] => 2,
             ["note" | "notes" | "nout" | "نوت", "a" | "i", "i" | "a", ..] => 3,
             ["نوت", "اي" | "ايه", "اي", ..] => 3,
             _ => 0,
@@ -147,88 +149,253 @@ impl Order {
 /// The orders, as Paramètres shows them.
 pub const HELP: &str = "Dis « NoteAI », puis la commande : d’une traite, ou après le signal de l’île.
 
-Français · lance une réunion · lance une réunion avec l’écran · pause · reprends · ajoute un repère · arrête la réunion · enregistre la réunion · annule la réunion · nouvelle note
+Français · lance une réunion · lance une réunion avec l’écran · mets en pause (pause, suspends) · reprends (continue, relance) · ajoute un repère · arrête (stoppe, termine) · enregistre-la (sauvegarde, garde-la) · supprime-la (annule, efface) · nouvelle note
 
-English · start a meeting · start a meeting with the screen · pause the meeting · resume · add a marker · stop the meeting · save the meeting · cancel the meeting · new note
+English · start a meeting · start a meeting with the screen · pause (put it on hold) · resume (continue) · add a marker · stop (end it) · save it (keep it) · delete it (cancel, discard) · new note
 
 العربية · ابدأ الاجتماع · ابدأ الاجتماع مع الشاشة · توقف مؤقتًا · تابع · ضع علامة · أنهِ الاجتماع · احفظ الاجتماع · ألغِ الاجتماع · ملاحظة جديدة
 
 Darija · بدا الريونيون · بدا مع الشاشة · وقف شوية · كمل · دير علامة · سالي الريونيون · سجل الريونيون · لغي الريونيون · نوطة جديدة
 
-Le français et l’anglais sont compris aussitôt par Windows. L’arabe et la darija passent par Whisper, sur ce PC, en quelques secondes : installe les moteurs et choisis la langue de transcription dans Paramètres. Une réunion démarre toujours après 3-2-1, et « annule » demande avant de supprimer quoi que ce soit.";
+Darija en lettres latines · bda r-réunion (ou meeting) · wagaf · kamel · dir 3alama · sali · sajjel · msah · nouta jdida
 
+Le français et l’anglais sont compris aussitôt par Windows. L’arabe et la darija passent par Whisper, sur ce PC, en quelques secondes : installe les moteurs et choisis la langue de transcription dans Paramètres. Une réunion démarre toujours après 3-2-1, et « supprime-la » demande avant de supprimer quoi que ce soit, même juste après l’arrêt.";
+
+/// Every verb with every way of naming what it acts on, as one phrase each.
+#[cfg(test)]
+fn phrases(list: &[Spec]) -> Vec<(String, Order)> {
+    let mut out: Vec<(String, Order)> = Vec::new();
+    for (verbs, objects, order) in list {
+        for verb in *verbs {
+            for object in *objects {
+                let phrase = verb.replace('_', object).replace("  ", " ");
+                let phrase = phrase.trim().to_owned();
+                if !out.iter().any(|(p, _)| *p == phrase) {
+                    out.push((phrase, *order));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// What a French order acts on: « supprime-la », « mets l'enregistrement en
+/// pause ». « _ » in a verb stands for it.
+const IT_FR: &[&str] = &[
+    "",
+    "la",
+    "le",
+    "la réunion",
+    "l'enregistrement",
+    "la capture",
+    "cette réunion",
+    "cet enregistrement",
+];
+const DARIJA_IT: &[&str] = &["", "réunion", "la réunion", "meeting", "le meeting"];
+const MEETING_FR: &[&str] = &[
+    "une réunion",
+    "la réunion",
+    "l'enregistrement",
+    "un enregistrement",
+    "une capture",
+];
+const WITH_SCREEN_FR: &[&str] = &[
+    "une réunion avec l'écran",
+    "la réunion avec l'écran",
+    "une réunion avec capture",
+    "l'enregistrement avec l'écran",
+    "l'enregistrement de l'écran",
+];
 /// Orders recognized at once by the French recognizer.
-const ORDERS_FR: &[(&str, Order)] = &[
-    ("lance une réunion", Order::Start),
-    ("lance la réunion", Order::Start),
-    ("démarre une réunion", Order::Start),
-    ("démarre la réunion", Order::Start),
-    ("commence la réunion", Order::Start),
-    ("nouvelle réunion", Order::Start),
-    ("lance l'enregistrement", Order::Start),
-    ("démarre l'enregistrement", Order::Start),
-    ("lance une réunion avec l'écran", Order::Screen),
-    ("lance la réunion avec l'écran", Order::Screen),
-    ("démarre une réunion avec l'écran", Order::Screen),
-    ("lance une réunion avec capture", Order::Screen),
-    ("enregistre l'écran", Order::Screen),
-    ("capture l'écran", Order::Screen),
-    ("pause", Order::Pause),
-    ("mets en pause", Order::Pause),
-    ("mets la réunion en pause", Order::Pause),
-    ("fais une pause", Order::Pause),
-    ("reprends", Order::Resume),
-    ("reprends la réunion", Order::Resume),
-    ("continue", Order::Resume),
-    ("continue la réunion", Order::Resume),
-    ("ajoute un repère", Order::Marker),
-    ("nouveau repère", Order::Marker),
-    ("marque ce moment", Order::Marker),
-    ("arrête la réunion", Order::Stop),
-    ("arrête", Order::Stop),
-    ("arrête et enregistre", Order::Stop),
-    ("termine la réunion", Order::Stop),
-    ("arrête l'enregistrement", Order::Stop),
-    ("enregistre la réunion", Order::Save),
-    ("sauvegarde la réunion", Order::Save),
-    ("annule la réunion", Order::Cancel),
-    ("annule", Order::Cancel),
-    ("annule l'enregistrement", Order::Cancel),
-    ("supprime l'enregistrement", Order::Cancel),
-    ("nouvelle note", Order::Note),
-    ("prends une note", Order::Note),
+/// A verb, the words it acts on, and the order: the listener makes every
+/// phrase itself, so that its command line stays short.
+type Spec = (&'static [&'static str], &'static [&'static str], Order);
+const ORDERS_FR: &[Spec] = &[
+    // The infinitive, as people often say it: « reprendre la réunion ».
+    (
+        &["lancer _", "démarrer _", "commencer _"],
+        MEETING_FR,
+        Order::Start,
+    ),
+    (
+        &["mettre _ en pause", "pose _", "poser _"],
+        IT_FR,
+        Order::Pause,
+    ),
+    (&["reprendre _", "continuer _"], IT_FR, Order::Resume),
+    (&["arrêter _", "terminer _"], IT_FR, Order::Stop),
+    (&["enregistrer _", "sauvegarder _"], IT_FR, Order::Save),
+    (
+        &["annuler _", "supprimer _", "effacer _"],
+        IT_FR,
+        Order::Cancel,
+    ),
+    // Darija in Latin letters, as it is said: « bda r-réunion », « kamel l meeting ».
+    (&["bda _"], DARIJA_IT, Order::Start),
+    (&["wagaf _", "wagef _", "wqef _"], DARIJA_IT, Order::Pause),
+    (&["kamel _", "kemmel _"], DARIJA_IT, Order::Resume),
+    (&["sajjel _", "sejjel _"], DARIJA_IT, Order::Save),
+    (&["msah _", "mse7 _"], DARIJA_IT, Order::Cancel),
+    (
+        &["lance _", "démarre _", "commence _"],
+        MEETING_FR,
+        Order::Start,
+    ),
+    (
+        &["nouvelle réunion", "enregistre une réunion"],
+        &[""],
+        Order::Start,
+    ),
+    (
+        &["lance _", "démarre _", "commence _"],
+        WITH_SCREEN_FR,
+        Order::Screen,
+    ),
+    (
+        &["enregistre l'écran", "capture l'écran", "filme l'écran"],
+        &[""],
+        Order::Screen,
+    ),
+    (
+        &[
+            "pause _",
+            "mets _ en pause",
+            "mets en pause _",
+            "mets pause",
+            "fais une pause",
+            "on fait une pause",
+            "suspends _",
+        ],
+        IT_FR,
+        Order::Pause,
+    ),
+    (
+        &[
+            "reprends _",
+            "continue _",
+            "relance _",
+            "enlève la pause",
+            "fin de la pause",
+            "arrête la pause",
+        ],
+        IT_FR,
+        Order::Resume,
+    ),
+    (
+        &[
+            "ajoute un repère",
+            "mets un repère",
+            "nouveau repère",
+            "repère",
+            "marque ce moment",
+            "marque ça",
+        ],
+        &[""],
+        Order::Marker,
+    ),
+    (
+        &["arrête _", "stoppe _", "termine _", "finis _", "coupe _"],
+        IT_FR,
+        Order::Stop,
+    ),
+    (
+        &[
+            "stop",
+            "fin de la réunion",
+            "c'est fini",
+            "arrête et enregistre",
+            "arrête et sauvegarde",
+        ],
+        &[""],
+        Order::Stop,
+    ),
+    (
+        &["enregistre _", "sauvegarde _", "sauve _", "garde _"],
+        IT_FR,
+        Order::Save,
+    ),
+    (
+        &[
+            "annule _",
+            "supprime _",
+            "efface _",
+            "jette _",
+            "mets _ à la poubelle",
+        ],
+        IT_FR,
+        Order::Cancel,
+    ),
+    (
+        &[
+            "nouvelle note",
+            "prends une note",
+            "crée une note",
+            "ouvre une note",
+        ],
+        &[""],
+        Order::Note,
+    ),
+];
+const IT_EN: &[&str] = &[
+    "",
+    "it",
+    "the meeting",
+    "the recording",
+    "this meeting",
+    "this recording",
+];
+const NAMED_EN: &[&str] = &[
+    "it",
+    "the meeting",
+    "the recording",
+    "this meeting",
+    "this recording",
 ];
 /// Orders recognized at once by the English recognizer.
-const ORDERS_EN: &[(&str, Order)] = &[
-    ("start a meeting", Order::Start),
-    ("start the meeting", Order::Start),
-    ("start recording", Order::Start),
-    ("new meeting", Order::Start),
-    ("record the meeting", Order::Start),
-    ("start a meeting with screen", Order::Screen),
-    ("start a meeting with the screen", Order::Screen),
-    ("record the screen", Order::Screen),
-    ("record my screen", Order::Screen),
-    ("pause", Order::Pause),
-    ("pause the meeting", Order::Pause),
-    ("pause recording", Order::Pause),
-    ("resume", Order::Resume),
-    ("resume the meeting", Order::Resume),
-    ("continue", Order::Resume),
-    ("add a marker", Order::Marker),
-    ("mark this moment", Order::Marker),
-    ("stop the meeting", Order::Stop),
-    ("stop", Order::Stop),
-    ("stop recording", Order::Stop),
-    ("end the meeting", Order::Stop),
-    ("stop and save", Order::Stop),
-    ("save the meeting", Order::Save),
-    ("cancel the meeting", Order::Cancel),
-    ("cancel", Order::Cancel),
-    ("cancel recording", Order::Cancel),
-    ("discard the recording", Order::Cancel),
-    ("new note", Order::Note),
-    ("take a note", Order::Note),
+const ORDERS_EN: &[Spec] = &[
+    (
+        &["start _", "begin _"],
+        &["a meeting", "the meeting", "recording", "a recording"],
+        Order::Start,
+    ),
+    (&["new meeting", "record the meeting"], &[""], Order::Start),
+    (
+        &[
+            "start a meeting with screen",
+            "start a meeting with the screen",
+            "record the screen",
+            "record my screen",
+        ],
+        &[""],
+        Order::Screen,
+    ),
+    (&["pause _"], IT_EN, Order::Pause),
+    (&["hold _", "put _ on hold"], NAMED_EN, Order::Pause),
+    (
+        &["resume _", "continue _", "unpause _"],
+        IT_EN,
+        Order::Resume,
+    ),
+    (&["carry on", "end the pause"], &[""], Order::Resume),
+    (
+        &[
+            "add a marker",
+            "mark this moment",
+            "add a bookmark",
+            "bookmark this",
+        ],
+        &[""],
+        Order::Marker,
+    ),
+    (&["stop _"], IT_EN, Order::Stop),
+    (&["end _", "finish _"], NAMED_EN, Order::Stop),
+    (&["stop recording", "stop and save"], &[""], Order::Stop),
+    (&["save _"], IT_EN, Order::Save),
+    (&["keep _"], NAMED_EN, Order::Save),
+    (&["cancel _", "delete _", "discard _"], IT_EN, Order::Cancel),
+    (&["trash _", "throw _ away"], NAMED_EN, Order::Cancel),
+    (&["cancel recording"], &[""], Order::Cancel),
+    (&["new note", "take a note"], &[""], Order::Note),
 ];
 
 /// Text in a comparable form: lower case, no accents nor Arabic vowel marks,
@@ -303,9 +470,14 @@ pub fn understand(text: &str) -> Option<Order> {
         "annul*",
         "supprim*",
         "effac*",
+        "jett*",
+        "poubelle",
+        "detrui*",
         "cancel*",
         "discard*",
         "delete*",
+        "trash*",
+        "throw",
         "lghi*",
         "l8i*",
         "mse7*",
@@ -319,6 +491,17 @@ pub fn understand(text: &str) -> Option<Order> {
         "تسن*",
         "بوز",
         "pause*",
+        "وقف*",
+        "wqef*",
+        "wqf",
+        "wag*",
+        "weg*",
+        "wa9*",
+        "w9ef*",
+        "pose",
+        "poser",
+        "suspend*",
+        "hold",
         "chwi*",
         "chouia",
         "chouiya",
@@ -333,8 +516,13 @@ pub fn understand(text: &str) -> Option<Order> {
         "repren*",
         "repris",
         "continu*",
+        "relanc*",
+        "unpaus*",
+        "carry",
         "resum*",
         "kemm*",
+        "kamel*",
+        "kaml*",
         "kamm*",
         "kmel*",
         "zid",
@@ -380,7 +568,6 @@ pub fn understand(text: &str) -> Option<Order> {
     ];
     const STOP: &[&str] = &[
         "اوقف*",
-        "وقف*",
         "توقف*",
         "حبس*",
         "سالي*",
@@ -392,12 +579,14 @@ pub fn understand(text: &str) -> Option<Order> {
         "arret*",
         "stop*",
         "termin*",
+        "fini*",
+        "fin",
+        "coupe*",
         "end",
+        "finish*",
         "7bes*",
         "hbes*",
         "sali*",
-        "wqef*",
-        "wqf",
     ];
     const SAVE: &[&str] = &[
         "سجل*",
@@ -406,8 +595,11 @@ pub fn understand(text: &str) -> Option<Order> {
         "سيفي*",
         "enregistr*",
         "sauvegard*",
+        "sauve",
+        "garde*",
+        "conserv*",
         "save*",
-        "record*",
+        "keep",
         "sejjel*",
         "sajjel*",
         "sjel*",
@@ -425,6 +617,38 @@ pub fn understand(text: &str) -> Option<Order> {
         return None;
     }
     let [cancel, pause, resume, marker, screen, start, stop, save, note] = found;
+    // « ne supprime pas », « don't delete it » : never a deletion. Darija
+    // says it with « ma…ch » around the verb: « ma tmse7ch », « ماتمسحش ».
+    const NOT: &[&str] = &[
+        "pas", "not", "dont", "don", "never", "jamais", "لا", "ماشي", "machi",
+    ];
+    let denied = any(NOT)
+        || words.iter().any(|w| {
+            (w.starts_with("ما") && w.ends_with("ش") && w.chars().count() > 4)
+                || (w.starts_with("ma") && w.ends_with("ch") && w.len() > 5)
+        });
+    let cancel = cancel && !denied;
+    // « arrête la pause », « fin de la pause », « end the pause » : it goes on.
+    // « record the meeting » starts one; « stop recording » still stops it.
+    let record = any(&["record*"]);
+    // « enregistre une réunion » : a new one, not the running one.
+    let fresh = save && any(MEETING) && any(&["une", "un", "nouvelle", "nouveau"]);
+    // « lance une réunion avec capture » : the capture of the screen.
+    let screen = screen || words.windows(2).any(|w| w == ["avec", "capture"]);
+    let pause_ends = pause
+        && !cancel
+        && (0..words.len()).any(|i| {
+            let at = |k: usize| words.get(i + k).copied().unwrap_or("");
+            matches!(
+                at(0),
+                "fin" | "end" | "enleve" | "arrete" | "stop" | "termine"
+            ) && (at(1) == "pause"
+                || (matches!(at(1), "la" | "de" | "the") && at(2) == "pause")
+                || (at(1) == "de" && at(2) == "la" && at(3) == "pause"))
+        });
+    if pause_ends {
+        return Some(Order::Resume);
+    }
     // « أنهِ الاجتماع » : « انه » alone is too common to stop anything.
     let finish = words.contains(&"انه") && any(MEETING);
     if cancel {
@@ -437,10 +661,12 @@ pub fn understand(text: &str) -> Option<Order> {
         Some(Order::Marker)
     } else if screen && !stop {
         Some(Order::Screen)
-    } else if start || (any(NEW) && any(MEETING) && !note) {
+    } else if start || fresh || (any(NEW) && any(MEETING) && !note) {
         Some(Order::Start)
     } else if stop || finish {
         Some(Order::Stop)
+    } else if record && !save {
+        Some(Order::Start)
     } else if save {
         Some(Order::Save)
     } else if note {
@@ -840,8 +1066,8 @@ fn order_language() -> &'static str {
 /// The words Whisper should expect, in the language of the orders.
 fn order_hint(language: &str) -> &'static str {
     match language {
-        "fr" => "NoteAI : lance une réunion, avec l'écran, pause, reprends, ajoute un repère, arrête la réunion, enregistre, annule, nouvelle note.",
-        "en" => "NoteAI: start a meeting, with the screen, pause, resume, add a marker, stop the meeting, save, cancel, new note.",
+        "fr" => "NoteAI : lance une réunion, avec l'écran, mets en pause, reprends, ajoute un repère, arrête la réunion, enregistre-la, sauvegarde, supprime-la, annule, nouvelle note.",
+        "en" => "NoteAI: start a meeting, with the screen, pause, resume, add a marker, stop the meeting, save it, delete it, cancel, new note.",
         "ar" => "نوت إي آي: ابدأ الاجتماع، مع الشاشة، توقف مؤقتا، تابع، ضع علامة، أنهِ الاجتماع، احفظ، ألغِ، ملاحظة جديدة. بدا الريونيون، وقف شوية، كمل، دير علامة، سالي، سجل، لغي، نوطة جديدة.",
         _ => "",
     }
@@ -869,6 +1095,15 @@ $state = [ordered]@{ etat = 'demarrage'; protocole = 'PROTOCOL'; debut = (Get-Da
 function Save { try { [IO.File]::WriteAllLines($status, [string[]]@($state.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })) } catch {} }
 Save
 $ears = @{}
+# Each verb with each word it acts on: « supprime _ » and « la » → « supprime la ».
+function Expand([object[]]$specs) {
+  $seen = @{}; $out = New-Object System.Collections.ArrayList
+  foreach ($s in $specs) { foreach ($v in $s[0]) { foreach ($w in $s[1]) {
+    $p = (($v -replace '_', $w) -replace '\s+', ' ').Trim()
+    if (-not $seen.ContainsKey($p)) { $seen[$p] = 1; [void]$out.Add(@($p, $s[2])) }
+  } } }
+  return ,$out.ToArray()
+}
 function Orders([Globalization.CultureInfo]$culture, [object[]]$orders) {
   $choices = New-Object System.Speech.Recognition.Choices
   foreach ($o in $orders) {
@@ -929,9 +1164,10 @@ function Ear([string]$name, [string[]]$phrases, [string[]]$wake, [object[]]$orde
 try {
   Add-Type -AssemblyName System.Speech
   $GB = [System.Speech.Recognition.GrammarBuilder]
-  Ear 'fr-FR' @(PHRASES) @(WAKE_FR) @(ORDERS_FR)
+OBJECTS
+  Ear 'fr-FR' @(PHRASES) @(WAKE_FR) (Expand @(ORDERS_FR))
   try {
-    if ([System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() | Where-Object { $_.Culture.Name -eq 'en-US' }) { Ear 'en-US' @(ENGLISH) @(WAKE_EN) @(ORDERS_EN) }
+    if ([System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() | Where-Object { $_.Culture.Name -eq 'en-US' }) { Ear 'en-US' @(ENGLISH) @(WAKE_EN) (Expand @(ORDERS_EN)) }
   } catch {}
 } catch {
   $state.etat = 'erreur'; $state.erreur = $_.Exception.Message; Save
@@ -943,7 +1179,7 @@ function Plain([string]$text) {
 }
 # "appel studio", "apple studio", "appelle le studio", "a pel studio"...
 # "note ai", "note a i", "note ia", "noteai", and the old name.
-$spoken = '(^| )((h?a+p+[aeiou]*l+e*s?|a pel+e?) (le )?st[ouy]+d[iy]?o|no+te?s? ?(a ?i|i ?a|aye?|eye))( |$)'
+$spoken = '(^| )((h?a+p+[aeiou]*l+e*s?|a pel+e?) (le )?st[ouy]+d[iy]?o|no+t(re|e?s?) ?(a ?i|i ?a|aye?|eye))( |$)'
 # The best reading of a grammar among the result and its alternates.
 function Best($r, [string]$name) {
   $best = $null
@@ -965,6 +1201,9 @@ function Say([string]$line, [string]$group) {
 function Clip($r) {
   # The other recognizer already understood the order, or wrote the sentence.
   if (-not $clips -or -not $r.Audio -or (Recent 'cmd') -or (Recent 'audio')) { return }
+  # What Windows wrote of it, read at once by the Studio: an order in other
+  # words goes without waiting for Whisper.
+  [Console]::Out.WriteLine('TEXTE ' + ($r.Text -replace '[\r\n]', ' '))
   try {
     $path = Join-Path $clips ([guid]::NewGuid().ToString('N') + '.wav')
     $out = [IO.File]::Create($path)
@@ -1071,9 +1310,25 @@ fn quoted(s: &str) -> String {
 /// [clips] the folder of the sentences left to Whisper.
 fn script_for(status: &Path, input: Option<&Path>, clips: Option<&Path>) -> String {
     let list = |l: &[&str]| l.iter().map(|p| quoted(p)).collect::<Vec<_>>().join(",");
-    let orders = |l: &[(&str, Order)]| {
+    // Each list of words is written once, then named: $o0, $o1…
+    let mut lists: Vec<&[&str]> = Vec::new();
+    for (_, objects, _) in ORDERS_FR.iter().chain(ORDERS_EN) {
+        if !lists.contains(objects) {
+            lists.push(objects);
+        }
+    }
+    let named = lists
+        .iter()
+        .enumerate()
+        .map(|(i, l)| format!("$o{i} = @({})", list(l)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let orders = |l: &[Spec]| {
         l.iter()
-            .map(|(p, o)| format!("@({},{})", quoted(p), quoted(o.code())))
+            .map(|(verbs, objects, o)| {
+                let at = lists.iter().position(|x| x == objects).unwrap_or(0);
+                format!("@(@({}),$o{at},{})", list(verbs), quoted(o.code()))
+            })
             .collect::<Vec<_>>()
             .join(",")
     };
@@ -1083,12 +1338,20 @@ fn script_for(status: &Path, input: Option<&Path>, clips: Option<&Path>) -> Stri
         .replace("ENGLISH", &list(&ENGLISH))
         .replace("WAKE_FR", &list(&WAKE_FR))
         .replace("WAKE_EN", &list(&WAKE_EN))
+        .replace("OBJECTS", &named)
         .replace("ORDERS_FR", &orders(ORDERS_FR))
         .replace("ORDERS_EN", &orders(ORDERS_EN))
         .replace("'STATUS'", &quoted(&status.display().to_string()))
         .replace("INPUT", &path(input))
         .replace("CLIPS", &path(clips))
         .replace("PROTOCOL", &PROTOCOL.to_string())
+        // The comments and the indentation stay here: Windows limits the
+        // length of the command line that carries the script.
+        .lines()
+        .map(str::trim_start)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// Sentences waiting for Whisper: deleted as soon as they are read.
@@ -1315,7 +1578,11 @@ pub fn listen() -> Result<()> {
                             warmed = Some(Instant::now());
                             std::thread::spawn(warm_up);
                         }
-                    } else if let Some(order) = line.strip_prefix("CMD ").and_then(Order::parse) {
+                    } else if let Some(order) = line
+                        .strip_prefix("CMD ")
+                        .and_then(Order::parse)
+                        .or_else(|| line.strip_prefix("TEXTE ").and_then(at_once))
+                    {
                         ordered_at = Some(Instant::now());
                         // Both recognizers, or a sentence said twice: one order.
                         if last_order
@@ -1325,8 +1592,13 @@ pub fn listen() -> Result<()> {
                             wake(Some(order.code()));
                         }
                     } else if let Some(file) = line.strip_prefix("AUDIO ").map(PathBuf::from) {
+                        // The words Windows wrote were already an order.
+                        if ordered_at.is_some_and(|t| t.elapsed() < Duration::from_secs(2)) {
+                            if file.parent() == Some(clips.as_path()) {
+                                let _ = std::fs::remove_file(&file);
+                            }
                         // Only a sentence the listener wrote in its own folder.
-                        if file.parent() == Some(clips.as_path()) {
+                        } else if file.parent() == Some(clips.as_path()) {
                             wake(Some("wait"));
                             let tx = done_tx.clone();
                             let asked = Instant::now();
@@ -1377,6 +1649,16 @@ pub fn listen() -> Result<()> {
     let _ = std::fs::remove_dir_all(&clips);
     unsafe { CloseHandle(mutex) };
     Ok(())
+}
+
+/// An order in what Windows wrote of a sentence, carried out without waiting
+/// for Whisper. Words to keep (a note, a task, a title) still wait for it:
+/// Windows writes them less well.
+fn at_once(text: &str) -> Option<Order> {
+    if text.trim().is_empty() || dictation(text).is_some() {
+        return None;
+    }
+    understand(text)
 }
 
 /// Reads the model once so that Windows keeps it in memory: Whisper then
@@ -1814,6 +2096,29 @@ mod tests {
         assert_eq!(read_dictation(&dir), Some(Dictation::Ask("quand ?".into())));
         let _ = std::fs::remove_dir_all(&dir);
     }
+    /// Windows refuses a command line over 32 767 characters: the listener
+    /// would never start.
+    #[test]
+    fn listener_command_line_fits_windows() {
+        let line = encoded(&script()).len() + 64;
+        assert!(line < 30_000, "{line} caractères");
+        let fr = phrases(ORDERS_FR);
+        let en = phrases(ORDERS_EN);
+        assert!(fr.len() > 150 && en.len() > 60, "{} {}", fr.len(), en.len());
+        let mut apart = Vec::new();
+        for list in [&fr, &en] {
+            for (i, (p, o)) in list.iter().enumerate() {
+                assert!(!p.contains("  ") && p == p.trim(), "{p:?}");
+                // A phrase never means two orders.
+                assert!(list[i + 1..].iter().all(|(q, r)| q != p || r == o), "{p}");
+                // Every phrase Windows may hear is also understood from Whisper.
+                if understand(p) != Some(*o) {
+                    apart.push(format!("{p} → {:?} au lieu de {o:?}", understand(p)));
+                }
+            }
+        }
+        assert!(apart.is_empty(), "{}", apart.join("\n"));
+    }
     #[test]
     fn encoded_command_roundtrip() {
         // "Ab" in UTF-16LE is 41 00 62 00.
@@ -1913,6 +2218,37 @@ mod hearing {
             ("en", &["Note AI, pause the meeting"], Does("pause")),
             ("en", &["Note AI, stop the meeting"], Does("stop")),
             ("en", &["Note AI", "cancel the meeting"], Does("cancel")),
+            // The same orders in the words people use.
+            ("fr", &["Note AI", "supprime la"], Does("cancel")),
+            (
+                "fr",
+                &["Note AI", "efface l'enregistrement"],
+                Does("cancel"),
+            ),
+            (
+                "fr",
+                &["Note AI", "mets l'enregistrement en pause"],
+                Does("pause"),
+            ),
+            ("fr", &["Note AI", "suspends la réunion"], Does("pause")),
+            ("fr", &["Note AI", "sauvegarde la réunion"], Does("save")),
+            ("fr", &["Note AI", "stoppe l'enregistrement"], Does("stop")),
+            (
+                "fr",
+                &["Appel Studio, supprime l'enregistrement"],
+                Does("cancel"),
+            ),
+            ("en", &["Note AI, delete the recording"], Does("cancel")),
+            ("en", &["Note AI, save it"], Does("save")),
+            ("en", &["Note AI, put it on hold"], Does("pause")),
+            // The same verbs in ordinary sentences trigger nothing.
+            ("fr", &["Il faut supprimer la page du site"], Nothing),
+            (
+                "fr",
+                &["On garde le budget pour la prochaine réunion"],
+                Nothing,
+            ),
+            ("en", &["We should delete the old files"], Nothing),
             // A sentence Windows cannot read after the wake words goes to Whisper.
             (
                 "fr",
@@ -1983,11 +2319,19 @@ mod hearing {
                 (lines, state)
             };
             let judge = |lines: &[String]| {
+                // As the Studio reads them: an order, or the words of a sentence.
                 let orders: Vec<&str> = lines
                     .iter()
-                    .filter_map(|l| l.strip_prefix("CMD "))
+                    .filter_map(|l| {
+                        l.strip_prefix("CMD ")
+                            .or_else(|| l.strip_prefix("TEXTE ").and_then(at_once).map(Order::code))
+                    })
                     .collect();
-                let clip = lines.iter().find_map(|l| l.strip_prefix("AUDIO "));
+                let mut clip = lines.iter().find_map(|l| l.strip_prefix("AUDIO "));
+                if let (Some(file), false) = (clip, orders.is_empty()) {
+                    let _ = std::fs::remove_file(file);
+                    clip = None;
+                }
                 let woke = lines.iter().any(|l| l == "APPEL");
                 if let Some(file) = clip {
                     // The sentence is a real WAV that Whisper can read.
@@ -2134,6 +2478,57 @@ fn orders_in_four_languages() {
         ("Metz en pause.", Some(Order::Pause)),
         ("Ajout un repère.", Some(Order::Marker)),
         ("L'Anse en réunion avec l'écran.", Some(Order::Screen)),
+        // The same orders said in other words, as the user says them.
+        ("Supprime-la.", Some(Order::Cancel)),
+        ("Supprime l'enregistrement.", Some(Order::Cancel)),
+        ("Efface tout.", Some(Order::Cancel)),
+        ("Jette-la à la poubelle.", Some(Order::Cancel)),
+        ("Delete it.", Some(Order::Cancel)),
+        ("Enregistre-la.", Some(Order::Save)),
+        ("Sauvegarde-la.", Some(Order::Save)),
+        ("Garde-la.", Some(Order::Save)),
+        ("Keep the recording.", Some(Order::Save)),
+        ("Ne supprime pas, enregistre-la.", Some(Order::Save)),
+        ("Don't delete it, save it.", Some(Order::Save)),
+        ("Ne supprime pas la réunion.", None),
+        ("Mets l'enregistrement en pause.", Some(Order::Pause)),
+        ("Pause l'enregistrement.", Some(Order::Pause)),
+        ("Suspends la réunion.", Some(Order::Pause)),
+        ("Pose la réunion.", Some(Order::Pause)),
+        ("Put it on hold.", Some(Order::Pause)),
+        ("Fin de la pause.", Some(Order::Resume)),
+        ("Arrête la pause.", Some(Order::Resume)),
+        ("Relance l'enregistrement.", Some(Order::Resume)),
+        ("Unpause.", Some(Order::Resume)),
+        ("Stoppe l'enregistrement.", Some(Order::Stop)),
+        ("Coupe l'enregistrement.", Some(Order::Stop)),
+        ("C'est fini.", Some(Order::Stop)),
+        ("Finish the recording.", Some(Order::Stop)),
+        ("Arrête, mets en pause.", Some(Order::Pause)),
+        // The examples of the user, with the wake words as Whisper writes them.
+        ("Notre AI, lance une réunion.", Some(Order::Start)),
+        ("Note AI, pose réunion.", Some(Order::Pause)),
+        ("Notre AI, enregistre la réunion.", Some(Order::Save)),
+        ("Notre AI, annule la réunion.", Some(Order::Cancel)),
+        ("Note AI, reprendre la réunion.", Some(Order::Resume)),
+        ("Notre AI, stop the meeting.", Some(Order::Stop)),
+        ("Note AI, start the meeting.", Some(Order::Start)),
+        ("Note AI, pause the meeting.", Some(Order::Pause)),
+        ("Note AI, save the meeting.", Some(Order::Save)),
+        ("Note AI, resume the meeting.", Some(Order::Resume)),
+        ("Note AI, cancel the meeting.", Some(Order::Cancel)),
+        ("Note AI bda meeting", Some(Order::Start)),
+        ("Note AI bda la réunion", Some(Order::Start)),
+        ("Note AI wagaf meeting", Some(Order::Pause)),
+        ("Note AI wagef la réunion", Some(Order::Pause)),
+        ("Note AI save meeting", Some(Order::Save)),
+        ("Note AI enregistrée la réunion", Some(Order::Save)),
+        ("Note AI msah meeting", Some(Order::Cancel)),
+        ("Note AI msah la réunion", Some(Order::Cancel)),
+        ("Note AI kamel meeting", Some(Order::Resume)),
+        ("Note AI kamel la réunion", Some(Order::Resume)),
+        ("وقف الريونيون", Some(Order::Pause)),
+        ("Notre AI", None),
         // Nothing to do.
         ("Appel Studio.", None),
         ("NoteAI.", None),

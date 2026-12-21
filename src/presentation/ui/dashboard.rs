@@ -332,11 +332,17 @@ impl Studio {
                 17,
                 if c.dark { 0x111113 } else { WHITE },
             );
+            // A narrow window gets the short form rather than a cut sentence.
+            let narrow = w < 800;
             c.txt(
                 x + 68,
                 y + 13,
                 w - 330,
-                "« NoteAI » : ouvre, lance ou arrête une réunion à la voix",
+                if narrow {
+                    "Pilote NoteAI à la voix"
+                } else {
+                    "« NoteAI » : ouvre, lance ou arrête une réunion à la voix"
+                },
                 15,
                 true,
                 INK,
@@ -345,7 +351,11 @@ impl Studio {
                 x + 68,
                 y + 37,
                 w - 330,
-                "Français, anglais, arabe et darija · reconnaissance sur ce PC",
+                if narrow {
+                    "« NoteAI, lance une réunion » · sur ce PC"
+                } else {
+                    "Français, anglais, arabe et darija · reconnaissance sur ce PC"
+                },
                 13,
                 false,
                 DIM,

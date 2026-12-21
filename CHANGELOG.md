@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 1.2.1 · Commandes vocales plus souples et finitions d’interface du 21 décembre 2026
+
+- Commandes vocales dites avec d’autres mots : « mets l’enregistrement en pause », « suspends », « supprime-la », « efface l’enregistrement », « enregistre-la », « sauvegarde-la », « stoppe », « termine », « relance » ; en anglais « save it », « delete the recording », « put it on hold ». Windows reconnaît chaque verbe avec « la », « le », « la réunion », « l’enregistrement », « la capture » (plus de 150 phrases en français, 60 en anglais), et Whisper comprend les mêmes formes.
+- « Notre AI » compte comme mot d’éveil. Darija en lettres latines avec « meeting » ou « réunion » : « bda » lance, « wagaf » met en pause, « kamel » reprend, « sajjel » ou « save » enregistre, « msah » supprime ; « وقف » met aussi en pause. Les infinitifs sont compris (« reprendre la réunion », « annuler la réunion », « pose la réunion »).
+- Le listener construit ces phrases lui-même : son script reste sous la limite de longueur de la ligne de commande de Windows, ce qu’un test vérifie.
+- Ce que Windows a écrit d’une phrase après « NoteAI » est lu aussitôt par le Studio : une commande dite autrement part sans attendre Whisper, qui reste le recours.
+- Une phrase négative ne supprime rien (« ne supprime pas », « don’t delete it »). « Arrête la pause » ou « fin de la pause » reprend la réunion ; « enregistre une réunion » en lance une nouvelle au lieu d’arrêter celle en cours.
+- Commandes selon la situation : « lance » pendant une pause reprend la réunion ; « pause » déjà en pause et « reprends » sans pause le disent ; « supprime-la » dans les 3 minutes qui suivent l’arrêt propose de retirer la réunion qui vient d’être enregistrée (confirmation, fichiers conservés).
+- L’île s’élargit pour afficher ses notifications en entier, et les affiche aussi pendant l’enregistrement : la réponse à une commande vocale ne se perd plus derrière le chronomètre.
+- Accueil : dans une fenêtre étroite, le bandeau de la commande vocale prend une forme courte au lieu d’être coupé. Paramètres : la ligne de langue s’intitule « Langue de transcription ».
+
 ## 1.2.1 · NoteAI et Assistant IA du 19 décembre 2026
 
 - Logo final : icônes Android et iPhone tirées de l’illustration de référence (docs/images/logo.png, texture et relief) par scripts/icons.ps1 ; tracé vectoriel mesuré sur elle (coins plus ronds, barres plus épaisses, carré noir en dégradé avec reflet en haut à gauche) pour l’icône Windows, les fenêtres, l’app, le site et le favicon.

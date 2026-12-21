@@ -76,11 +76,14 @@ fn capsule(c: &mut Canvas, id: &str, r: [i32; 4], label: &str, light: bool) {
 impl Studio {
     /// Compact pill and unfolded panel sizes, in logical pixels.
     pub(crate) fn island_size(&self) -> ((f32, f32), (f32, f32)) {
-        let compact = if self.rec.is_some() {
-            (212., 38.)
-        } else {
-            (232., 38.)
-        };
+        let rest = if self.rec.is_some() { 212. } else { 232. };
+        // A notification widens the pill so that it is read whole: the answer
+        // to a voice order is often only shown there.
+        let wide = self.toast_text().map_or(rest, |text| {
+            let extra = if self.rec.is_some() { 96. } else { 64. };
+            (text.chars().count() as f32 * 6.6 + extra).clamp(rest, 480.)
+        });
+        let compact = (wide, 38.);
         (compact, (PANEL_W as f32, PANEL_H as f32))
     }
     /// Bottom corner radius for a morph progress: a full capsule, then a soft panel.
@@ -96,6 +99,12 @@ impl Studio {
         c.hit("more", [0, 0, c.w, c.h]);
         if let Some(ctrl) = &self.rec {
             let paused = ctrl.paused.load(Relaxed);
+            // The answer to an order said during the meeting, beside the light.
+            if let Some(text) = self.toast_text() {
+                self.capture_light(c, 22, mid);
+                c.txt(40, mid - 10, c.w - 52, text, 13, true, TEXT);
+                return;
+            }
             let starting = !ctrl.started.load(Relaxed);
             self.capture_light(c, 22, mid);
             let time = if starting {

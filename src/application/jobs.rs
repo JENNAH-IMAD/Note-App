@@ -237,6 +237,7 @@ impl Studio {
                 let elapsed = fs::metadata(&self.file)
                     .map(|m| m.len().saturating_sub(44) / 32)
                     .unwrap_or(0);
+                self.last_capture = Some((self.store.meetings[0].id.clone(), Instant::now()));
                 let m = &mut self.store.meetings[0];
                 m.duration_ms = elapsed;
                 m.recorded_at = m.media_time().or_else(|| Some(Local::now().naive_local()));
@@ -543,6 +544,10 @@ impl Studio {
         self.toast = Some((text, Instant::now(), tone));
         if !self.main.is_null() {
             host::animate_toast(self.main);
+            // The pill widens to show the whole notification.
+            if !self.mini.is_null() && unsafe { IsWindowVisible(self.mini) } != 0 {
+                unsafe { host::position(self, false) };
+            }
             host::redraw(self.mini);
         }
     }
@@ -760,8 +765,21 @@ impl Studio {
                 Ok(())
             }
             ("start" | "screen" | "save", None) => self.record_by_voice(code == "screen"),
+            // « lance » during a pause: the meeting goes on, it is not a new one.
+            ("start" | "screen", Some(ctrl)) if ctrl.paused.load(Relaxed) => {
+                self.voice_order("resume")?;
+                return Ok(());
+            }
             ("start" | "screen", Some(_)) => {
                 self.voice_notify("Une réunion est déjà en cours", 3);
+                Ok(())
+            }
+            ("pause", Some(ctrl)) if ctrl.paused.load(Relaxed) => {
+                self.voice_notify("Déjà en pause · « NoteAI, reprends » pour continuer", 3);
+                Ok(())
+            }
+            ("resume", Some(ctrl)) if !ctrl.paused.load(Relaxed) => {
+                self.voice_notify("La capture continue déjà", 3);
                 Ok(())
             }
             ("pause" | "resume", Some(ctrl)) => {
@@ -794,6 +812,11 @@ impl Studio {
                 self.reveal();
                 self.discard()
             }
+            // « supprime-la » just after « arrête » : the meeting it became.
+            ("cancel", None) if self.recent_capture().is_some() => {
+                self.reveal();
+                self.remove_recent_capture()
+            }
             ("note", _) => self.act("blank"),
             ("dictation", ctrl) => self.dictated(ctrl),
             ("pause" | "resume" | "marker" | "stop" | "cancel", None) => {
@@ -810,6 +833,34 @@ impl Studio {
                 .find(|l| !l.trim().is_empty())
                 .unwrap_or("Commande impossible");
             self.voice_notify(line.trim().to_owned(), 2);
+        }
+        Ok(())
+    }
+    /// The meeting the last capture became, if it was saved a moment ago.
+    fn recent_capture(&self) -> Option<usize> {
+        let (id, at) = self.last_capture.as_ref()?;
+        if at.elapsed() > std::time::Duration::from_secs(180) {
+            return None;
+        }
+        self.store
+            .meetings
+            .iter()
+            .position(|m| &m.id == id && !m.demo)
+    }
+    /// Removes the meeting a capture just became, after the usual question.
+    /// Its files stay on the PC, as for the button of the meeting.
+    fn remove_recent_capture(&mut self) -> Result<()> {
+        let Some(i) = self.recent_capture() else {
+            return Ok(());
+        };
+        self.last_capture = None;
+        self.select(i);
+        let before = self.store.meetings.len();
+        self.act("remove-meeting")?;
+        if self.store.meetings.len() < before {
+            self.voice_notify("Réunion retirée · fichiers conservés sur ce PC", 1);
+        } else {
+            self.voice_notify("Rien n’a été supprimé", 3);
         }
         Ok(())
     }
