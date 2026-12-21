@@ -97,18 +97,18 @@ Les moteurs optionnels s’installent avec `scripts\install-stt.ps1 -Engine fihr
 
 ## Commandes vocales
 
-Dis « NoteAI » (« Note A I » ou « Note IA »), puis la commande :
+Dis « NoteAI » (« Note A I », « Note IA » ; « Notre AI » est aussi compris), puis la commande :
 
 | Action | Français | English | العربية | Darija |
 |---|---|---|---|---|
-| Démarrer | lance une réunion | start a meeting | ابدأ الاجتماع | بدا الريونيون |
+| Démarrer | lance une réunion | start the meeting | ابدأ الاجتماع | بدا الريونيون · bda meeting |
 | Avec l’écran | lance une réunion avec l’écran | start a meeting with the screen | ابدأ الاجتماع مع الشاشة | بدا مع الشاشة |
-| Pause | mets en pause, suspends | pause, put it on hold | توقف مؤقتًا | وقف شوية |
-| Reprendre | reprends, continue | resume, continue | تابع | كمل |
+| Pause | mets en pause, pose la réunion | pause the meeting | توقف مؤقتًا | وقف شوية · wagaf réunion |
+| Reprendre | reprends, reprendre la réunion | resume the meeting | تابع | كمل · kamel meeting |
 | Repère | ajoute un repère | add a marker | ضع علامة | دير علامة |
-| Arrêter | arrête, stoppe, termine | stop, end it | أنهِ الاجتماع | سالي الريونيون |
-| Enregistrer | enregistre-la, sauvegarde-la | save it, keep it | احفظ الاجتماع | سجل الريونيون |
-| Supprimer | supprime-la, annule, efface | delete it, cancel, discard | ألغِ الاجتماع | لغي الريونيون |
+| Arrêter | arrête, stoppe, termine | stop the meeting | أنهِ الاجتماع | سالي الريونيون · sali |
+| Enregistrer | enregistre la réunion, sauvegarde-la | save the meeting | احفظ الاجتماع | سجل الريونيون · sajjel, save |
+| Supprimer | annule la réunion, supprime-la | cancel the meeting | ألغِ الاجتماع | لغي الريونيون · msah meeting |
 | Note | nouvelle note | new note | ملاحظة جديدة | نوطة جديدة |
 
 - Chaque verbe se dit avec « la », « le », « la réunion », « l’enregistrement » ou « la capture » : « mets l’enregistrement en pause », « supprime-la ». Une phrase négative ne supprime rien (« ne supprime pas, enregistre-la »).
