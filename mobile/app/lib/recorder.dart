@@ -317,6 +317,7 @@ class Recorder extends ChangeNotifier {
       UiSounds.fire('05-reunion-arreter');
     } else {
       if (await file.exists()) await file.delete();
+      if (!keep) UiSounds.fire('22-capture-supprimee');
       if (keep) error = 'Capture trop courte : rien n’a été enregistré.';
     }
     HapticFeedback.mediumImpact();

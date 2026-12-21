@@ -8,7 +8,7 @@
   let audio;
   function sound(id) {
     // Same switch as the site around it: on unless the visitor muted the sounds.
-    try { if (localStorage.getItem('noteai.site.sound') === 'off') return; } catch { return; }
+    try { if (localStorage.getItem('noteai.site.muted') === '1') return; } catch { return; }
     audio?.pause();
     audio = new Audio('./sounds/' + id + '.wav');
     void audio.play().catch(() => {});

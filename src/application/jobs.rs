@@ -181,6 +181,7 @@ impl Studio {
                 files.push(path.clone());
             }
             files.extend(self.pending_items.drain(..).filter_map(|e| e.file));
+            self.ui_sound("22-capture-supprimee");
             for file in files {
                 let _ = fs::remove_file(file);
             }
@@ -506,6 +507,7 @@ impl Studio {
     /// paused while the question is open, and resumes if the user changes their mind.
     pub(crate) fn discard(&mut self) -> Result<()> {
         if self.countdown.take().is_some() {
+            self.ui_sound("22-capture-supprimee");
             self.status = "Démarrage annulé".into();
             return Ok(());
         }

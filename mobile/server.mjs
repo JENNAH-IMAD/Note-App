@@ -35,7 +35,7 @@ const pages = new Map(
     'icon.svg': 'image/svg+xml',
   }),
 )
-for (const name of ["01-bouton","02-interrupteur-actif","03-interrupteur-inactif","04-reunion-demarrer","05-reunion-arreter","06-reunion-pause","07-reunion-reprendre","08-reunion-repere","09-note-ajouter","10-note-modifier","11-note-supprimer","12-note-restaurer","13-tache-terminee","14-transcription-prete","15-notification","16-alerte","17-erreur","18-rappel"]) {
+for (const name of ["01-bouton","02-interrupteur-actif","03-interrupteur-inactif","04-reunion-demarrer","05-reunion-arreter","06-reunion-pause","07-reunion-reprendre","08-reunion-repere","09-note-ajouter","10-note-modifier","11-note-supprimer","12-note-restaurer","13-tache-terminee","14-transcription-prete","15-notification","16-alerte","17-erreur","18-rappel","19-micro-coupe","20-micro-actif","21-capture-ecran","22-capture-supprimee"]) {
   pages.set('sounds/' + name + '.wav', 'audio/wav')
 }
 let pending = false

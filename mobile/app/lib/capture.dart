@@ -140,7 +140,7 @@ class _CaptureSheetState extends State<CaptureSheet> with WidgetsBindingObserver
                       ? _option(p, Icons.mic_none_rounded, 'Inclure le micro', 'Ta voix sur la vidéo', o.mic,
                           (v) {
                             setState(() => o.mic = v);
-                            UiSounds.control(v ? '02-interrupteur-actif' : '03-interrupteur-inactif');
+                            UiSounds.control(v ? '20-micro-actif' : '19-micro-coupe');
                           })
                       : _option(p, Icons.timer_outlined, 'Décompte 3-2-1', 'Avant de démarrer, comme sur le PC',
                           o.countdown, (v) => setState(() => o.countdown = v)),

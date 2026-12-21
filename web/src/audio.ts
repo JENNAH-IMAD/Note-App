@@ -1,10 +1,26 @@
 import { useSyncExternalStore } from 'react';
 
-// Site sounds, on by default: the NoteAI intro greets each visit. The nav button
-// mutes them, and that choice is remembered. The interactive preview (same
-// origin) reads the same key.
-const KEY = 'noteai.site.sound';
-let enabled = localStorage.getItem(KEY) !== 'off';
+// Site sounds, on by default: the NoteAI intro greets each visit, and buttons
+// answer with a soft glass tick. The nav button mutes everything; that choice is
+// remembered under a key of its own (earlier versions stored "off" when sounds
+// were opt-in, and that old value must not silence the intro forever). The
+// interactive preview, same origin, reads the same key.
+//
+// The sounds themselves come from scripts/sounds.mjs (same pack as the PC and
+// the phone):
+// - noteai-intro.wav, 3 s, stereo: filtered air rising, a low swell, data grains
+//   climbing the D major pentatonic scale, then the NoteAI chord (D, A, E, F#, D)
+//   as glass bells, with a small room around it;
+// - 01-bouton.wav: a 70 ms glass tick, kept low so it never tires;
+// - 02 / 03: two grains rising (on) or falling (off), for switches.
+//
+// Autoplay: Chrome, Edge, Safari and Firefox refuse any sound before the visitor
+// has interacted with the page, unless the site has earned it (Chrome's media
+// engagement after several visits, or a site permission the visitor gave). So the
+// intro is tried as the page opens, and if refused it starts on the first touch,
+// click or key anywhere on the page.
+const KEY = 'noteai.site.muted';
+let enabled = localStorage.getItem(KEY) !== '1';
 let introDone = false;
 let probe: HTMLAudioElement | undefined;
 let quietClick = false;
@@ -97,7 +113,7 @@ export function startIntro() {
 
 export function toggleSiteSound() {
   enabled = !enabled;
-  localStorage.setItem(KEY, enabled ? 'on' : 'off');
+  localStorage.setItem(KEY, enabled ? '0' : '1');
   if (enabled) {
     CUES.forEach((n) => void load(cueUrl(n)));
     playIntro();

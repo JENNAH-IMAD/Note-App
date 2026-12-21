@@ -122,7 +122,7 @@ impl Default for Prefs {
             voice_hint_hidden: false,
             spoken: true,
             ui_sounds: true,
-            capture_sounds: false,
+            capture_sounds: true,
             exclusions: "KeePass,Bitwarden,1Password,Banque,Password Manager".into(),
         }
     }

@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class UiSounds {
   static final enabled = ValueNotifier(true);
-  static final duringCapture = ValueNotifier(false);
+  static final duringCapture = ValueNotifier(true);
   static bool capturing = false;
   static AudioPlayer? _player;
   // Each new sound replaces the one playing: a tap right after an action is never lost.
@@ -20,7 +20,7 @@ class UiSounds {
     }
     _preferences = SharedPreferences.getInstance();
     enabled.value = (await _preferences!).getBool('ui.sounds') ?? true;
-    duringCapture.value = (await _preferences!).getBool('ui.captureSounds') ?? false;
+    duringCapture.value = (await _preferences!).getBool('ui.captureSounds') ?? true;
   }
 
   static Future<void> setEnabled(bool value) async {

@@ -120,21 +120,24 @@ Dis « NoteAI » (« Note A I », « Note IA » ; « Notre AI » est aussi compr
 
 ## Sons
 
-Un même pack de 18 sons sert sur le PC, le téléphone et le site : des sons numériques doux, accordés dans la même gamme pour que deux sons qui se suivent ne jurent pas. Chaque type d’action a le sien.
+Un même pack de 22 sons sert sur le PC, le téléphone et le site : des sons numériques doux, accordés dans la même gamme pour que deux sons qui se suivent ne jurent pas. Chaque type d’action a le sien.
 
 | Action | Son |
 |---|---|
 | Toucher un bouton, un interrupteur, modifier une note | Tic de verre très court, deux notes qui montent ou descendent |
 | Démarrer une réunion | Souffle qui monte, grains qui grimpent, puis une cloche claire |
 | Pause, reprise | Deux notes qui descendent, puis les mêmes qui remontent |
+| Couper / réactiver le micro | Une note qui s’enfonce, comme couverte d’une main ; la même qui s’ouvre et remonte |
+| Capture d’écran | Déclencheur de verre (ouverture, fermeture) et éclat de grains |
 | Repère | Un ping cristallin |
 | Arrêter et enregistrer | Cloche, puis grains qui retombent et se dissipent |
 | Supprimer, restaurer | Les grains se dispersent ; à la restauration ils se rassemblent |
+| Supprimer un enregistrement en cours | Dispersion plus longue et plus grave, pour ne pas la confondre avec une note |
 | Tâche terminée, transcription prête | Accord majeur lumineux ; pour la transcription, données qui accélèrent avant l’accord |
 | Notification, rappel | Carillon de deux notes ; le rappel joue trois notes, deux fois |
 | Alerte, erreur | Deux impulsions de synthé ; une chute grave et courte |
 
-Les sons des touches restent discrets ; les alertes s’entendent de loin. Pendant une capture, rien ne joue sauf si **Sons pendant la capture** est activé. Les fichiers sont générés par `node scripts/sounds.mjs` (48 kHz, sans échantillon externe), y compris l’intro du site, qui joue à l’ouverture de la page (ou au premier toucher si le navigateur bloque le son) ; le bouton son de la barre la coupe.
+Les sons des touches restent discrets ; les alertes s’entendent de loin. Pendant une capture, les commandes (pause, micro, repère, capture d’écran) ont leur son ; il peut s’entendre dans l’enregistrement, et **Sons pendant la capture** le coupe. Les fichiers sont générés par `node scripts/sounds.mjs` (48 kHz, sans échantillon externe), y compris l’intro du site, qui joue à l’ouverture de la page (ou au premier toucher si le navigateur bloque le son) ; le bouton son de la barre la coupe.
 
 ## Captures
 

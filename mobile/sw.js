@@ -1,4 +1,4 @@
-const version = 'appel-121-sound-pack-2'
+const version = 'appel-121-sound-pack-3'
 self.addEventListener('install', (event) =>
   event.waitUntil(
     caches
@@ -31,6 +31,10 @@ self.addEventListener('install', (event) =>
           './sounds/16-alerte.wav',
           './sounds/17-erreur.wav',
           './sounds/18-rappel.wav',
+          './sounds/19-micro-coupe.wav',
+          './sounds/20-micro-actif.wav',
+          './sounds/21-capture-ecran.wav',
+          './sounds/22-capture-supprimee.wav',
         ]),
       ),
   ),

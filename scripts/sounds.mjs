@@ -178,7 +178,7 @@ const PACK = {
   '02-interrupteur-actif': () => { const o = buffer(0.14); tick(o, 0, 0.3); bell(o, 0.0, N.A5 * 2, 0.6, 0.03, 0.5); bell(o, 0.045, N.D6 * 2, 0.7, 0.04, 0.5); return finish(o, { peakDb: TAP + 1, wet: 0.08 }); },
   '03-interrupteur-inactif': () => { const o = buffer(0.14); tick(o, 0, 0.25, 2600); bell(o, 0.0, N.D6 * 2, 0.6, 0.03, 0.3); bell(o, 0.045, N.A5 * 2, 0.55, 0.035, 0.2); return finish(o, { peakDb: TAP + 0.5, wet: 0.06 }); },
   // Start (Data Load): air rising, grains climbing, landing on a clear bell.
-  '04-reunion-demarrer': () => { const o = buffer(0.75); air(o, 0, 0.34, 900, 6500, 0.5, 1.4, 'rise'); grains(o, 0.02, 0.26, 7, 0.22, { rising: 1, low: 1, high: 8, accel: 0.6 }); bell(o, 0.3, N.D6, 0.9, 0.22); bell(o, 0.3, N.A6, 0.35, 0.18); fm(o, 0.3, N.D4, 0.25, 0.25, 1, 0.4, 0.07); return finish(o, { peakDb: ACTION }); },
+  '04-reunion-demarrer': () => { const o = buffer(0.75); air(o, 0, 0.34, 900, 6500, 0.5, 1.4, 'rise'); grains(o, 0.02, 0.26, 7, 0.22, { rising: 1, low: 1, high: 8, accel: 0.6 }); bell(o, 0.3, N.D6, 0.9, 0.22); bell(o, 0.3, N.A6, 0.35, 0.18); fm(o, 0.3, N.D4, 0.25, 0.25, 1, 0.4, 0.07); return finish(o, { peakDb: ACTION, ring: 0.12 }); },
   // Stop: the bell first, then the grains falling and dissolving into air.
   '05-reunion-arreter': () => { const o = buffer(0.75); bell(o, 0, N.A5, 0.85, 0.16); bell(o, 0.09, N.D5, 0.9, 0.24); grains(o, 0.12, 0.3, 6, 0.14, { falling: 1, low: 0, high: 7 }); air(o, 0.1, 0.45, 5200, 700, 0.3, 1.1, 'fade'); return finish(o, { peakDb: ACTION }); },
   // Pause: two soft notes stepping down, held by a breath of air.
@@ -207,6 +207,14 @@ const PACK = {
   '17-erreur': () => { const o = buffer(0.42); fm(o, 0, N.A4, 0.8, 0.14, 1, 2.2, 0.08); fm(o, 0.12, N.Fs5 / 2, 0.85, 0.22, 1, 2.4, 0.1, 0.94); return finish(o, { peakDb: LOUD - 1, wet: 0.08 }); },
   // Reminder: a three-note figure played twice, the second time softer.
   '18-rappel': () => { const o = buffer(1.25); for (const [at, g] of [[0, 1], [0.5, 0.6]]) { bell(o, at, N.D6, 0.75 * g, 0.16); bell(o, at + 0.11, N.Fs6, 0.7 * g, 0.16); bell(o, at + 0.22, N.A6, 0.8 * g, 0.24); } return finish(o, { peakDb: LOUD, wet: 0.2 }); },
+  // Microphone muted: a note that sinks and closes, as if covered by a hand.
+  '19-micro-coupe': () => { const o = buffer(0.3); fm(o, 0, N.A5, 0.7, 0.16, 1, 0.5, 0.06, 0.62); bell(o, 0.05, N.D5, 0.45, 0.06, 0.15); air(o, 0, 0.12, 2200, 500, 0.1, 0.8, 'fade'); return finish(o, { peakDb: ACTION - 2, wet: 0.06 }); },
+  // Microphone back on: the note opens and rises, a breath of air with it.
+  '20-micro-actif': () => { const o = buffer(0.3); fm(o, 0, N.D5, 0.6, 0.12, 1, 0.4, 0.05, 1.5); bell(o, 0.06, N.A5, 0.75, 0.08, 0.8); air(o, 0, 0.14, 700, 3800, 0.1, 0.8, 'rise'); return finish(o, { peakDb: ACTION - 2, wet: 0.08 }); },
+  // Screenshot: a glass shutter (open, close) with a flash of grains.
+  '21-capture-ecran': () => { const o = buffer(0.4); tick(o, 0, 0.8, 4200); air(o, 0, 0.07, 6000, 3500, 0.5, 2.5, 'fade'); tick(o, 0.055, 0.65, 3000); air(o, 0.055, 0.06, 4500, 2500, 0.35, 2.5, 'fade'); grains(o, 0.09, 0.12, 4, 0.12, { low: 6, high: 9 }); return finish(o, { peakDb: ACTION + 1.5, wet: 0.1 }); },
+  // Recording deleted: a longer, lower dissolve than a note, so it is never mistaken for one.
+  '22-capture-supprimee': () => { const o = buffer(0.8); fm(o, 0, N.D5, 0.55, 0.22, 1.5, 1, 0.08, 0.6); grains(o, 0.04, 0.5, 14, 0.15, { falling: 1, low: 0, high: 7, accel: 0.3 }); air(o, 0.02, 0.62, 5200, 350, 0.4, 0.9, 'fade'); return finish(o, { peakDb: ACTION - 1 }); },
 };
 
 /** The brand sting: air swelling, data grains climbing, then the NoteAI chord, in stereo. */

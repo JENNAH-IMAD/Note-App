@@ -193,13 +193,14 @@ impl Studio {
             }
             "mic-source" if self.rec.is_none() => {
                 self.mic = !self.mic;
-                self.control_sound(if self.mic { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
+                self.control_sound(if self.mic { "20-micro-actif" } else { "19-micro-coupe" });
             }
             "mini" => unsafe { host::switch_view(self, true) },
             // Pins the island open, or folds it back. Folding ignores the hover until
             // the cursor leaves, otherwise the panel would reopen under the pointer.
             "more" => unsafe {
                 self.expanded = !self.expanded;
+                self.control_sound(if self.expanded { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
                 if !self.expanded {
                     self.island_hold = None;
                     self.island_dismissed = true;
@@ -223,11 +224,11 @@ impl Studio {
                 if let Some(c) = &self.rec {
                     if self.mic {
                         let was_muted = c.muted.fetch_xor(true, Relaxed);
-                        self.control_sound(if was_muted { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
+                        self.control_sound(if was_muted { "20-micro-actif" } else { "19-micro-coupe" });
                     }
                 } else {
                     self.mic = !self.mic;
-                    self.control_sound(if self.mic { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
+                    self.control_sound(if self.mic { "20-micro-actif" } else { "19-micro-coupe" });
                 }
             }
             // The button asks for a name; the keyboard shortcut ("marker:quick") does not,
@@ -273,6 +274,7 @@ impl Studio {
                     if let Some(ctrl) = &self.rec {
                         ensure!(!ctrl.paused.load(Relaxed), "Reprends la capture d’abord.");
                         ctrl.photo.store(true, Relaxed);
+                        self.control_sound("21-capture-ecran");
                         return Ok(());
                     }
                     ensure!(
@@ -280,6 +282,7 @@ impl Studio {
                         "Une fenêtre exclue est ouverte."
                     );
                     capture::screenshot(&path)?;
+                    self.ui_sound("21-capture-ecran");
                     self.status = format!("Image enregistrée · {}", path.display());
                 }
             }

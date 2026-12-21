@@ -73,6 +73,22 @@ pub const CLIPS: &[(&str, &[u8])] = &[
         "18-rappel",
         include_bytes!("../../mobile/sounds/18-rappel.wav"),
     ),
+    (
+        "19-micro-coupe",
+        include_bytes!("../../mobile/sounds/19-micro-coupe.wav"),
+    ),
+    (
+        "20-micro-actif",
+        include_bytes!("../../mobile/sounds/20-micro-actif.wav"),
+    ),
+    (
+        "21-capture-ecran",
+        include_bytes!("../../mobile/sounds/21-capture-ecran.wav"),
+    ),
+    (
+        "22-capture-supprimee",
+        include_bytes!("../../mobile/sounds/22-capture-supprimee.wav"),
+    ),
 ];
 
 pub fn play(id: &str, wait: bool) {
