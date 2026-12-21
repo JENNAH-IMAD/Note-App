@@ -145,6 +145,9 @@ struct Studio {
     voice_asked: bool,
     /// Set when the running capture is thrown away instead of saved.
     record_discard: bool,
+    /// The meeting a capture just became, and when: « supprime-la » said
+    /// right after the stop offers to remove it.
+    last_capture: Option<(String, Instant)>,
     /// Capture confirmed and waiting for the 3-2-1: start time, page link, encoder.
     countdown: Option<(Instant, bool, Option<PathBuf>)>,
     /// When the captured sound last fell silent, for the automatic stop.
@@ -328,6 +331,7 @@ fn run() -> Result<()> {
         record_title: None,
         voice_asked: false,
         record_discard: false,
+        last_capture: None,
         countdown: None,
         quiet_since: None,
         toast: None,
@@ -597,6 +601,21 @@ fn run() -> Result<()> {
                     } else {
                         "Barre-direct.png"
                     }))?;
+                    if paused {
+                        // The answer to « NoteAI, mets en pause » during the meeting.
+                        s.toast = Some((
+                            "Pause · « NoteAI, reprends » pour continuer".into(),
+                            Instant::now()
+                                .checked_sub(std::time::Duration::from_secs(1))
+                                .unwrap_or_else(Instant::now),
+                            3,
+                        ));
+                        let ((w, _), _) = s.island_size();
+                        let mut said = Canvas::new(w as i32 * 2, 76, 2.);
+                        s.draw_mini(&mut said);
+                        said.png(&p.join("Barre-ordre-vocal.png"))?;
+                        s.toast = None;
+                    }
                     if !paused {
                         // Frame of the morph, 70 % of the way from pill to panel.
                         let mut wide = Canvas::new(672, 410, 2.);
@@ -644,7 +663,8 @@ fn run() -> Result<()> {
             s.draw(&mut note);
             note.png(&p.join(format!("Notification-{tone}.png")))?;
         }
-        let mut pill = Canvas::new(464, 76, 2.);
+        let ((pill_w, _), _) = s.island_size();
+        let mut pill = Canvas::new(pill_w as i32 * 2, 76, 2.);
         s.draw_mini(&mut pill);
         pill.png(&p.join("Mini-notification.png"))?;
         s.toast = None;

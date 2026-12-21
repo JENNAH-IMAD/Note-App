@@ -578,6 +578,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     if s.toast_over() {
                         KillTimer(s.main, TOAST_TIMER);
                         s.toast = None;
+                        // The pill goes back to its own width.
+                        if IsWindowVisible(s.mini) != 0 {
+                            position(s, false);
+                        }
                         redraw(s.main);
                         redraw(s.mini);
                     } else if s.toast_moving() {
