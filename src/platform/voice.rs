@@ -1452,7 +1452,8 @@ pub fn set(on: bool) -> Result<()> {
 
 /// What the listener says to the Studio. A listener of an older Studio, one
 /// that only opens it, is replaced by heal() after an update.
-const PROTOCOL: u32 = 3;
+/// 4: the words Windows wrote of a sentence (TEXTE) and the new phrases.
+const PROTOCOL: u32 = 4;
 
 /// Argument the listener gives to the Studio it opens: it takes the front and says it heard.
 /// An order or a state may follow: « --voix start », « --voix wait ».
