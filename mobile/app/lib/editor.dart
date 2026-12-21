@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'store.dart';
+import 'sounds.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -36,12 +37,14 @@ class _EditorState extends State<Editor> {
       return;
     }
     setState(() => saving = true);
+    final creating = item.title.isEmpty;
     try {
       item
         ..title = t
         ..body = body.text
         ..due = due;
       await Store.instance.save(item);
+      UiSounds.fire(creating ? '09-note-ajouter' : '10-note-modifier');
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) toast(context, e.toString().replaceFirst('Exception: ', ''));

@@ -91,6 +91,57 @@ async function local(fn) {
     tx.onabort = () => reject(tx.error || Error('Stockage indisponible'))
   })
 }
+let activeSound
+const soundSetting = $('#sounds')
+function updateSoundSetting() {
+  const enabled = localStorage.getItem('appel.sounds') !== 'off'
+  soundSetting.textContent = enabled ? 'Sons activés' : 'Sons désactivés'
+  soundSetting.setAttribute('aria-pressed', String(enabled))
+}
+function stopSound() {
+  activeSound?.pause()
+  activeSound = undefined
+}
+async function sound(id, wait = false, control = false) {
+  if ((rec && !(control && localStorage.getItem('appel.captureSounds') === 'on')) ||
+      localStorage.getItem('appel.sounds') === 'off') return
+  stopSound()
+  const player = new Audio('./sounds/' + id + '.wav')
+  activeSound = player
+  try {
+    const completed = new Promise((resolve) => {
+      player.addEventListener('ended', resolve, { once: true })
+      player.addEventListener('pause', resolve, { once: true })
+    })
+    await player.play()
+    if (wait) await completed
+  } catch {
+    // Browser policies and missing audio output must not affect the action.
+  } finally {
+    if (wait && activeSound === player) stopSound()
+  }
+}
+soundSetting.onclick = () => {
+  const enabled = localStorage.getItem('appel.sounds') !== 'off'
+  localStorage.setItem('appel.sounds', enabled ? 'off' : 'on')
+  if (enabled) stopSound()
+  else void sound('02-interrupteur-actif')
+  updateSoundSetting()
+}
+updateSoundSetting()
+const captureSoundSetting = $('#capture-sounds')
+function updateCaptureSoundSetting() {
+  captureSoundSetting.setAttribute('aria-pressed', String(localStorage.getItem('appel.captureSounds') === 'on'))
+}
+captureSoundSetting.onclick = () => {
+  const enabled = localStorage.getItem('appel.captureSounds') === 'on'
+  if (!enabled && !window.confirm('Activer les sons pendant la capture ? Ils peuvent être audibles dans le fichier de réunion.')) return
+  localStorage.setItem('appel.captureSounds', enabled ? 'off' : 'on')
+  if (enabled && rec) stopSound()
+  updateCaptureSoundSetting()
+}
+updateCaptureSoundSetting()
+
 function notice(message) {
   if (dialog.open) {
     $('#error').textContent = message
@@ -171,6 +222,7 @@ $('#form').onsubmit = async (e) => {
     dialog.close()
     await refresh()
   } catch (err) {
+    void sound('17-erreur')
     notice(err.message)
   } finally {
     $('#submit').disabled = false
@@ -260,6 +312,7 @@ function edit(item = { kind: section }) {
         body: body?.value || '',
         date: date?.value || '',
       })
+      void sound(item.id != null ? '10-note-modifier' : '09-note-ajouter')
     },
   )
   const title = input('Titre', item.title)
@@ -273,9 +326,11 @@ async function toggle(item) {
   if (code)
     await api({ op: 'done', id: item.id, rev: item.rev, done: !item.done })
   else await save({ ...item, done: !item.done })
+  void sound(item.done ? '03-interrupteur-inactif' : '13-tache-terminee')
   await refresh()
 }
 function change(items, op) {
+  if (op === 'delete') void sound('16-alerte')
   const permanent = section === 'trash' && op === 'delete'
   modal(
     permanent
@@ -301,6 +356,7 @@ function change(items, op) {
               : db.put({ ...i, trash: op !== 'restore' })
         })
       reset()
+      void sound(op === 'restore' ? '12-note-restaurer' : '11-note-supprimer')
     },
   )
   fields.append(
@@ -317,6 +373,7 @@ function reset() {
   selected.clear()
 }
 function go(next) {
+  if (next !== section) void sound('01-bouton')
   section = next
   reset()
   $('#find').value = ''
@@ -602,6 +659,11 @@ async function begin(screen, includeMic) {
     }
     if (!stream.getAudioTracks().length)
       throw Error('Active le partage du son ou le microphone pour transcrire.')
+    await Promise.race([
+      sound('04-reunion-demarrer', true),
+      new Promise((resolve) => setTimeout(resolve, 600)),
+    ])
+    stopSound()
     const chunks = []
     rec = new MediaRecorder(stream)
     rec.ondataavailable = (e) => {
@@ -616,6 +678,7 @@ async function begin(screen, includeMic) {
       $('#record').hidden = false
       render()
       if (!chunks.length) return notice('Aucun son capturé.')
+      void sound('05-reunion-arreter')
       const review = () => keepRecording(new Blob(chunks, { type }))
       if (dialog.open) dialog.addEventListener('close', review, { once: true })
       else review()
@@ -670,6 +733,7 @@ function record() {
     screen.onchange = () => {
       mic.parentElement.hidden = !screen.checked
     }
+    mic.onchange = () => void sound(mic.checked ? '02-interrupteur-actif' : '03-interrupteur-inactif')
   }
 }
 $('#record').onclick = record
@@ -677,11 +741,13 @@ $('#pause').onclick = () => {
   if (rec.state === 'recording') {
     rec.pause()
     pausedAt = Date.now()
+    void sound('06-reunion-pause', false, true)
     $('#pause').textContent = 'Reprendre'
   } else if (rec.state === 'paused') {
     rec.resume()
     start += Date.now() - pausedAt
     pausedAt = 0
+    void sound('07-reunion-reprendre', false, true)
     $('#pause').textContent = 'Pause'
   }
   $('#capture').classList.toggle('paused', !!pausedAt)

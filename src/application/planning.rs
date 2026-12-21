@@ -236,6 +236,7 @@ impl Studio {
             return;
         }
         let body = due.join("\n");
+        self.ui_sound("18-rappel");
         self.status = match self.save() {
             Ok(()) => format!("Rappel · {}", due[0]),
             Err(e) => format!("Rappel non sauvegardé · {e}"),
@@ -248,7 +249,7 @@ impl Studio {
                 null_mut(),
                 wide(&body).as_ptr(),
                 wide("NoteAI · Rappel de tâche").as_ptr(),
-                MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND,
+                MB_OK | MB_TOPMOST | MB_SETFOREGROUND,
             );
         });
     }

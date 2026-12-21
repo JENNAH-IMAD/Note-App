@@ -29,11 +29,16 @@ pub(super) fn flush(s: &mut Studio, force: bool) {
         return;
     }
     match s.save() {
-        Ok(()) => FIELD.with_borrow_mut(|f| {
-            if let Some(e) = f {
-                e.dirty = None;
+        Ok(()) => {
+            FIELD.with_borrow_mut(|f| {
+                if let Some(e) = f {
+                    e.dirty = None;
+                }
+            });
+            if force {
+                s.ui_sound("10-note-modifier");
             }
-        }),
+        }
         Err(err) => {
             s.status = format!("Échec de sauvegarde · {err:#}");
             redraw(s.main);

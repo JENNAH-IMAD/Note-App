@@ -16,6 +16,9 @@ impl Studio {
         }
         self.picked.clear();
         let result = self.route(id);
+        if result.is_ok() && (id.starts_with("page:") || id.starts_with("tab:")) {
+            self.ui_sound("01-bouton");
+        }
         self.track_view();
         if !self.main.is_null() {
             self.update_deck();
@@ -188,7 +191,10 @@ impl Studio {
                 unsafe { host::switch_view(self, false) }
                 self.act("page:prefs")?;
             }
-            "mic-source" if self.rec.is_none() => self.mic = !self.mic,
+            "mic-source" if self.rec.is_none() => {
+                self.mic = !self.mic;
+                self.control_sound(if self.mic { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
+            }
             "mini" => unsafe { host::switch_view(self, true) },
             // Pins the island open, or folds it back. Folding ignores the hover until
             // the cursor leaves, otherwise the panel would reopen under the pointer.
@@ -209,16 +215,19 @@ impl Studio {
             "discard" if self.rec.is_some() || self.countdown.is_some() => self.discard()?,
             "pause" => {
                 if let Some(c) = &self.rec {
-                    c.paused.fetch_xor(true, Relaxed);
+                    let was_paused = c.paused.fetch_xor(true, Relaxed);
+                    self.control_sound(if was_paused { "07-reunion-reprendre" } else { "06-reunion-pause" });
                 }
             }
             "mic" => {
                 if let Some(c) = &self.rec {
                     if self.mic {
-                        c.muted.fetch_xor(true, Relaxed);
+                        let was_muted = c.muted.fetch_xor(true, Relaxed);
+                        self.control_sound(if was_muted { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
                     }
                 } else {
-                    self.mic = !self.mic
+                    self.mic = !self.mic;
+                    self.control_sound(if self.mic { "02-interrupteur-actif" } else { "03-interrupteur-inactif" });
                 }
             }
             // The button asks for a name; the keyboard shortcut ("marker:quick") does not,
@@ -245,6 +254,7 @@ impl Studio {
                     text: text.clone(),
                     ..Default::default()
                 });
+                self.control_sound("08-reunion-repere");
                 self.notify(
                     format!("Repère « {text} » · {}", clock(start as f64 / 1000.)),
                     0,
@@ -345,13 +355,8 @@ impl Studio {
                         self.job(move |_, _| {
                             let dir = archive::restore(&path, &base)?;
                             let name = dir.file_name().context("Dossier de restauration")?;
-                            fs::write(
-                                base.join("bibliotheque.txt"),
-                                name.to_string_lossy().as_bytes(),
-                            )?;
-                            Ok(Done::Ok(
-                                "Copie vérifiée. Redémarre pour ouvrir la restauration.".into(),
-                            ))
+                            fs::write(base.join("bibliotheque.txt"), name.to_string_lossy().as_bytes())?;
+                            Ok(Done::Ok("Copie vérifiée. Redémarre pour ouvrir la restauration.".into()))
                         });
                     }
                 }
@@ -599,6 +604,18 @@ impl Studio {
                 self.store.prefs.spoken = !self.store.prefs.spoken;
                 self.save()?;
             }
+            "ui-sounds" => {
+                self.store.prefs.ui_sounds = !self.store.prefs.ui_sounds;
+                self.save()?;
+                self.ui_sound("02-interrupteur-actif");
+            }
+            "capture-sounds" => {
+                if self.store.prefs.capture_sounds || host::confirm(h,
+                    "Activer les sons de commande pendant l’enregistrement ? Ils peuvent être captés par le micro ou la piste Son du PC.") {
+                    self.store.prefs.capture_sounds = !self.store.prefs.capture_sounds;
+                    self.save()?;
+                }
+            }
             "countdown" => {
                 self.store.prefs.countdown = !self.store.prefs.countdown;
                 self.save()?;
@@ -726,13 +743,9 @@ impl Studio {
             "mode" => self.store.prefs.mode = param.into(),
             "field" => {
                 let p = &mut self.store.prefs;
-                let glossary =
-                    "Lexique · un terme ou une correction par ligne (forme entendue => correction)";
+                let glossary = "Lexique · un terme ou une correction par ligne (forme entendue => correction)";
                 let (title, value) = match param {
-                    "owner" => (
-                        "Ton nom et tes alias séparés par des virgules",
-                        &mut p.owner,
-                    ),
+                    "owner" => ("Ton nom et tes alias séparés par des virgules", &mut p.owner),
                     "context" => ("Contexte professionnel de tes réunions", &mut p.context),
                     _ => (glossary, &mut p.glossary),
                 };
@@ -805,16 +818,10 @@ impl Studio {
                 match cmd {
                     "view-image" => host::folder(h, &path),
                     "image-task" => {
-                        if let Some(title) =
-                            host::input(h, "Nouvelle tâche depuis la capture", "", false)
-                        {
+                        if let Some(title) = host::input(h, "Nouvelle tâche depuis la capture", "", false) {
                             m.add_task(&title, "", "")?;
                             let task = m.manual.last_mut().context("Tâche absente")?;
-                            task.evidence = format!(
-                                "Capture {} · {}",
-                                clock(image.start as f64 / 1000.),
-                                image.text
-                            );
+                            task.evidence = format!("Capture {} · {}", clock(image.start as f64 / 1000.), image.text);
                             m.items[n].links.push(task.id.clone());
                             self.save()?;
                         }

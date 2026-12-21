@@ -95,6 +95,8 @@ pub struct Prefs {
     pub voice_hint_hidden: bool,
     /// The island says its voice answers aloud.
     pub spoken: bool,
+    pub ui_sounds: bool,
+    pub capture_sounds: bool,
 }
 impl Default for Prefs {
     fn default() -> Self {
@@ -119,6 +121,8 @@ impl Default for Prefs {
             microphone_name: String::new(),
             voice_hint_hidden: false,
             spoken: true,
+            ui_sounds: true,
+            capture_sounds: false,
             exclusions: "KeePass,Bitwarden,1Password,Banque,Password Manager".into(),
         }
     }

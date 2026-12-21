@@ -41,15 +41,6 @@ export const LANGS: Record<Lang, { name: string; dir: 'ltr' | 'rtl'; wake: strin
   },
 };
 
-export const FEATURES = [
-  { k: 'capture', title: 'Capture en un mot', text: 'Voix seule, son du PC ou écran complet. Décompte 3‑2‑1, pause, repères, arrêt sur silence.', wide: true },
-  { k: 'whisper', title: 'Transcription locale', text: 'Whisper sur ton PC comme sur ton téléphone. Texte horodaté, hors ligne.' },
-  { k: 'langs', title: '99 langues, darija en tête', text: 'Whisper comprend 99 langues. Sur le PC, fihrIA, spécialisé en darija, suit même les phrases mélangées, et la darija peut s’écrire en lettres latines.' },
-  { k: 'brief', title: 'Points clés et tâches', text: 'Décisions, responsables et échéances ressortent de la réunion. Une tâche se crée d’un geste.', wide: true },
-  { k: 'assistant', title: 'Un assistant qui agit', text: '« Tâche : envoyer le devis vendredi. » Il crée, lance, arrête et répond, à l’écrit ou à voix haute.' },
-  { k: 'private', title: 'Chaque appareil, son NoteAI', text: 'Aucun compte, aucun nuage, aucune liaison : le PC et le téléphone travaillent chacun chez toi.', wide: true },
-] as const;
-
 export const STEPS = [
   ['Lance', 'mic', 'Dis « NoteAI, lance une réunion » ou touche Enregistrer. Le décompte 3‑2‑1 te laisse le temps d’annuler.'],
   ['Capture', 'wave', 'L’île dynamique affiche la durée et le niveau. Pause, repère, arrêt : au clic ou à la voix.'],
@@ -66,6 +57,22 @@ export const CHAT: [boolean, string][] = [
   [false, 'تزادت المهمة: « نصيفطو التقرير » (غدا).'],
 ];
 
+/** What each device does: the same app on both, a few things only the PC can do. */
+export const DEVICES: [string, string, string][] = [
+  ['Notes, tâches, réunions et corbeille', 'Oui', 'Oui'],
+  ['Enregistrer le micro', 'Oui', 'Oui'],
+  ['Enregistrer l’écran', 'Oui', 'Android'],
+  ['Transcription hors ligne, 99 langues', 'Whisper Large V3', 'Whisper Base, Small ou Turbo'],
+  ['Darija spécialisée (fihrIA) et lettres latines', 'Oui', 'Non'],
+  ['Points clés et tâches proposées', 'Oui', 'Oui'],
+  ['Commandes vocales en 4 langues', 'Mot d’éveil en continu', 'Assistant ouvert'],
+  ['Assistant IA hors ligne', 'Qwen3 8B', 'Gemma 4 E2B'],
+  ['Montage et exports', 'Oui', 'Non'],
+  ['Bulle flottante pendant une capture', 'Île NoteAI Mini', 'Android'],
+];
+
 export type Download = { file?: string; url?: string; version: string; size: string; sha256: string };
 export const downloads = (): Record<string, Download> =>
   ((window as unknown as { APPEL_DOWNLOADS?: Record<string, Download> }).APPEL_DOWNLOADS) ?? {};
+/** True once at least one installer is published, so buttons never promise a file that is not there. */
+export const hasDownloads = () => Object.keys(downloads()).length > 0;

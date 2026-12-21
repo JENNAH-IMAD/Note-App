@@ -112,6 +112,49 @@ impl Studio {
             0,
         );
         y += 65;
+        c.panel(x, y, size, 53);
+        c.txt(x + 17, y + 17, size - 205, "Effets sonores", 14, true, INK);
+        c.button(
+            "ui-sounds",
+            [x + size - 181, y + 9, 164, 34],
+            if p.ui_sounds {
+                "Désactiver les sons"
+            } else {
+                "Activer les sons"
+            },
+            0,
+        );
+        y += 65;
+        c.panel(x, y, size, 65);
+        c.txt(
+            x + 17,
+            y + 10,
+            size - 205,
+            "Sons pendant la capture",
+            14,
+            true,
+            INK,
+        );
+        c.txt(
+            x + 17,
+            y + 34,
+            size - 205,
+            "Peuvent être entendus dans l’enregistrement",
+            12,
+            false,
+            DIM,
+        );
+        c.button(
+            "capture-sounds",
+            [x + size - 181, y + 15, 164, 34],
+            if p.capture_sounds {
+                "Désactiver"
+            } else {
+                "Activer"
+            },
+            0,
+        );
+        y += 77;
         // While the voice launch is on, the listener says what it hears.
         let voice = if cfg!(test) || !crate::platform::voice::enabled() {
             None

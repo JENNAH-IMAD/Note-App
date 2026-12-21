@@ -98,6 +98,7 @@ impl Studio {
                     self.pending_edit = Some("title".into());
                 }
                 self.save()?;
+                self.ui_sound("09-note-ajouter");
             }
             "purge-note" => {
                 ensure!(self.page == Page::Trash, "Ouvre la corbeille.");
@@ -112,6 +113,7 @@ impl Studio {
                 }
                 self.view_page(i)?;
                 self.save()?;
+                self.ui_sound("12-note-restaurer");
             }
             "archive" | "favorite" | "icon" => {
                 if cmd == "archive" {
@@ -148,6 +150,9 @@ impl Studio {
                     }
                 }
                 self.save()?;
+                if cmd == "archive" {
+                    self.ui_sound("11-note-supprimer");
+                }
             }
             "block" | "lookup" | "title" => {
                 self.pending_edit = Some(if cmd == "block" {

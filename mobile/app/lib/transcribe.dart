@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:whisper_ggml/whisper_ggml.dart';
 
 import 'store.dart';
+import 'sounds.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -400,6 +401,7 @@ class Transcriber extends ChangeNotifier {
       if (text.trim().isEmpty) throw Exception('Aucune parole reconnue dans cet enregistrement.');
       item.body = text;
       await Store.instance.save(item);
+      UiSounds.fire('14-transcription-prete');
     } finally {
       working.remove(item.id);
       notifyListeners();
@@ -419,6 +421,7 @@ class _DigestSink implements Sink<Digest> {
 Future<void> showSpeechSettings(BuildContext context) {
   final t = Transcriber.instance;
   t.load();
+  UiSounds.load();
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -451,6 +454,29 @@ Future<void> showSpeechSettings(BuildContext context) {
                 },
               ),
               title('Modèle'),
+              ValueListenableBuilder<bool>(
+                valueListenable: UiSounds.enabled,
+                builder: (_, enabled, _) => SwitchListTile(
+                  value: enabled,
+                  onChanged: UiSounds.setEnabled,
+                  title: const Text('Effets sonores'),
+                  subtitle: const Text('Démarrage, arrêt et confirmations'),
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: UiSounds.duringCapture,
+                builder: (context, enabled, _) => SwitchListTile(
+                  value: enabled,
+                  onChanged: (value) async {
+                    if (!value || await confirm(context, 'Sons pendant la capture ?',
+                        'Les sons peuvent être entendus dans le fichier audio de la réunion.')) {
+                      await UiSounds.setDuringCapture(value);
+                    }
+                  },
+                  title: const Text('Sons pendant la capture'),
+                  subtitle: const Text('Inclut la pause, la reprise et les repères'),
+                ),
+              ),
               for (final e in Engine.values) _engineRow(c, p, t, e),
               const SizedBox(height: 6),
               SwitchListTile(

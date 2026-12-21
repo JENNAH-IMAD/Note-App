@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+  if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
+    history.scrollRestoration = 'manual';
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+</script>
 <title>NoteAI · Tes réunions, à la voix</title>
 <meta name="description" content="NoteAI enregistre tes réunions à la voix ou avec l’écran, les transcrit en français, anglais, arabe et darija, et en tire points clés et tâches. Sur Windows, Android et iPhone, chacun en local.">
 <meta name="theme-color" content="#07070b">

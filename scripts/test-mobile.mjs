@@ -63,6 +63,15 @@ try {
       await p.goto(base, { waitUntil: 'domcontentloaded' })
       console.log(engine, 'loaded')
       await p.waitForSelector('.empty')
+      const cue = await p.request.get(base + '/sounds/04-reunion-demarrer.wav')
+      assert.equal(cue.status(), 200)
+      assert.equal(cue.headers()['content-type'], 'audio/wav')
+      assert.equal((await cue.body()).subarray(0, 4).toString(), 'RIFF')
+      await click('#sounds')
+      assert.equal(await p.locator('#sounds').getAttribute('aria-pressed'), 'false')
+      await p.reload()
+      assert.equal(await p.locator('#sounds').getAttribute('aria-pressed'), 'false')
+      await click('#sounds')
       if (engine === 'chromium')
         await p.waitForFunction(async () =>
           Boolean((await navigator.serviceWorker.getRegistration())?.active),
@@ -128,6 +137,14 @@ try {
       await p.setViewportSize({ width: 390, height: 844 })
       await click('[data-section=meeting]')
       if (engine === 'chromium') {
+        await p.evaluate(() => {
+          window.captureCues = []
+          const play = HTMLMediaElement.prototype.play
+          HTMLMediaElement.prototype.play = function () {
+            if (this.src.includes('/sounds/')) window.captureCues.push(this.src)
+            return play.call(this)
+          }
+        })
         await click('#record')
         await click('#submit')
         await p.waitForSelector('#capture.on')
@@ -149,7 +166,13 @@ try {
         await p.setViewportSize({ width: 390, height: 844 })
         await click('#pause')
         await p.waitForSelector('#capture.paused')
+        assert.equal(await p.evaluate(() => window.captureCues.some((url) => url.endsWith('06-reunion-pause.wav'))), false)
+        p.once('dialog', (dialog) => dialog.accept())
+        await click('#capture-sounds')
+        assert.equal(await p.locator('#capture-sounds').getAttribute('aria-pressed'), 'true')
+        await click('#island')
         await click('#pause')
+        await p.waitForFunction(() => window.captureCues.some((url) => url.endsWith('07-reunion-reprendre.wav')))
         await p.waitForFunction(
           () => document.querySelector('#time').textContent !== '00:00',
         )

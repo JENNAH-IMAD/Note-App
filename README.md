@@ -118,6 +118,24 @@ Dis « NoteAI » (« Note A I », « Note IA » ; « Notre AI » est aussi compr
 - Une réunion lancée à la voix démarre après un décompte 3-2-1 ; « supprime » demande toujours une confirmation avant d’effacer quoi que ce soit.
 - L’ancien nom, « Appel Studio », reste compris.
 
+## Sons
+
+Un même pack de 18 sons sert sur le PC, le téléphone et le site : des sons numériques doux, accordés dans la même gamme pour que deux sons qui se suivent ne jurent pas. Chaque type d’action a le sien.
+
+| Action | Son |
+|---|---|
+| Toucher un bouton, un interrupteur, modifier une note | Tic de verre très court, deux notes qui montent ou descendent |
+| Démarrer une réunion | Souffle qui monte, grains qui grimpent, puis une cloche claire |
+| Pause, reprise | Deux notes qui descendent, puis les mêmes qui remontent |
+| Repère | Un ping cristallin |
+| Arrêter et enregistrer | Cloche, puis grains qui retombent et se dissipent |
+| Supprimer, restaurer | Les grains se dispersent ; à la restauration ils se rassemblent |
+| Tâche terminée, transcription prête | Accord majeur lumineux ; pour la transcription, données qui accélèrent avant l’accord |
+| Notification, rappel | Carillon de deux notes ; le rappel joue trois notes, deux fois |
+| Alerte, erreur | Deux impulsions de synthé ; une chute grave et courte |
+
+Les sons des touches restent discrets ; les alertes s’entendent de loin. Pendant une capture, rien ne joue sauf si **Sons pendant la capture** est activé. Les fichiers sont générés par `node scripts/sounds.mjs` (48 kHz, sans échantillon externe), y compris l’intro du site, qui ne joue qu’après un clic sur le bouton son.
+
 ## Captures
 
 > Toutes les captures utilisent des données fictives.

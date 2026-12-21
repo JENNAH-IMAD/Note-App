@@ -216,6 +216,7 @@ impl Studio {
                     format!("{count} capture(s) retrouvée(s). Vérifie le son avant transcription.");
             }
             Done::Recorded(path) => {
+                self.ui_sound("05-reunion-arreter");
                 let title = self
                     .record_title
                     .take()
@@ -301,6 +302,7 @@ impl Studio {
                 }
             }
             Done::Text(rows, chain) => {
+                self.ui_sound("14-transcription-prete");
                 let m = &mut self.store.meetings[i];
                 m.state.clear();
                 m.replace_segments(rows);
@@ -327,13 +329,17 @@ impl Studio {
                 self.tab = 0;
                 self.scroll = 0;
                 self.save()?;
+                self.ui_sound("15-notification");
                 self.notify("Compte rendu prêt", 1)
             }
             Done::Answer(a) => {
                 let spoken = std::mem::take(&mut self.voice_asked);
                 self.remember_answer(a, spoken)?;
             }
-            Done::Ok(t) => self.notify(t, 1),
+            Done::Ok(t) => {
+                self.ui_sound("15-notification");
+                self.notify(t, 1);
+            }
         }
         if stay {
             self.page = Page::Document;
@@ -549,6 +555,20 @@ impl Studio {
                 unsafe { host::position(self, false) };
             }
             host::redraw(self.mini);
+        }
+    }
+    pub(crate) fn ui_sound(&self, id: &str) {
+        if self.store.prefs.ui_sounds && self.rec.is_none() && !self.playing {
+            crate::platform::sounds::play(id, false);
+        }
+    }
+    pub(crate) fn control_sound(&self, id: &str) {
+        if self.rec.is_some() {
+            if self.store.prefs.ui_sounds && self.store.prefs.capture_sounds {
+                crate::platform::sounds::play(id, false);
+            }
+        } else {
+            self.ui_sound(id);
         }
     }
     /// Stops and saves the capture on its own, without asking for a title.
@@ -784,7 +804,13 @@ impl Studio {
             }
             ("pause" | "resume", Some(ctrl)) => {
                 let pause = code == "pause";
-                ctrl.paused.store(pause, Relaxed);
+                if ctrl.paused.swap(pause, Relaxed) != pause {
+                    self.control_sound(if pause {
+                        "06-reunion-pause"
+                    } else {
+                        "07-reunion-reprendre"
+                    });
+                }
                 self.voice_notify(
                     if pause {
                         "Pause · « NoteAI, reprends » pour continuer"
@@ -1117,6 +1143,9 @@ impl Studio {
     }
     fn begin_capture(&mut self, from_page: bool, encoder: Option<PathBuf>) -> Result<()> {
         ensure!(!self.busy, "Termine l’opération en cours.");
+        if self.store.prefs.ui_sounds && !self.playing {
+            crate::platform::sounds::play("04-reunion-demarrer", true);
+        }
         let (mic, pc) = (self.mic, self.pc);
         let opts = self.store.prefs.clone();
         self.record_title = None;

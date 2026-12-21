@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
+import 'sounds.dart';
 
 import 'theme.dart';
 
@@ -357,6 +358,7 @@ class _OrbState extends State<Orb> with SingleTickerProviderStateMixin {
 
 Future<bool> confirm(BuildContext context, String title, String text,
     {String action = 'Confirmer', bool danger = false}) async {
+  if (danger) UiSounds.fire('16-alerte');
   final p = P.of(context);
   final ok = await showDialog<bool>(
     context: context,

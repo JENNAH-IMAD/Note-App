@@ -1414,6 +1414,7 @@ pub fn run(mut s: Studio) -> anyhow::Result<()> {
                 with(|s| {
                     inline::finish(s);
                     if let Err(e) = s.act(&id) {
+                        s.ui_sound("17-erreur");
                         s.status = format!("{e:#}");
                         message(
                             if IsWindowVisible(main) != 0 {

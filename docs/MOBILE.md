@@ -1,5 +1,7 @@
 # Appel Studio 1.2.1 sur téléphone et navigateur
 
+Dans la version mobile native, ouvre **Transcription → Sons pendant la capture** pour entendre les signaux de pause, de reprise et de repère. Dans le navigateur, utilise **Sons pendant la capture**. Ces sons peuvent être repris dans le fichier audio. Le réglage reste désactivé au départ. Le signal de départ joue avant la capture et le signal d’arrêt après sa fermeture.
+
 La version mobile est une application web installable. La capsule apparaît dans la page pendant la capture. Touche le chrono pour accéder à **Pause**, **Reprendre** et **Arrêter**. Touche ailleurs pour réduire les commandes. Le point rouge indique une capture active. Les barres sont une animation sur mobile et suivent le niveau audio dans la version Windows.
 
 ## Même bibliothèque sur iPhone, Android et ordinateur

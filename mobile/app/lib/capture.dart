@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'native.dart';
 import 'recorder.dart';
+import 'sounds.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -137,7 +138,10 @@ class _CaptureSheetState extends State<CaptureSheet> with WidgetsBindingObserver
                   curve: Curves.easeOutCubic,
                   child: screen
                       ? _option(p, Icons.mic_none_rounded, 'Inclure le micro', 'Ta voix sur la vidéo', o.mic,
-                          (v) => setState(() => o.mic = v))
+                          (v) {
+                            setState(() => o.mic = v);
+                            UiSounds.control(v ? '02-interrupteur-actif' : '03-interrupteur-inactif');
+                          })
                       : _option(p, Icons.timer_outlined, 'Décompte 3-2-1', 'Avant de démarrer, comme sur le PC',
                           o.countdown, (v) => setState(() => o.countdown = v)),
                 ),

@@ -5,6 +5,14 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let audio;
+  function sound(id) {
+    // Same switch as the site around it: silent unless the visitor turned sounds on.
+    try { if (localStorage.getItem('noteai.site.sound') !== 'on') return; } catch { return; }
+    audio?.pause();
+    audio = new Audio('./sounds/' + id + '.wav');
+    void audio.play().catch(() => {});
+  }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const icon = (n, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const two = (n) => String(n).padStart(2, '0');
@@ -128,7 +136,7 @@
     const cur = S.page === 'meeting' ? 'meetings' : S.page;
     const counts = { meetings: S.meetings.length, tasks: T().length, notes: S.notes.length };
     const side = SIDE.map((r) => r ? `<button class="row ${cur === r[0] ? 'on' : ''}" data-a="go" data-v="${r[0]}" ${cur === r[0] ? 'aria-current="page"' : ''}>${icon(r[1])}${r[2]}${counts[r[0]] ? `<span class="n">${counts[r[0]]}</span>` : ''}</button>` : '<div class="grp">Outils</div>').join('');
-    return `<div class="app desk-app ${S.theme}" role="application" aria-label="Aperçu de l’app Windows">
+    return `<div class="laptop"><div class="laptop-lid"><div class="app desk-app ${S.theme}" role="application" aria-label="Aperçu de l’app Windows">
       <div class="tb"><svg class="mark" aria-hidden="true"><use href="#i-logo"/></svg><b>NoteAI</b><div class="search">${icon('search')}Rechercher dans NoteAI<kbd>Ctrl K</kbd></div><div class="wc" aria-hidden="true"><i></i><i></i><i></i></div></div>
       <div class="d-body">
         <nav class="side" aria-label="Pages"><span class="sel" style="top:${S.selTop ?? 14}px"></span><div class="grp" style="margin-top:2px">NoteAI</div>${side}
@@ -138,7 +146,7 @@
       <div class="a-island" data-a="isl"></div>
       <div class="a-toast" role="status" aria-live="polite"></div>
       ${modalHTML()}
-    </div>`;
+    </div></div><div class="laptop-base" aria-hidden="true"></div></div>`;
   }
   function deskPage() {
     switch (S.page) {
@@ -310,7 +318,8 @@
     const html = S.device === 'desk' ? deskHTML() : phoneHTML();
     if (!force && html === lastRender) return;
     const focusKey = document.activeElement && scaler.contains(document.activeElement) ? `${document.activeElement.dataset.a}|${document.activeElement.dataset.v}` : null;
-    const oldMain = $('.d-main', scaler), keep = oldMain ? oldMain.scrollTop : 0;
+    const scrollPanel = S.device === 'desk' ? '.d-main' : '.m-body';
+    const previousScroll = $(scrollPanel, scaler)?.scrollTop ?? 0;
     const samePage = scaler.dataset.page === `${S.device}:${S.page}:${S.mpage}`;
     lastRender = html;
     const oldToast = $('.a-toast.show', scaler);
@@ -318,7 +327,11 @@
     scaler.innerHTML = html;
     if (kept) { const t = $('.a-toast', scaler); if (t) { t.innerHTML = kept; t.classList.add('show'); } }
     scaler.dataset.page = `${S.device}:${S.page}:${S.mpage}`;
-    if (samePage) { $$('.page-in', scaler).forEach((p) => p.classList.remove('page-in')); const m = $('.d-main', scaler); if (m) m.scrollTop = keep; }
+    if (samePage) {
+      $$('.page-in', scaler).forEach((page) => page.classList.remove('page-in'));
+      const panel = $(scrollPanel, scaler);
+      if (panel) panel.scrollTop = previousScroll;
+    }
     island();
     fit();
     // La sélection de la barre latérale glisse jusqu'à la page ouverte.
@@ -330,12 +343,14 @@
   function countUp() {
     $$('[data-count]', scaler).forEach((el) => {
       const to = Number(el.dataset.count), t0 = performance.now();
-      const step = (now) => { const f = Math.min(1, (now - t0) / 700); el.textContent = Math.round(to * (1 - Math.pow(1 - f, 3))); if (f < 1) requestAnimationFrame(step); };
+      const step = (now) => { const f = Math.max(0, Math.min(1, (now - t0) / 700)); el.textContent = Math.round(to * (1 - Math.pow(1 - f, 3))); if (f < 1) requestAnimationFrame(step); };
       requestAnimationFrame(step);
     });
   }
   function fit() {
-    const w = S.device === 'desk' ? 1120 : 372, h = S.device === 'desk' ? 700 : 780;
+    const device = scaler.firstElementChild;
+    if (!device) return;
+    const w = device.offsetWidth, h = device.offsetHeight;
     const k = Math.min(1, (stage.clientWidth - 8) / w);
     scaler.style.transform = k < 1 ? `scale(${k})` : '';
     scaler.style.width = `${w}px`;
@@ -368,6 +383,7 @@
       if (S.count <= 0) { clearInterval(countTimer); S.count = 0; go(); } else { island(); const c = $('[data-clock]', scaler); if (c && !S.rec) c.textContent = S.count; }
     }, 900);
     function go() {
+      sound('04-reunion-demarrer');
       S.rec = { t0: performance.now(), acc: 0, paused: false, screen, marks: [], shown: 0 };
       S.island = false;
       render(true);
@@ -382,6 +398,7 @@
     if (to === r.paused) return toast(r.paused ? 'Déjà en pause' : 'La capture continue déjà', r.paused ? 'pause' : 'play');
     if (to) r.acc += performance.now() - r.t0; else r.t0 = performance.now();
     r.paused = to;
+    sound(to ? '06-reunion-pause' : '07-reunion-reprendre');
     render(true);
     toast(to ? 'Capture en pause' : 'Capture reprise', to ? 'pause' : 'play');
   }
@@ -389,6 +406,7 @@
     if (!S.rec) return toast('Aucune capture en cours', 'flag');
     const t = clock(elapsed());
     S.rec.marks.push([t, 'Important']);
+    sound('08-reunion-repere');
     if (S.page === 'capture') render(true);
     toast(`Repère « Important » · ${t}`, 'flag');
   }
@@ -405,6 +423,7 @@
     S.meetings.unshift(m);
     S.tasks.unshift({ id: ++S.seq, t: 'Préparer la démonstration', due: 'Mardi', done: false, from: m.t });
     S.rec = null; S.island = false; S.open = m.id; S.sub = 'sum';
+    sound('05-reunion-arreter');
     if (S.device === 'desk') S.page = 'meeting'; else S.mpage = 'meeting';
     render(true);
     toast('Réunion sauvegardée · compte rendu et 1 tâche ajoutés', 'check');
@@ -464,14 +483,14 @@
   });
   function act(a, v) {
     switch (a) {
-      case 'go': S.page = v; S.open = null; S.island = false; if (v === 'tasks' && S.device === 'phone') S.mpage = 'tasks'; break;
-      case 'mgo': S.mpage = v; break;
+      case 'go': sound('01-bouton'); S.page = v; S.open = null; S.island = false; if (v === 'tasks' && S.device === 'phone') S.mpage = 'tasks'; break;
+      case 'mgo': sound('01-bouton'); S.mpage = v; break;
       case 'open': S.open = Number(v); S.sub = 'sum'; S.page = 'meeting'; S.meetings.forEach((m) => { if (m.id === S.open) m.fresh = false; }); break;
       case 'mopen': S.open = Number(v); S.sub = 'sum'; S.mpage = 'meeting'; break;
       case 'mback': S.mpage = 'meetings'; break;
       case 'sub': S.sub = v; break;
       case 'rec': if (S.count) return cancelCountdown(); if (S.rec) return stop(); return begin(S.opts.screen);
-      case 'src': if (S.rec) return undefined; S.opts[v] = !S.opts[v]; if (!S.opts.mic && !S.opts.pc && !S.opts.screen) S.opts.mic = true; break;
+      case 'src': if (S.rec) return undefined; S.opts[v] = !S.opts[v]; if (!S.opts.mic && !S.opts.pc && !S.opts.screen) S.opts.mic = true; sound(S.opts[v] ? '02-interrupteur-actif' : '03-interrupteur-inactif'); break;
       case 'opt': S.opts[v] = !S.opts[v]; break;
       case 'pause': return pause();
       case 'marker': return marker();
@@ -490,6 +509,7 @@
       case 'savenote': {
         const t = $('#note-t', scaler).value.trim() || 'Sans titre', b = $('#note-b', scaler).value.trim();
         const id = S.modal.id;
+        sound(id ? '10-note-modifier' : '09-note-ajouter');
         if (id) Object.assign(S.notes.find((x) => x.id === id), { t, b, w: 'À l’instant' });
         else S.notes.unshift({ id: ++S.seq, t, b, c: ['iris', 'mint', 'peach', 'sky', 'lemon'][S.seq % 5], w: 'À l’instant' });
         S.modal = null; render(true); return toast('Note enregistrée', 'note');

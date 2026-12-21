@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 
 import 'assistant.dart';
+import 'sounds.dart';
 import 'capture.dart';
 import 'dashboard.dart';
 import 'editor.dart';
@@ -248,12 +249,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Future<void> toggle(Item i) async {
     i.done = !i.done;
-    await run(() => store.save(i));
+    await run(() async {
+      await store.save(i);
+      UiSounds.fire(i.done ? '13-tache-terminee' : '03-interrupteur-inactif');
+    });
   }
 
   Future<void> remove(Item i) async {
     i.trash = true;
-    await run(() => store.save(i), 'Déplacé dans la corbeille');
+    await run(() async {
+      await store.save(i);
+      UiSounds.fire('11-note-supprimer');
+    }, 'Déplacé dans la corbeille');
   }
 
   Future<void> transcribe(Item i) async {
@@ -275,12 +282,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (kind == 'trash') {
       list.add((Icons.restore_rounded, 'Restaurer', false, () {
         i.trash = false;
-        run(() => store.save(i), 'Restauré');
+        run(() async {
+          await store.save(i);
+          UiSounds.fire('12-note-restaurer');
+        }, 'Restauré');
       }));
       list.add((Icons.delete_forever_outlined, 'Supprimer définitivement', true, () async {
         if (await confirm(context, 'Supprimer définitivement ?', 'Cette action est irréversible.',
             action: 'Supprimer', danger: true)) {
-          await run(() => store.purge(i), 'Supprimé définitivement');
+          await run(() async {
+            await store.purge(i);
+            UiSounds.fire('11-note-supprimer');
+          }, 'Supprimé définitivement');
         }
       }));
     } else {

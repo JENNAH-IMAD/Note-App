@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:just_audio/just_audio.dart';
+import 'sounds.dart';
 import 'package:path/path.dart' as path;
 import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,6 +97,7 @@ class Recorder extends ChangeNotifier {
   void mark([String label = '']) {
     if (!running) return;
     _marks.add((elapsed, label.trim().isEmpty ? 'Repère ${_marks.length + 1}' : label.trim()));
+    UiSounds.control('08-reunion-repere');
     HapticFeedback.selectionClick();
     notifyListeners();
   }
@@ -187,8 +189,10 @@ class Recorder extends ChangeNotifier {
           await FlutterForegroundTask.checkNotificationPermission() != NotificationPermission.granted) {
         await FlutterForegroundTask.requestNotificationPermission();
       }
+      await UiSounds.beforeCapture();
       if (screen) {
         if (!await Native.screenStart(_path!, _title, mic: options.mic)) {
+          UiSounds.capturing = false;
           _fail('Capture de l’écran annulée.');
           return;
         }
@@ -208,6 +212,7 @@ class Recorder extends ChangeNotifier {
         );
       }
     } catch (e) {
+      UiSounds.capturing = false;
       await _service(false);
       _fail(screen ? 'Capture de l’écran impossible : $e' : 'Micro indisponible : $e');
       return;
@@ -258,6 +263,7 @@ class Recorder extends ChangeNotifier {
         _pausedTotal += DateTime.now().difference(_pausedAt!);
       }
       paused = pausing;
+      UiSounds.control(pausing ? '06-reunion-pause' : '07-reunion-reprendre');
     } catch (_) {
       _fail('Pause impossible sur ce téléphone.');
     }
@@ -296,6 +302,7 @@ class Recorder extends ChangeNotifier {
       }
     } catch (_) {}
     await _service(false);
+    UiSounds.capturing = false;
     final file = File(out ?? _path ?? '');
     if (keep && out != null && await file.exists() && await file.length() > 0) {
       await Store.instance.save(Item(
@@ -307,6 +314,7 @@ class Recorder extends ChangeNotifier {
         marks: _marks.map((m) => '${m.$1}|${m.$2.replaceAll('\n', ' ')}').join('\n'),
       ));
       saved++;
+      UiSounds.fire('05-reunion-arreter');
     } else {
       if (await file.exists()) await file.delete();
       if (keep) error = 'Capture trop courte : rien n’a été enregistré.';

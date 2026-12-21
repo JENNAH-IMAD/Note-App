@@ -259,6 +259,7 @@ section { position: relative; }
 /* ───────────── aperçu */
 .preview-band { margin-top: 128px; padding: 112px 0 96px; background: var(--page); }
 .preview-band .block { padding-top: 0; }
+.embedded .preview-band { margin-top: 0; padding: 52px 0 28px; }
 .toolbar { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; margin: -24px 0 28px; }
 .seg { display: inline-flex; padding: 4px; border-radius: 999px; background: #fff; border: 1px solid var(--line); gap: 2px; }
 .seg button { border: 0; background: transparent; height: 36px; padding: 0 16px; border-radius: 999px; font-size: 14.5px; font-weight: 600; color: var(--dim); display: inline-flex; align-items: center; gap: 7px; transition: background .2s, color .2s; }
@@ -274,7 +275,8 @@ section { position: relative; }
 .speak .langs button { height: 30px; border: 0; background: transparent; padding: 0 11px; font-weight: 600; color: var(--dim); }
 .speak .langs button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(15, 16, 21, .12); }
 .device-stage { position: relative; display: flex; justify-content: center; }
-.scaler { transform-origin: top center; }
+.embedded { overflow: hidden; }
+.scaler { flex: none; transform-origin: top center; }
 .fine { text-align: center; color: var(--dim); font-size: 14px; margin-top: 22px; display: flex; gap: 8px; justify-content: center; align-items: center; }
 .fine .i { width: 16px; height: 16px; }
 

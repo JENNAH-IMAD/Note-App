@@ -4,6 +4,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
+import { playIntro } from './audio';
+import { hasDownloads } from './data';
 const VoiceOrb = lazy(() => import('./VoiceOrb'));
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -46,17 +48,18 @@ export function Island() {
       const t = setInterval(() => setCount((c) => Math.max(1, c - 1)), 1000);
       return () => clearInterval(t);
     }
-    if (scene === 'rec') {
+    if (scene === 'rec' && !calm) {
       setSecs(0);
       const t = setInterval(() => setSecs((s) => s + 1), 1000);
       return () => clearInterval(t);
     }
-  }, [scene]);
+  }, [scene, calm]);
 
   const wide = scene === 'heard' || scene === 'rec';
   return (
-    <div className="island-wrap" aria-live="polite">
-      <motion.div className="island" layout transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+    <div className="island-wrap">
+      <motion.button type="button" className="island" aria-label="Écouter l’intro NoteAI" data-sound-custom onClick={() => playIntro(true)}
+        layout transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         style={{ borderRadius: 999 }} data-wide={wide}>
         <AnimatePresence mode="popLayout" initial={false}>
           {scene === 'idle' && (
@@ -85,7 +88,7 @@ export function Island() {
             </motion.span>
           )}
         </AnimatePresence>
-      </motion.div>
+      </motion.button>
     </div>
   );
 }
@@ -123,7 +126,7 @@ export function Marquee() {
   const row = [...LANGS, ...LANGS];
   return (
     <section className="marquee" aria-label="Langues comprises">
-      <p className="marquee-t">99 langues comprises · la darija en tête</p>
+      <p className="marquee-t">Whisper comprend 99 langues, et la darija en premier</p>
       <div className="marquee-mask">
         <ul className="marquee-row">
           {row.map((l, i) => <li key={i} aria-hidden={i >= LANGS.length}>{l}</li>)}
@@ -155,20 +158,25 @@ export function Hero() {
           ))}
         </h1>
         <motion.p className="lead" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.5, ease }}>
-          Dis « NoteAI, lance une réunion ». NoteAI enregistre ta voix ou ton écran, transcrit dans 99 langues, la darija en tête,
-          puis te rend points clés et tâches. Sur Windows, Android et iPhone, chacun en local.
+          Dis « NoteAI, lance une réunion ». NoteAI enregistre ta voix ou ton écran, la transcrit, darija comprise,
+          et te rend les points clés et les tâches. Tout se passe sur ton PC ou ton téléphone, sans compte.
         </motion.p>
         <motion.div className="cta" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease }}>
-          <a className="btn primary" href="#telecharger"><Icon name="download" />Télécharger gratuitement</a>
-          <a className="btn ghost" href="#apercu"><Icon name="play" />Essayer l’aperçu</a>
+          {hasDownloads() ? <>
+            <a className="btn primary" href="#telecharger"><Icon name="download" />Télécharger gratuitement</a>
+            <a className="btn ghost" href="#apercu"><Icon name="play" />Essayer l’aperçu</a>
+          </> : <>
+            <a className="btn primary" href="#apercu"><Icon name="play" />Essayer l’aperçu</a>
+            <a className="btn ghost" href="#telecharger"><Icon name="download" />Disponibilité</a>
+          </>}
         </motion.div>
         <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, delay: 0.75, ease }}>
           <Island />
         </motion.div>
         <ul className="trust">
-          <li><Icon name="lock" />Sans compte ni nuage</li>
-          <li><Icon name="globe" />99 langues · darija</li>
-          <li><Icon name="pc" />Windows</li>
+          <li><Icon name="lock" />Sans compte, sans cloud</li>
+          <li><Icon name="globe" />Darija, français, anglais, arabe</li>
+          <li><Icon name="pc" />Windows 10 et 11</li>
           <li><Icon name="phone" />Android et iPhone</li>
         </ul>
         <Showcase />

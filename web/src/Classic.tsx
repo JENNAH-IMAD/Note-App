@@ -143,9 +143,9 @@ export function Principales() {
     <section className="section" id="principales" ref={root}>
       <div className="wrap">
         <div className="heading">
-          <span className="eyebrow">L’essentiel</span>
-          <h2>Les fonctionnalités principales</h2>
-          <p>Un seul studio pour capturer, comprendre et retrouver tes réunions. La même identité sur ton PC et ton téléphone.</p>
+          <span className="eyebrow">Fonctions</span>
+          <h2>Capturer, comprendre, retrouver.</h2>
+          <p>Une seule app pour tes réunions, du premier mot au compte rendu. La même sur ton PC et sur ton téléphone.</p>
         </div>
         <div className="tiles">
           {TILES.map((t) => (
@@ -160,7 +160,7 @@ export function Principales() {
         <div className="three">
           <div><Icon name="lock" /><h3>Tout reste chez toi</h3><p>Notes, tâches et enregistrements dans une base locale. Transcription et résumé tournent sur l’appareil, sans compte ni nuage.</p></div>
           <div><Icon name="globe" /><h3>Pensé pour quatre langues</h3><p>Français, anglais, arabe et darija, pour la transcription comme pour les commandes vocales. Même quand on mélange les langues.</p></div>
-          <div><Icon name="spark" /><h3>Hors ligne, sans attente</h3><p>Transcription, résumé et commandes vocales fonctionnent sans Internet, sur le PC comme sur le téléphone.</p></div>
+          <div><Icon name="spark" /><h3>Hors ligne</h3><p>Transcription, résumé, assistant et commandes vocales fonctionnent sans Internet. Internet sert seulement à télécharger les modèles, une fois.</p></div>
         </div>
       </div>
     </section>
@@ -244,14 +244,21 @@ export function TypeTitle({ text }: { text: string }) {
   );
 }
 
-export function DownloadStage({ children, pills }: { children: ReactNode; pills: ReactNode }) {
+export function DownloadStage({ children, pills, ready }: { children: ReactNode; pills: ReactNode; ready: boolean }) {
   return (
     <div className="dl-stage">
       <Starfield />
       <div className="dl-in">
         <TypeTitle text="Télécharger NoteAI" />
-        <p className="lead2">Gratuit, sans compte. Installe NoteAI sur ton PC et l’app sur ton téléphone : chacun fonctionne seul, hors ligne.</p>
-        <div className="pills">{pills}</div>
+        <p className="lead2">{ready
+          ? 'Gratuit, sans compte. Installe NoteAI sur ton PC et l’app sur ton téléphone : chacun fonctionne seul, hors ligne.'
+          : 'Les installeurs ne sont pas encore publiés. En attendant, essaie l’aperçu ou compile NoteAI depuis le code source.'}</p>
+        {ready ? <div className="pills">{pills}</div> : (
+          <div className="pills">
+            <a className="btn primary big" href="#apercu"><Icon name="play" />Essayer l’aperçu</a>
+            <a className="btn smoke big" href="https://github.com/JENNAH-IMAD/Note-App">Code source sur GitHub</a>
+          </div>
+        )}
         {children}
       </div>
     </div>

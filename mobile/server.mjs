@@ -35,6 +35,9 @@ const pages = new Map(
     'icon.svg': 'image/svg+xml',
   }),
 )
+for (const name of ["01-bouton","02-interrupteur-actif","03-interrupteur-inactif","04-reunion-demarrer","05-reunion-arreter","06-reunion-pause","07-reunion-reprendre","08-reunion-repere","09-note-ajouter","10-note-modifier","11-note-supprimer","12-note-restaurer","13-tache-terminee","14-transcription-prete","15-notification","16-alerte","17-erreur","18-rappel"]) {
+  pages.set('sounds/' + name + '.wav', 'audio/wav')
+}
 let pending = false
 // The session code expires and is revoked after repeated wrong attempts.
 // The Windows app sees the process exit and reads the reason from the file below.
@@ -72,7 +75,8 @@ server.on('request', async (req, res) => {
     return send(403, { error: 'Adresse incorrecte' })
   const file = req.url === '/' ? 'index.html' : req.url.slice(1)
   if (req.method === 'GET' && pages.has(file)) {
-    res.writeHead(200, { 'Content-Type': pages.get(file) + ';charset=utf-8' })
+    const type = pages.get(file)
+    res.writeHead(200, { 'Content-Type': type.startsWith('audio/') ? type : type + ';charset=utf-8' })
     return res.end(readFileSync(file))
   }
   if (

@@ -195,6 +195,11 @@ impl Link {
         for (name, data) in ASSETS {
             fs::write(dir.path().join(name), data)?;
         }
+        let sounds = dir.path().join("sounds");
+        fs::create_dir(&sounds)?;
+        for (name, bytes) in crate::platform::sounds::CLIPS {
+            fs::write(sounds.join(format!("{name}.wav")), bytes)?;
+        }
         let node = PathBuf::from(std::env::var_os("ProgramFiles").context("Dossier Windows")?)
             .join("nodejs/node.exe");
         let mut cmd = Command::new(node);

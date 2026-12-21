@@ -2,8 +2,8 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { CHAT, FEATURES, LANGS, ORDERS, STEPS, downloads, type Lang } from './data';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CHAT, DEVICES, LANGS, ORDERS, STEPS, downloads, type Lang } from './data';
 import { DownloadStage, Tilt } from './Classic';
 import { Icon, ORDER_ICON } from './icons';
 
@@ -26,46 +26,6 @@ function Heading({ eyebrow, title, text }: { eyebrow: string; title: ReactNode; 
       <h2>{title}</h2>
       {text && <p>{text}</p>}
     </Reveal>
-  );
-}
-
-const FEATURE_ICON: Record<string, string> = { capture: 'mic', whisper: 'wave', langs: 'globe', brief: 'tasks', assistant: 'chat', private: 'lock' };
-
-/** A card lit where the pointer is. */
-function Spot({ children, className }: { children: ReactNode; className?: string }) {
-  const move = (e: MouseEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty('--x', `${e.clientX - r.left}px`);
-    e.currentTarget.style.setProperty('--y', `${e.clientY - r.top}px`);
-  };
-  return <article className={`spot ${className ?? ''}`} onMouseMove={move}>{children}</article>;
-}
-
-export function Features() {
-  return (
-    <section className="section" id="fonctions">
-      <div className="wrap">
-        <Heading eyebrow="Fonctions" title={<>Tout ce qu’une réunion laisse,<br />sans rien laisser filer.</>} />
-        <div className="bento">
-          {FEATURES.map((f, i) => (
-            <Reveal key={f.k} delay={(i % 3) * 0.06} className={'wide' in f && f.wide ? 'span2' : ''}>
-              <Spot className={`feat feat-${f.k}`}>
-                <span className={`f-icon ${f.k === 'langs' || f.k === 'assistant' ? 'voice' : ''}`}><Icon name={FEATURE_ICON[f.k]} /></span>
-                <h3>{f.title}</h3>
-                <p>{f.text}</p>
-                {f.k === 'capture' && <div className="mini-wave" aria-hidden="true">{Array.from({ length: 48 }, (_, j) => <i key={j} style={{ height: `${18 + Math.abs(Math.sin(j * 0.55)) * 62}%` }} />)}</div>}
-                {f.k === 'brief' && (
-                  <ul className="mini-todo">
-                    <li><span className="box" />Envoyer le devis au client<em>Karim · vendredi</em></li>
-                    <li><span className="box on"><Icon name="check" /></span>Valider le budget<em>Nadia · fait</em></li>
-                  </ul>
-                )}
-              </Spot>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -203,12 +163,48 @@ export function Assistant() {
   );
 }
 
+/** What the PC and the phone each do: an honest table, since some features exist only on the PC. */
+export function Devices() {
+  return (
+    <section className="section" id="appareils">
+      <div className="wrap">
+        <Heading eyebrow="PC ou téléphone" title="Deux appareils, chacun autonome."
+          text="Le PC et le téléphone ne se synchronisent pas : chacun garde ses réunions et transcrit seul. Le PC, plus puissant, fait un peu plus." />
+        <Reveal>
+          <div className="devices" role="region" aria-label="Fonctions par appareil" tabIndex={0}>
+            <table>
+              <thead>
+                <tr><th scope="col">Fonction</th><th scope="col"><Icon name="pc" />Windows</th><th scope="col"><Icon name="phone" />Téléphone</th></tr>
+              </thead>
+              <tbody>
+                {DEVICES.map(([what, pc, phone]) => (
+                  <tr key={what}>
+                    <th scope="row">{what}</th>
+                    {[pc, phone].map((v, i) => (
+                      <td key={i} className={v === 'Non' ? 'no' : ''}>
+                        {v === 'Oui' ? <><Icon name="check" /><span className="sr">Oui</span></> : v === 'Non' ? '—' : v}
+                        {v === 'Non' && <span className="sr">Non</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
 export function Preview() {
   const [h, setH] = useState(900);
+  const frame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const on = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
       const v = (e.data as { apercu?: number } | null)?.apercu;
-      if (typeof v === 'number' && v > 200) setH(v);
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) setH(v);
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -220,7 +216,7 @@ export function Preview() {
           text="Lance une capture, mets-la en pause, ouvre le compte rendu, simule une commande vocale. Ordinateur ou téléphone, clair ou sombre." />
         <Reveal>
           <div className="frame">
-            <iframe title="Aperçu interactif de NoteAI" src="./apercu/" style={{ height: h }} loading="lazy" />
+            <iframe ref={frame} title="Aperçu interactif de NoteAI" src="./apercu/index.html" style={{ height: h }} loading="lazy" />
           </div>
         </Reveal>
       </div>
@@ -239,33 +235,33 @@ export function Downloads() {
     const href = link(key);
     return (
       <Tilt key={key} className="dl-card">
-        <div className="dl-top"><span className="f-icon"><Icon name={icon} /></span>{f ? <span className="badge-v">v{f.version}</span> : <span className="badge-v soon">Bientôt</span>}</div>
+        <div className="dl-top"><span className="f-icon"><Icon name={icon} /></span>{f ? <span className="badge-v">v{f.version}</span> : <span className="badge-v soon">En préparation</span>}</div>
         <h3>{name}</h3>
         <p>{needs}</p>
         {f && <p className="meta">{f.size} · SHA-256<br /><code title={f.sha256}>{f.sha256.slice(0, 24)}…</code></p>}
         {href
           ? <a className="btn primary" href={href} download><Icon name="download" />{label}</a>
-          : <span className="btn ghost disabled">Bientôt disponible</span>}
+          : <span className="btn ghost disabled" aria-disabled="true">Pas encore publié</span>}
       </Tilt>
     );
   };
   const win = link('windows'), apk = link('android');
+  const any = !!(win || apk);
   return (
     <section className="section downloads" id="telecharger">
       <div className="wrap">
-        <DownloadStage pills={<>
-          <a className="btn primary big" href={win ?? '#telecharger'} download={!!win}><Icon name="pc" />Windows (x64)</a>
-          <a className="btn smoke big" href={apk ?? '#telecharger'} download={!!apk}><Icon name="phone" />Android (APK)</a>
-          <a className="btn smoke big" href="#ios"><Icon name="phone" />iPhone</a>
+        <DownloadStage ready={any} pills={any && <>
+          {win && <a className="btn primary big" href={win} download><Icon name="pc" />Windows (x64)</a>}
+          {apk && <a className={`btn ${win ? 'smoke' : 'primary'} big`} href={apk} download><Icon name="phone" />Android (APK)</a>}
         </>}>
           <div className="dl-grid">
             {card('windows', 'pc', 'Windows', 'Windows 10 ou 11, 64 bits. Moteurs de transcription installés depuis les Réglages.', 'Installer pour Windows')}
             {card('android', 'phone', 'Android', 'Android 11 ou plus récent, 64 bits. Autorise l’installation depuis cette source, puis ouvre l’APK.', 'Télécharger l’APK')}
             <Tilt className="dl-card">
-              <div className="dl-top" id="ios"><span className="f-icon"><Icon name="phone" /></span><span className="badge-v soon">TestFlight</span></div>
+              <div className="dl-top" id="ios"><span className="f-icon"><Icon name="phone" /></span><span className="badge-v soon">En préparation</span></div>
               <h3>iPhone</h3>
-              <p>iOS 15.6 ou plus récent. L’app se compile sur un Mac (Xcode) et s’installe par TestFlight. Pas encore sur l’App Store.</p>
-              <span className="btn ghost disabled">Bientôt sur l’App Store</span>
+              <p>iOS 15.6 ou plus récent. Pas encore sur l’App Store : en attendant, l’app se compile sur un Mac avec Xcode.</p>
+              <span className="btn ghost disabled" aria-disabled="true">Pas encore sur l’App Store</span>
             </Tilt>
           </div>
         </DownloadStage>

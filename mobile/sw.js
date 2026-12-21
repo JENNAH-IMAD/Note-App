@@ -1,4 +1,4 @@
-const version = 'appel-121-devices'
+const version = 'appel-121-sound-pack-2'
 self.addEventListener('install', (event) =>
   event.waitUntil(
     caches
@@ -13,6 +13,24 @@ self.addEventListener('install', (event) =>
           './icon-180.png',
           './icon-192.png',
           './icon-512.png',
+          './sounds/01-bouton.wav',
+          './sounds/02-interrupteur-actif.wav',
+          './sounds/03-interrupteur-inactif.wav',
+          './sounds/04-reunion-demarrer.wav',
+          './sounds/05-reunion-arreter.wav',
+          './sounds/06-reunion-pause.wav',
+          './sounds/07-reunion-reprendre.wav',
+          './sounds/08-reunion-repere.wav',
+          './sounds/09-note-ajouter.wav',
+          './sounds/10-note-modifier.wav',
+          './sounds/11-note-supprimer.wav',
+          './sounds/12-note-restaurer.wav',
+          './sounds/13-tache-terminee.wav',
+          './sounds/14-transcription-prete.wav',
+          './sounds/15-notification.wav',
+          './sounds/16-alerte.wav',
+          './sounds/17-erreur.wav',
+          './sounds/18-rappel.wav',
         ]),
       ),
   ),

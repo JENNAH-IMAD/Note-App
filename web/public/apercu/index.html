@@ -68,8 +68,13 @@
   </div>
 </section>
 <script>
-  // Tells the page around the frame how tall the preview is.
-  new ResizeObserver(() => parent.postMessage({ apercu: document.documentElement.scrollHeight }, '*')).observe(document.body);
+  if (parent !== window) {
+    document.documentElement.classList.add('embedded');
+    const content = document.querySelector('.preview-band');
+    new ResizeObserver(() => {
+      parent.postMessage({ apercu: Math.ceil(content.getBoundingClientRect().height) }, location.origin);
+    }).observe(content);
+  }
 </script>
 </body>
 </html>

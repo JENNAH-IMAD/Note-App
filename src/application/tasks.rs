@@ -261,6 +261,9 @@ impl Studio {
                     }
                 }
                 m.statuses.insert(k, next.to_owned());
+                if next == "Terminé" {
+                    self.ui_sound("13-tache-terminee");
+                }
             }
 
             _ => anyhow::bail!("Commande inconnue"),

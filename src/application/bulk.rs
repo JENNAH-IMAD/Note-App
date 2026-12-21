@@ -80,6 +80,7 @@ impl Studio {
         } else {
             format!("{} notes sélectionnées", ids.len())
         };
+        self.ui_sound("16-alerte");
         if host::confirm_purge(self.main,&format!("{what}\n\nSuppression irréversible de la base locale. Les sous-pages non sélectionnées restent dans la corbeille. Les réunions et fichiers sont conservés.")){
  self.store.purge_notes(&self.root,ids)?;
  for &id in ids.iter().rev(){
@@ -87,6 +88,7 @@ impl Studio {
  self.doc=match self.doc.cmp(&id){std::cmp::Ordering::Equal=>0,std::cmp::Ordering::Greater=>self.doc-1,_=>self.doc};
  }
  self.finish_bulk(format!("Suppression définitive · {} élément(s)",ids.len()));
+ self.ui_sound("11-note-supprimer");
  }
         Ok(())
     }
