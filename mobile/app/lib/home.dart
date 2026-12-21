@@ -52,6 +52,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   // Tabs reached from elsewhere: the Accueil links, the end of a capture.
   static const _meetings = 3;
+  static const _trash = 4;
 
   /// Rows of the visual tests: everything on the Accueil.
   List<Item> _seeded() {
@@ -308,7 +309,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     final p = P.of(context);
     final s = _sections[tab];
     final shown = visible;
-    final tabs = [for (var i = 0; i < _sections.length; i++) i];
+    final tabs = [for (var i = 0; i < _trash; i++) i];
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -453,8 +454,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             const SizedBox(width: 10),
             Text('NoteAI', style: TextStyle(color: p.ink, fontSize: 18, fontWeight: FontWeight.w700)),
             const Spacer(),
-            Round(Icons.mic_rounded,
-                size: 38, background: p.ink, color: p.onInk, tooltip: 'Parler à NoteAI', onTap: _assistant),
+            // The trash is rarely opened: a small button, not a tab.
+            Round(Icons.delete_outline_rounded,
+                size: 38,
+                background: kind == 'trash' ? p.ink : p.soft,
+                color: kind == 'trash' ? p.onInk : p.ink,
+                tooltip: 'Corbeille',
+                onTap: () => go(_trash)),
             const SizedBox(width: 8),
             // Everything stays here: the transcription settings of the phone.
             Material(
@@ -606,6 +612,31 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   }
 
+  Widget _tab(IconData icon, String name, bool on, VoidCallback onTap) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            decoration: BoxDecoration(
+              color: on ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 21, color: on ? Colors.black : const Color(0xff8d8e99)),
+              const SizedBox(height: 2),
+              Text(name,
+                  style: TextStyle(
+                      color: on ? Colors.black : const Color(0xff8d8e99),
+                      fontSize: 11.5,
+                      fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+            ]),
+          ),
+        ),
+      );
+
   Widget _bottom(P p, List<int> tabs) => Container(
         color: p.bg,
         child: SafeArea(
@@ -614,7 +645,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               // The Accueil has its own capture cards.
-              if (!rec.running && kind != 'home')
+              if (!rec.running && kind != 'home' && kind != 'trash')
                 // The voice of the Studio: the aurora, as on the PC and the website.
                 Container(
                   width: double.infinity,
@@ -641,7 +672,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-              if (!rec.running && kind != 'home') const SizedBox(height: 10),
+              if (!rec.running && kind != 'home' && kind != 'trash') const SizedBox(height: 10),
               // Floating black capsule, like the island; the open tab is white.
               Container(
                 padding: const EdgeInsets.all(5),
@@ -652,31 +683,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   boxShadow: const [BoxShadow(color: Color(0x2e000000), blurRadius: 24, offset: Offset(0, 8))],
                 ),
                 child: Row(children: [
-                  for (final i in tabs)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => go(i),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOut,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          decoration: BoxDecoration(
-                            color: tab == i ? Colors.white : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(_sections[i].$4, size: 21, color: tab == i ? Colors.black : const Color(0xff8d8e99)),
-                            const SizedBox(height: 2),
-                            Text(_sections[i].$2,
-                                style: TextStyle(
-                                    color: tab == i ? Colors.black : const Color(0xff8d8e99),
-                                    fontSize: 11.5,
-                                    fontWeight: tab == i ? FontWeight.w700 : FontWeight.w500)),
-                          ]),
-                        ),
-                      ),
-                    ),
+                  for (final i in tabs) _tab(_sections[i].$4, _sections[i].$2, tab == i, () => go(i)),
+                  _tab(Icons.auto_awesome_rounded, 'Assistant', false, _assistant),
                 ]),
               ),
             ]),

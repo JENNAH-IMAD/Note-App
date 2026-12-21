@@ -61,14 +61,11 @@ impl Studio {
                 ("search", "search"),
                 ("page:dashboard", "dashboard"),
                 ("new-page", "compose"),
+                ("page:chat", "spark"),
                 ("session:new", "rec"),
+                ("page:home", "audio"),
                 ("pages", "book"),
                 ("page:tasks", "tasks"),
-                ("planner:agenda", "clock"),
-                ("calendar", "calendar"),
-                ("page:home", "audio"),
-                ("page:chat", "spark"),
-                ("page:memory", "memory"),
                 ("page:rec", "camera"),
                 ("page:edit", "edit"),
                 ("page:export", "export"),
@@ -94,46 +91,29 @@ impl Studio {
                 "Accueil",
                 self.page == Page::Dashboard,
             ),
+            // The assistant answers questions on the meetings too: no Mémoire IA
+            // beside it. The schedule and the calendar are tabs of Mes tâches.
+            (
+                "page:chat",
+                "spark",
+                "Assistant IA",
+                matches!(self.page, Page::Chat | Page::Memory),
+            ),
             ("blank", "compose", "Nouvelle note", false),
             ("session:new", "rec", "Nouvelle réunion", false),
             ("page:all", "audio", "Mes réunions", self.page == Page::Home),
-            (
-                "page:rec",
-                "camera",
-                "Capture audio et vidéo",
-                self.page == Page::Record,
-            ),
             ("pages", "book", "Mes notes", self.page == Page::Pages),
             (
                 "page:tasks",
                 "tasks",
                 "Mes tâches",
-                self.page == Page::Tasks
-                    && !matches!(self.planner, Planner::Agenda | Planner::Calendar),
+                self.page == Page::Tasks,
             ),
             (
-                "planner:agenda",
-                "clock",
-                "Mon horaire",
-                self.page == Page::Tasks && self.planner == Planner::Agenda,
-            ),
-            (
-                "calendar",
-                "calendar",
-                "Calendrier",
-                self.page == Page::Tasks && self.planner == Planner::Calendar,
-            ),
-            (
-                "page:chat",
-                "spark",
-                "Assistant IA",
-                self.page == Page::Chat,
-            ),
-            (
-                "memory-shortcut",
-                "memory",
-                "Mémoire IA",
-                self.page == Page::Memory,
+                "page:rec",
+                "camera",
+                "Capture audio et vidéo",
+                self.page == Page::Record,
             ),
             ("page:edit", "edit", "Montage", self.page == Page::Edit),
             (
@@ -148,8 +128,7 @@ impl Studio {
         let group = |id: &str| match id {
             "page:dashboard" => Some("Accueil"),
             "page:all" => Some("Bibliothèque"),
-            "page:tasks" => Some("Planifier"),
-            "memory-shortcut" => Some("Outils"),
+            "page:rec" => Some("Outils"),
             _ => None,
         };
         let gap = if h < 650 { 22 } else { 28 };

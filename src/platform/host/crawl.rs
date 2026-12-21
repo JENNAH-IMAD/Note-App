@@ -74,7 +74,7 @@ const PAGES: &[(&str, &str)] = &[
     ("Calendrier", "planner:calendar"),
     ("Notes de tâches", "planner:notes"),
     ("À valider", "planner:review"),
-    ("Mémoire IA", "page:memory"),
+    ("Assistant IA", "page:chat"),
     ("Montage", "page:edit"),
     ("Exports", "page:export"),
     ("Corbeille", "trash"),

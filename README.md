@@ -122,9 +122,9 @@ Dis « NoteAI » (« Note A I », « Note IA » ; « Notre AI » est aussi compr
 
 > Toutes les captures utilisent des données fictives.
 
-| Capture audio et vidéo | Mémoire IA |
+| Capture audio et vidéo | Assistant IA |
 |---|---|
-| ![Page Enregistrer](docs/images/capture.png) | ![Mémoire IA](docs/images/memoire.png) |
+| ![Page Enregistrer](docs/images/capture.png) | ![Assistant IA](docs/images/assistant.png) |
 | **Séquences et transcription** | **Validation des engagements** |
 | ![Séquences](docs/images/sequences.png) | ![Validation](docs/images/validation.png) |
 | **NoteAI Mini et capsule de capture** | **Langues et Mix Maroc** |

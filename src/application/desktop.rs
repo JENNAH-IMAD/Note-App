@@ -20,7 +20,7 @@ impl View {
                 Page::Settings => ("prefs", "Paramètres"),
                 Page::Record => ("rec", "Enregistrer"),
                 Page::Pages => ("book", "Mes notes"),
-                Page::Memory => ("memory", "Mémoire IA"),
+                Page::Memory => ("memory", "Réponses et sources"),
                 Page::Chat => ("spark", "Assistant IA"),
                 Page::Trash => ("trash", "Corbeille"),
                 Page::Edit => ("edit", "Montage"),

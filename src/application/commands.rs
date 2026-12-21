@@ -302,8 +302,8 @@ impl Studio {
                     "rec" | "capture" | "record" => Page::Record,
                     "edit" => Page::Edit,
                     "tasks" | "open" | "urgent" => Page::Tasks,
-                    "memory" => Page::Memory,
-                    "chat" => Page::Chat,
+                    // Mémoire IA is now the assistant, which also reads the meetings.
+                    "memory" | "chat" => Page::Chat,
                     "prefs" => Page::Settings,
                     "export" | "edit-export" => Page::Export,
                     _ => Page::Home,

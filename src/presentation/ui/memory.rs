@@ -92,18 +92,32 @@ impl Studio {
             c.button("forget", [x + 116, y, 172, 32], "Effacer l’historique", 0);
             y += 46;
         }
-        c.txt(x, y, size, "Passages sources", 17, true, INK);
-        y += 37;
         let result = if self.answer.is_empty() {
             sources(&self.store, &self.query)
         } else {
             self.passages.clone()
         };
-        for (i, m) in
-            self.store.meetings.iter().enumerate().filter(|(_, m)| {
-                !m.demo && result.contains(&format!("{} · {} · ", m.date, m.title))
-            })
-        {
+        let found: Vec<_> = self
+            .store
+            .meetings
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| !m.demo && result.contains(&format!("{} · {} · ", m.date, m.title)))
+            .collect();
+        // The sources as moments to hear, not the raw text given to the model.
+        if found.is_empty() {
+            return y + c.wrap(
+                x,
+                y,
+                size,
+                "Aucune source personnelle trouvée. Importe une réunion ou change de mots-clés.",
+                15,
+                DIM,
+            );
+        }
+        c.txt(x, y, size, "Passages sources", 17, true, INK);
+        y += 37;
+        for (i, m) in found {
             c.button(
                 &format!("select:{i}"),
                 [x, y, size, 32],
@@ -130,18 +144,6 @@ impl Studio {
                 y += 34;
             }
         }
-        y += c.wrap(
-            x,
-            y,
-            size,
-            if result.is_empty() {
-                "Aucune source personnelle disponible. Importe une réunion ou change de mots-clés."
-            } else {
-                &result
-            },
-            15,
-            DIM,
-        );
         y
     }
 }

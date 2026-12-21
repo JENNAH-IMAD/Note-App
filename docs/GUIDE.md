@@ -73,7 +73,7 @@ Une bibliothèque neuve démarre en NoteAI Mini sombre. Depuis le Studio, utilis
 
 Dans **Accueil** ou **Capture audio et vidéo**, les cinq derniers médias sont classés du plus récent au plus ancien. **Mes réunions** filtre les enregistrements par type et permet de rechercher un titre ou une phrase. L’onglet **Médias** regroupe les informations du fichier, l’accès au montage, la création d’une note et le retrait de la bibliothèque. Pour les imports, l’heure affichée est celle de l’ajout au Studio. Les informations manquantes des anciens fichiers peuvent rester inconnues.
 
-- **Poser une question** utilise les notes et la dernière transcription de cette page avec le moteur local. Pour rechercher dans toutes les réunions, ouvre **Mémoire IA**. **Partager** copie l’onglet affiché dans le presse-papiers Windows, avec ou sans titre.
+- **Poser une question** utilise les notes et la dernière transcription de cette page avec le moteur local. Pour rechercher dans toutes les réunions, ouvre **Assistant IA**. **Partager** copie l’onglet affiché dans le presse-papiers Windows, avec ou sans titre.
 - **Ctrl + T** ouvre un onglet, **Ctrl + Tab** passe au suivant et **Ctrl + W** ferme l’onglet actif. Les flèches parcourent l’historique de chaque onglet. Fermer un onglet conserve la page.
 
 ## Pages et prise de notes
@@ -101,10 +101,10 @@ Dans **Mes tâches**, utilise **Nouvelle tâche** ou **Ctrl+N** pour créer une 
 - **Priorité** permet de choisir Urgente, Prioritaire, Ensuite ou Flexible. Le statut suit l’avancement indépendamment de la priorité. L’ancien statut Urgent est repris comme priorité.
 - **Type de tâche** accepte une catégorie libre, par exemple Appel ou Livraison.
 - **Période de réalisation** définit le début et la fin facultative. Saisis une heure locale au format `AAAA-MM-JJ HH:MM`, par exemple `2026-12-18 14:30`. Efface le début pour retirer le créneau. L’échéance reste indépendante.
-- **Mon horaire** regroupe les tâches ouvertes par jour et heure. Pour un nouveau créneau, les rappels horaires sont activés par défaut dès 8 h le jour même, une fois par heure civile jusqu’au début prévu, y compris à la première ouverture dans cette plage. Désactive-les dans la fiche de la tâche. Pour une tâche avant 8 h, utilise une alarme ponctuelle.
+- L’onglet **Horaire** de **Mes tâches** regroupe les tâches ouvertes par jour et heure. Pour un nouveau créneau, les rappels horaires sont activés par défaut dès 8 h le jour même, une fois par heure civile jusqu’au début prévu, y compris à la première ouverture dans cette plage. Désactive-les dans la fiche de la tâche. Pour une tâche avant 8 h, utilise une alarme ponctuelle.
 - **Alarme** propose le début du créneau ou dix minutes avant si ces horaires sont à venir. Une date et une heure personnalisées sont aussi possibles. Le rappel est ponctuel, à heure fixe. Si tu déplaces la tâche, vérifie son rappel. Terminer la tâche le désactive.
 - **Exigences** regroupe les objectifs, les livrables et les contraintes. **Suivi** conserve les décisions, les obstacles et les prochaines étapes. L’onglet **Notes** offre les mêmes rubriques pour le carnet général.
-- **Calendrier** indique le nombre de tâches par jour. Un clic affiche les tâches du jour et propose cette date comme échéance pour une nouvelle tâche. Les tâches s’affichent sur toute leur période, le jour de l’échéance et celui du rappel, une seule fois par jour.
+- L’onglet **Calendrier** de **Mes tâches** indique le nombre de tâches par jour. Un clic affiche les tâches du jour et propose cette date comme échéance pour une nouvelle tâche. Les tâches s’affichent sur toute leur période, le jour de l’échéance et celui du rappel, une seule fois par jour.
 
 Laisse NoteAI ou NoteAI Mini ouvert pour voir le rappel Windows à l’heure prévue. Le son dépend des réglages système. Si le PC est en veille ou que le Studio est fermé, les rappels échus des tâches ouvertes sont regroupés à la reprise ou au prochain lancement. Aucun service en arrière-plan n’est installé.
 
@@ -125,7 +125,7 @@ Dans Paramètres, active **Commandes vocales « NoteAI »**. Dis « NoteAI », p
 
 Le français et l’anglais sont reconnus aussitôt par Windows. L’arabe et la darija passent par Whisper Large v3, sur ce PC, dans la langue choisie pour la transcription : installe les moteurs dans Paramètres et compte quelques secondes. Une réunion lancée à la voix démarre après 3-2-1, et « annule » demande confirmation avant de supprimer une capture. Rien de ce qui est dit n’est envoyé ni conservé : l’extrait d’une commande est effacé dès qu’il est lu.
 
-Avec les moteurs installés, la voix dicte aussi : « NoteAI, note : rappeler Sara », « tâche : envoyer le devis demain » (tâche personnelle, échéance aujourd’hui ou demain), « arrête et appelle-la Point hebdo » (arrêt et titre de la réunion), ou une question (« qu’a-t-on décidé sur le budget ? ») à laquelle Mémoire répond avec Ollama local en citant les réunions sources. La réponse n’est que du texte : elle ne déclenche aucune action, et la suppression d’une capture demande toujours confirmation. **Réponses parlées aux commandes vocales** fait lire les réponses de l’île par les voix de Windows.
+Avec les moteurs installés, la voix dicte aussi : « NoteAI, note : rappeler Sara », « tâche : envoyer le devis demain » (tâche personnelle, échéance aujourd’hui ou demain), « arrête et appelle-la Point hebdo » (arrêt et titre de la réunion), ou une question (« qu’a-t-on décidé sur le budget ? ») à laquelle l’assistant répond avec Ollama local en citant les réunions sources. La réponse n’est que du texte : elle ne déclenche aucune action, et la suppression d’une capture demande toujours confirmation. **Réponses parlées aux commandes vocales** fait lire les réponses de l’île par les voix de Windows.
 
 ## Actions groupées
 
@@ -200,7 +200,7 @@ Avant une réunion importante, faire un essai de deux minutes avec micro et son 
 - L’accueil du bureau gagne une lumière aurore discrète sur la tuile Enregistrer et derrière le message d’accueil.
 - Le téléphone transcrit et répond à la voix sans PC : plus aucun lien entre l’application mobile et le bureau.
 - Le site est refait en Vite, React, Motion et GSAP, avec téléchargements et aperçu interactif.
-- Mémoire IA conserve les dix derniers échanges dans la bibliothèque. Effacer l’historique les retire de la vue active.
+- L’assistant conserve les dix derniers échanges sur les réunions dans la bibliothèque. Effacer l’historique les retire de la vue active.
 - Avant de revenir à une ancienne version, sauvegarde le dossier de données. Un ancien exécutable, même numéroté 1.2.1, peut ignorer les nouvelles propriétés et les perdre en sauvegardant.
 
 Voir aussi le [journal des modifications](../CHANGELOG.md) et le [guide de contribution](../CONTRIBUTING.md).
